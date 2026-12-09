@@ -7,6 +7,7 @@ import {
   type Pekopuzzle_ApiAction,
   type Pekopuzzle_ApiGroup,
 } from "./_lean/Pekopuzzle/Api.ts";
+import type { Lang } from "./i18n.ts";
 
 export const SIZE = 9;
 
@@ -20,6 +21,7 @@ export interface RegionMeta {
   id: number;
   code: string;
   name: string;
+  nameEn: string;
   color: string;
 }
 
@@ -27,34 +29,37 @@ export type ColorTheme = "pastel" | "cud";
 
 // Default modern airy pastel 9-color palette
 export const PASTEL_REGIONS: readonly RegionMeta[] = [
-  { id: 0, code: "R", name: "赤", color: "#f7b2ad" },
-  { id: 1, code: "O", name: "オレンジ", color: "#fcd1a1" },
-  { id: 2, code: "Y", name: "黄色", color: "#faeaa0" },
-  { id: 3, code: "L", name: "黄緑", color: "#cde9a8" },
-  { id: 4, code: "G", name: "緑", color: "#a6e3d3" },
-  { id: 5, code: "C", name: "水色", color: "#b0defa" },
-  { id: 6, code: "B", name: "青紫", color: "#bfc9fa" },
-  { id: 7, code: "V", name: "紫", color: "#e1bcf7" },
-  { id: 8, code: "P", name: "ピンク", color: "#fbcbe0" },
+  { id: 0, code: "R", name: "赤", nameEn: "Coral", color: "#f7b2ad" },
+  { id: 1, code: "O", name: "オレンジ", nameEn: "Apricot", color: "#fcd1a1" },
+  { id: 2, code: "Y", name: "黄色", nameEn: "Yellow", color: "#faeaa0" },
+  { id: 3, code: "L", name: "黄緑", nameEn: "Lime", color: "#cde9a8" },
+  { id: 4, code: "G", name: "緑", nameEn: "Mint", color: "#a6e3d3" },
+  { id: 5, code: "C", name: "水色", nameEn: "Sky Blue", color: "#b0defa" },
+  { id: 6, code: "B", name: "青紫", nameEn: "Periwinkle", color: "#bfc9fa" },
+  { id: 7, code: "V", name: "紫", nameEn: "Lavender", color: "#e1bcf7" },
+  { id: 8, code: "P", name: "ピンク", nameEn: "Pink", color: "#fbcbe0" },
 ];
 
 // Color Universal Design (CUD) 9-color palette optimized across Normal / P / D / T vision
 // (Machado 2009 simulation, CIEDE2000 min ΔE00 >= 12.0 for every CVD type, >= 20.6 normal)
 export const CUD_REGIONS: readonly RegionMeta[] = [
-  { id: 0, code: "R", name: "赤", color: "#d8534c" },
-  { id: 1, code: "O", name: "オレンジ", color: "#f58d42" },
-  { id: 2, code: "Y", name: "黄色", color: "#f1e67a" },
-  { id: 3, code: "G", name: "緑", color: "#49c987" },
-  { id: 4, code: "C", name: "水色", color: "#a4dff8" },
-  { id: 5, code: "B", name: "青", color: "#6799e5" },
-  { id: 6, code: "V", name: "紫", color: "#8b5bc2" },
-  { id: 7, code: "P", name: "ピンク", color: "#ecabbe" },
-  { id: 8, code: "W", name: "クリーム", color: "#f7f5ec" },
+  { id: 0, code: "R", name: "赤", nameEn: "Red", color: "#d8534c" },
+  { id: 1, code: "O", name: "オレンジ", nameEn: "Orange", color: "#f58d42" },
+  { id: 2, code: "Y", name: "黄色", nameEn: "Yellow", color: "#f1e67a" },
+  { id: 3, code: "G", name: "緑", nameEn: "Green", color: "#49c987" },
+  { id: 4, code: "C", name: "水色", nameEn: "Sky Blue", color: "#a4dff8" },
+  { id: 5, code: "B", name: "青", nameEn: "Blue", color: "#6799e5" },
+  { id: 6, code: "V", name: "紫", nameEn: "Purple", color: "#8b5bc2" },
+  { id: 7, code: "P", name: "ピンク", nameEn: "Pink", color: "#ecabbe" },
+  { id: 8, code: "W", name: "クリーム", nameEn: "Ivory", color: "#f7f5ec" },
 ];
 
-export const COLOR_THEMES: Record<ColorTheme, { label: string; regions: readonly RegionMeta[] }> = {
-  pastel: { label: "パステル", regions: PASTEL_REGIONS },
-  cud: { label: "色覚サポート（CUD）", regions: CUD_REGIONS },
+export const COLOR_THEMES: Record<
+  ColorTheme,
+  { label: string; labelEn: string; regions: readonly RegionMeta[] }
+> = {
+  pastel: { label: "パステル", labelEn: "Pastel", regions: PASTEL_REGIONS },
+  cud: { label: "色覚サポート（CUD）", labelEn: "Colorblind-Safe (CUD)", regions: CUD_REGIONS },
 };
 
 let activeColorTheme: ColorTheme = "pastel";
@@ -75,11 +80,11 @@ export const REGION_META: readonly RegionMeta[] = PASTEL_REGIONS;
 
 export const DIFFICULTY_CONFIG: Record<
   Difficulty,
-  { label: string; targetLevel: number; maxLevel: number }
+  { label: string; labelEn: string; targetLevel: number; maxLevel: number }
 > = {
-  easy: { label: "簡単", targetLevel: 2, maxLevel: 2 },
-  normal: { label: "普通", targetLevel: 3, maxLevel: 3 },
-  hard: { label: "難しい", targetLevel: 4, maxLevel: 4 },
+  easy: { label: "簡単", labelEn: "Easy", targetLevel: 2, maxLevel: 2 },
+  normal: { label: "普通", labelEn: "Normal", targetLevel: 3, maxLevel: 3 },
+  hard: { label: "難しい", labelEn: "Hard", targetLevel: 4, maxLevel: 4 },
 };
 
 export interface VerifiedPuzzle {
@@ -513,22 +518,22 @@ export interface RankInfo {
 
 const PROGRESS_STORAGE_KEY = "pekopuzzle_progress_v1";
 
-const RANKS: readonly { min: number; title: string }[] = [
-  { min: 0, title: "見習い野うさぎ" },
-  { min: 50, title: "論理うさぎ" },
-  { min: 150, title: "推理うさぎ" },
-  { min: 400, title: "領域マスター" },
-  { min: 800, title: "Hall の達人" },
-  { min: 1500, title: "証明王ぺこら" },
+const RANKS: readonly { min: number; title: string; titleEn: string }[] = [
+  { min: 0, title: "見習い野うさぎ", titleEn: "Novice Nousagi" },
+  { min: 50, title: "論理うさぎ", titleEn: "Logic Bunny" },
+  { min: 150, title: "推理うさぎ", titleEn: "Deduction Scout" },
+  { min: 400, title: "領域マスター", titleEn: "Region Master" },
+  { min: 800, title: "Hall の達人", titleEn: "Hall's Theorem Adept" },
+  { min: 1500, title: "証明王ぺこら", titleEn: "Grandmaster Pekora" },
 ];
 
-export function getRankInfo(totalPoints: number): RankInfo {
+export function getRankInfo(totalPoints: number, lang: Lang = "ja"): RankInfo {
   let idx = 0;
   for (let i = 0; i < RANKS.length; i++) {
     if (totalPoints >= RANKS[i].min) idx = i;
   }
   const next = idx + 1 < RANKS.length ? RANKS[idx + 1].min : null;
-  return { title: RANKS[idx].title, nextPoints: next };
+  return { title: lang === "en" ? RANKS[idx].titleEn : RANKS[idx].title, nextPoints: next };
 }
 
 export function loadProgress(): PlayerProgress {
@@ -577,21 +582,23 @@ export function classifyPlayerMove(
   r: number,
   c: number,
   mark: 1 | 2,
+  lang: Lang = "ja",
 ): MoveAward {
   const prevFlat = prevStateGrid.flat();
   const lv = Number(Pekopuzzle.classifyMoveFlat(SIZE, flatRegions, prevFlat, r, c, mark));
+  const en = lang === "en";
   if (mark === 2) {
     if (lv === 1) return { level: 1, points: 1, label: "" };
-    if (lv === 2) return { level: 2, points: 5, label: "絞り込み" };
-    if (lv === 3) return { level: 3, points: 15, label: "隣り合い!" };
-    if (lv === 4) return { level: 4, points: 40, label: "Hall 理論!!" };
+    if (lv === 2) return { level: 2, points: 5, label: en ? "Locked!" : "絞り込み" };
+    if (lv === 3) return { level: 3, points: 15, label: en ? "Touching!" : "隣り合い!" };
+    if (lv === 4) return { level: 4, points: 40, label: en ? "Hall's!!" : "Hall 理論!!" };
     return { level: 0, points: 0, label: "" };
   }
-  if (lv === 1) return { level: 1, points: 5, label: "確定!" };
-  if (lv === 2) return { level: 2, points: 15, label: "Lv2 先読み!" };
-  if (lv === 3) return { level: 3, points: 30, label: "Lv3 先読み!!" };
-  if (lv === 4) return { level: 4, points: 60, label: "Hall 一撃!!" };
-  return { level: 1, points: 5, label: "確定!" };
+  if (lv === 1) return { level: 1, points: 5, label: en ? "Forced!" : "確定!" };
+  if (lv === 2) return { level: 2, points: 15, label: en ? "Lv2 Read!" : "Lv2 先読み!" };
+  if (lv === 3) return { level: 3, points: 30, label: en ? "Lv3 Read!!" : "Lv3 先読み!!" };
+  if (lv === 4) return { level: 4, points: 60, label: en ? "Hall Strike!!" : "Hall 一撃!!" };
+  return { level: 1, points: 5, label: en ? "Forced!" : "確定!" };
 }
 
 export const UNMARKED_CLEAR_CELL_POINTS = 10;
@@ -600,17 +607,19 @@ export function computeClearBonus(
   difficulty: Difficulty,
   livesRemaining: number,
   hintsUsed: number,
+  lang: Lang = "ja",
 ): { total: number; parts: string[] } {
   const base = difficulty === "hard" ? 50 : difficulty === "normal" ? 25 : 10;
+  const en = lang === "en";
   let total = base;
-  const parts = [`クリア +${base}`];
+  const parts = [en ? `Clear +${base}` : `クリア +${base}`];
   if (livesRemaining === 3) {
     total += 15;
-    parts.push("ノーミス +15");
+    parts.push(en ? "No miss +15" : "ノーミス +15");
   }
   if (hintsUsed === 0) {
     total += 15;
-    parts.push("ノーヒント +15");
+    parts.push(en ? "No hint +15" : "ノーヒント +15");
   }
   return { total, parts };
 }

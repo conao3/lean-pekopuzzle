@@ -1,0 +1,428 @@
+export type Lang = "ja" | "en";
+
+const LANG_STORAGE_NAME = "lean-pekopuzzle-lang-v1";
+
+const EN_COL_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H", "I"] as const;
+const JA_COL_LABELS = ["9", "8", "7", "6", "5", "4", "3", "2", "1"] as const;
+const JA_ROW_LABELS = ["一", "二", "三", "四", "五", "六", "七", "八", "九"] as const;
+const EN_ROW_LABELS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
+
+export function detectInitialLang(): Lang {
+  try {
+    const param = new URLSearchParams(window.location.search).get("lang");
+    if (param === "en" || param === "ja") return param;
+  } catch {
+    // ignore URL parsing issues
+  }
+  try {
+    const saved = localStorage.getItem(LANG_STORAGE_NAME);
+    if (saved === "en" || saved === "ja") return saved;
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    const nav = (navigator.language || "ja").toLowerCase();
+    return nav.startsWith("ja") ? "ja" : "en";
+  } catch {
+    return "ja";
+  }
+}
+
+export function saveLang(lang: Lang): void {
+  try {
+    localStorage.setItem(LANG_STORAGE_NAME, lang);
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function getCoordHeaders(lang: Lang): { cols: readonly string[]; rows: readonly string[] } {
+  return lang === "en"
+    ? { cols: EN_COL_LETTERS, rows: EN_ROW_LABELS }
+    : { cols: JA_COL_LABELS, rows: JA_ROW_LABELS };
+}
+
+export function formatCoordForLang(r: number, c: number, n: number, lang: Lang): string {
+  if (lang === "en") {
+    const col = EN_COL_LETTERS[c] ?? String(c + 1);
+    return `${col}${r + 1}`;
+  }
+  const suji = String(n - c);
+  const dan = JA_ROW_LABELS[r] ?? String(r + 1);
+  return `${suji}${dan}`;
+}
+
+export function formatColLabel(c: number, n: number, lang: Lang): string {
+  if (lang === "en") {
+    return `column ${EN_COL_LETTERS[c] ?? String(c + 1)}`;
+  }
+  return `${n - c}筋`;
+}
+
+export function formatRowLabel(r: number, lang: Lang): string {
+  if (lang === "en") {
+    return `row ${r + 1}`;
+  }
+  return `${JA_ROW_LABELS[r] ?? String(r + 1)}段`;
+}
+
+export interface UiStrings {
+  pageTitle: string;
+  headerTitle: string;
+  retryTitle: string;
+  undoTitle: string;
+  helpTitle: string;
+  menuTitle: string;
+  remainingAria: string;
+  statusLabelPrefix: string;
+  remainingCount: (n: number) => string;
+  livesAria: string;
+  scoreTitle: string;
+  scoreAria: string;
+  diffAria: string;
+  boardAria: string;
+  clearTapHint: string;
+  loadingBoard: string;
+  loadingDiff: (label: string) => string;
+  rulesAria: string;
+  ruleColor: string;
+  ruleLine: string;
+  ruleNoTouch: string;
+  hintBtn: string;
+  newPuzzleBtn: string;
+  hintCloseBtn: string;
+  statusPreparing: string;
+  statusPlaying: string;
+  statusSweeping: string;
+  statusCleared: string;
+  statusGameOver: string;
+  nextPuzzleBtn: string;
+  retryBtn: string;
+  footerAbout: string;
+  footerLangToggle: string;
+  tutorialTitle: string;
+  tutorialItems: { mark: string; cls: string; html: string }[];
+  tutorialNote: string;
+  tutorialStartBtn: string;
+  menuNewBtn: string;
+  menuRetryBtn: string;
+  menuTutorialBtn: string;
+  menuStatsBtn: string;
+  menuLangLabel: string;
+  menuThemeLabel: (themeLabel: string) => string;
+  menuPatternLabel: (on: boolean) => string;
+  menuProofBtn: string;
+  menuAboutBtn: string;
+  closeBtn: string;
+  aboutTitle: string;
+  aboutP1: string;
+  aboutP2Html: string;
+  aboutP3: string;
+  proofBadge: (steps: number, maxLv: number) => string;
+  statsCleared: string;
+  statsStreak: string;
+  statsBestStreak: string;
+  statsNextRank: (remain: number) => string;
+  statsMaxRank: string;
+  statsLevelsTitle: string;
+  statsLvLabels: [string, string, string, string];
+  statsLvCount: (n: number) => string;
+  openLogicGuideBtn: string;
+  statsNote: string;
+  guideTitle: string;
+  guideIntro: string;
+  guideSections: {
+    badge: string;
+    pts: string;
+    descHtml: string;
+  }[];
+  hallTitle: string;
+  hallTextHtml: string;
+  guideBackBtn: string;
+  confirmDefaultText: string;
+  confirmSwitchTitle: (label: string) => string;
+  confirmSwitchOk: string;
+  confirmNewTitle: string;
+  confirmNewOk: string;
+  confirmRetryTitle: string;
+  confirmRetryText: string;
+  confirmRetryOk: string;
+  confirmCancelBtn: string;
+  proofTitle: string;
+  proofSummary: (diffLabel: string, steps: number) => string;
+  clearBonusLine: (total: number, parts: string[]) => string;
+  remainingCellsPart: (pts: number) => string;
+}
+
+export const UI_STRINGS: Record<Lang, UiStrings> = {
+  ja: {
+    pageTitle: "ぺこらを探せ | ひらめき不要のロジックパズル",
+    headerTitle: "ぺこらを探せ",
+    retryTitle: "最初からやり直す",
+    undoTitle: "1手戻す (Z)",
+    helpTitle: "遊び方",
+    menuTitle: "メニュー",
+    remainingAria: "残りのぺこら",
+    statusLabelPrefix: "あと",
+    remainingCount: (n) => `${n}人`,
+    livesAria: "残りライフ",
+    scoreTitle: "論理ポイントとランクを見る",
+    scoreAria: "累計論理ポイント",
+    diffAria: "難易度",
+    boardAria: "パズル盤面",
+    clearTapHint: "タップで次の問題へ",
+    loadingBoard: "問題を用意しています…",
+    loadingDiff: (label) => `${label}の問題を用意しています…`,
+    rulesAria: "ルール",
+    ruleColor: "色ごとに1人",
+    ruleLine: "縦と横に1人",
+    ruleNoTouch: "隣り合わない",
+    hintBtn: "ヒント",
+    newPuzzleBtn: "新しい問題",
+    hintCloseBtn: "閉じる",
+    statusPreparing: "問題を準備中…",
+    statusPlaying: "タップで ×、ダブルタップでぺこら",
+    statusSweeping: "✨ クリア！残りマスを集計中…",
+    statusCleared: "🎉 クリア！ぺこらを全員見つけました！",
+    statusGameOver: "惜しい！点線のマスにぺこらがいました",
+    nextPuzzleBtn: "次の問題へ",
+    retryBtn: "もう一度",
+    footerAbout: "このゲームについて（非公式ファンメイド）",
+    footerLangToggle: "English",
+    tutorialTitle: "遊び方",
+    tutorialItems: [
+      {
+        mark: "ルール",
+        cls: "rule",
+        html: "どの行、列、色エリアにも、ぺこらは <strong>1人だけ</strong>。ぺこら同士は斜めも含めて <strong>隣り合いません</strong>。",
+      },
+      {
+        mark: "×",
+        cls: "x",
+        html: "<strong>タップ</strong> で「ここにはいない」の × を付けます。なぞるとまとめて付けられます。",
+      },
+      {
+        mark: "ぺこら",
+        cls: "peko",
+        html: "<strong>ダブルタップ</strong>（PC は右クリックでも）で、ぺこらを置きます。",
+      },
+      {
+        mark: "ライフ",
+        cls: "life",
+        html: "置く場所を間違えると、にんじんが1本減ります。3本なくなると終了です。",
+      },
+    ],
+    tutorialNote: "どの問題も、当てずっぽうなしで解けます。迷ったら「ヒント」を使ってください。",
+    tutorialStartBtn: "始める",
+    menuNewBtn: "新しい問題",
+    menuRetryBtn: "この問題を最初から",
+    menuTutorialBtn: "遊び方",
+    menuStatsBtn: "論理ポイントとランク",
+    menuLangLabel: "言語 / Language：日本語",
+    menuThemeLabel: (themeLabel) => `色のテーマ：${themeLabel}`,
+    menuPatternLabel: (on) => `模様表示：${on ? "オン" : "オフ"}`,
+    menuProofBtn: "この問題の解き筋を見る",
+    menuAboutBtn: "このゲームについて",
+    closeBtn: "閉じる",
+    aboutTitle: "このゲームについて",
+    aboutP1: "「ぺこらを探せ」は、ファンが作った非公式のロジックパズルです。無料かつ広告なしで遊べます。",
+    aboutP2Html:
+      'カバー株式会社の <a href="https://hololivepro.com/terms/" target="_blank" rel="noopener noreferrer">ホロライブプロダクション 二次創作ガイドライン</a> に沿って制作しています。イラストはすべてベクター SVG です。先行するファンパズル作品に敬意を込めて。',
+    aboutP3:
+      "問題を解くエンジンは Lean 4 で証明し、leanfran で TypeScript にしてそのままブラウザで動かしています。だから、どの問題も論理だけで必ず解けて、答えは1つだけです。",
+    proofBadge: (steps, maxLv) => `この問題：全 ${steps} ステップ / 最大 Lv${maxLv}`,
+    statsCleared: "クリア数",
+    statsStreak: "連続クリア",
+    statsBestStreak: "最高連続",
+    statsNextRank: (remain) => `次のランクまであと ${remain} pt`,
+    statsMaxRank: "最高ランク達成！",
+    statsLevelsTitle: "使った論理のレベル（タップで解説）",
+    statsLvLabels: ["Lv1 基本", "Lv2 絞り込み", "Lv3 隣り合い", "Lv4 組み合わせ"],
+    statsLvCount: (n) => `${n}回`,
+    openLogicGuideBtn: "論理の例と Hall 理論を見る",
+    statsNote:
+      "高度な論理を使うほど高ポイント。最後まで開かずに残したマスはクリア時に 1 マス +10pt、ノーミスやノーヒントでもボーナスが付きます。",
+    guideTitle: "論理のテクニック図鑑",
+    guideIntro:
+      "各難易度では、その最大レベルの論理が必ず1回以上登場します。自力で使うとレベルに応じた論理ポイントが貯まります。",
+    guideSections: [
+      {
+        badge: "Lv1 基本",
+        pts: "× +1pt / 確定 +5pt",
+        descHtml:
+          "ぺこらを置いた段、筋、色エリア、周囲8マスに × を付けます。エリアや段、筋で空きが <strong>1マスだけ</strong> になったら確定です。",
+      },
+      {
+        badge: "Lv2 絞り込み",
+        pts: "× +5pt / 先読み +15pt",
+        descHtml:
+          "ある色エリアの空きマスがすべて <strong>同じ段（または筋）</strong> にあるとき、その段のぺこらは必ずその色に入ります。よって同じ段の他色は × にできます。",
+      },
+      {
+        badge: "Lv3 隣り合い",
+        pts: "× +15pt / 先読み +30pt",
+        descHtml:
+          "ある色エリアの候補（○）の <strong>どれを選んでも隣り合うマス</strong> には置けません。そこに置くとそのエリアにぺこらが1人も置けなくなるため × です。",
+      },
+      {
+        badge: "Lv4 組み合わせ（Hall 理論）",
+        pts: "× +40pt / 一撃 +60pt",
+        descHtml:
+          "<strong>2つの色エリア</strong> の候補が <strong>2つの段</strong> だけに収まっているとき、その2人で2段が満員になります。よって同じ2段の他色はまとめて × にできます（3色×3段なども同様）。",
+      },
+    ],
+    hallTitle: "Hall（ホール）とは？",
+    hallTextHtml:
+      "数学の <strong>ホールの結婚定理（Hall's Marriage Theorem）</strong> に由来する考え方です。「k 個のグループに 1 人ずつ選ぶとき、もし全員の候補が k 個の枠に収まっていたら、その k 枠は完全に埋まり他のグループは入れない」という鳩の巣の原理の応用で、パズルで仮定法なしに難問を解く切り札になります。",
+    guideBackBtn: "論理ポイントへ戻る",
+    confirmDefaultText: "途中の盤面はリセットされます。累計ポイントはそのまま残ります。",
+    confirmSwitchTitle: (label) => `「${label}」に変えますか？`,
+    confirmSwitchOk: "変える",
+    confirmNewTitle: "新しい問題にしますか？",
+    confirmNewOk: "新しい問題へ",
+    confirmRetryTitle: "最初からやり直しますか？",
+    confirmRetryText: "今置いた × やぺこらはリセットされます。累計ポイントはそのまま残ります。",
+    confirmRetryOk: "やり直す",
+    confirmCancelBtn: "このまま続ける",
+    proofTitle: "この問題の解き筋",
+    proofSummary: (diffLabel, steps) =>
+      `${diffLabel}（全 ${steps} ステップ）。Lean 4 で検証した、当てずっぽうなしの解き筋です。`,
+    clearBonusLine: (total, parts) => `合計 +${total}pt（${parts.join("、")}）`,
+    remainingCellsPart: (pts) => `残りマス +${pts}`,
+  },
+  en: {
+    pageTitle: "Find Pekora | Guess-Free Logic Puzzle",
+    headerTitle: "Find Pekora",
+    retryTitle: "Restart puzzle",
+    undoTitle: "Undo (Z)",
+    helpTitle: "How to play",
+    menuTitle: "Menu",
+    remainingAria: "Remaining Pekoras",
+    statusLabelPrefix: "",
+    remainingCount: (n) => `${n} left`,
+    livesAria: "Remaining lives",
+    scoreTitle: "View logic points and rank",
+    scoreAria: "Total logic points",
+    diffAria: "Difficulty",
+    boardAria: "Puzzle board",
+    clearTapHint: "Tap for next puzzle",
+    loadingBoard: "Preparing puzzle...",
+    loadingDiff: (label) => `Preparing ${label} puzzle...`,
+    rulesAria: "Rules",
+    ruleColor: "1 per color",
+    ruleLine: "1 per row & col",
+    ruleNoTouch: "No touching",
+    hintBtn: "Hint",
+    newPuzzleBtn: "New Puzzle",
+    hintCloseBtn: "Close",
+    statusPreparing: "Preparing puzzle...",
+    statusPlaying: "Tap for ×, double-tap for Pekora",
+    statusSweeping: "✨ Cleared! Counting remaining cells...",
+    statusCleared: "🎉 Cleared! You found every Pekora!",
+    statusGameOver: "So close! Pekora was in the dashed cells.",
+    nextPuzzleBtn: "Next Puzzle",
+    retryBtn: "Try Again",
+    footerAbout: "About (Unofficial Fan-Made)",
+    footerLangToggle: "日本語",
+    tutorialTitle: "How to Play",
+    tutorialItems: [
+      {
+        mark: "Rules",
+        cls: "rule",
+        html: "Place <strong>exactly 1 Pekora</strong> in every row, column, and color region. Pekoras <strong>cannot touch</strong>, even diagonally.",
+      },
+      {
+        mark: "×",
+        cls: "x",
+        html: "<strong>Tap</strong> to mark × where Pekora cannot be. Drag across cells to mark or clear multiple at once.",
+      },
+      {
+        mark: "Place",
+        cls: "peko",
+        html: "<strong>Double-tap</strong> (or right-click on desktop) to place Pekora.",
+      },
+      {
+        mark: "Lives",
+        cls: "life",
+        html: "A wrong placement costs 1 carrot. Losing all 3 carrots ends the puzzle.",
+      },
+    ],
+    tutorialNote: "Every puzzle has a unique, guess-free logical solution. Use Hint whenever you get stuck.",
+    tutorialStartBtn: "Start",
+    menuNewBtn: "New Puzzle",
+    menuRetryBtn: "Restart This Puzzle",
+    menuTutorialBtn: "How to Play",
+    menuStatsBtn: "Logic Points & Rank",
+    menuLangLabel: "Language / 言語: English",
+    menuThemeLabel: (themeLabel) => `Color Theme: ${themeLabel}`,
+    menuPatternLabel: (on) => `Region Patterns: ${on ? "On" : "Off"}`,
+    menuProofBtn: "View Proof Log",
+    menuAboutBtn: "About This Game",
+    closeBtn: "Close",
+    aboutTitle: "About This Game",
+    aboutP1: "Find Pekora is an unofficial fan-made logic puzzle. It is completely free and ad-free.",
+    aboutP2Html:
+      'Created in accordance with Cover Corp.\'s <a href="https://hololivepro.com/en/terms/" target="_blank" rel="noopener noreferrer">hololive production Derivative Works Guidelines</a>. All icons are vector SVGs. Made with respect for prior fan-made puzzle games.',
+    aboutP3:
+      "The deduction engine is formally proved in Lean 4 and compiled to browser TypeScript via leanfran, guaranteeing every board has a unique solution with zero guessing.",
+    proofBadge: (steps, maxLv) => `This puzzle: ${steps} steps / max Lv${maxLv}`,
+    statsCleared: "Cleared",
+    statsStreak: "Streak",
+    statsBestStreak: "Best",
+    statsNextRank: (remain) => `${remain} pt to next rank`,
+    statsMaxRank: "Top rank achieved!",
+    statsLevelsTitle: "Deduction Levels Used (tap for guide)",
+    statsLvLabels: ["Lv1 Basic", "Lv2 Locked Line", "Lv3 Touching", "Lv4 Hall Group"],
+    statsLvCount: (n) => `${n}`,
+    openLogicGuideBtn: "Logic Guide & Hall's Theorem",
+    statsNote:
+      "Higher-level deductions earn more points. Unopened cells left at clear award +10pt each, plus bonuses for no misses and no hints.",
+    guideTitle: "Logic Technique Guide",
+    guideIntro:
+      "Each difficulty guarantees its maximum logic level appears at least once. Solving moves on your own earns points by level.",
+    guideSections: [
+      {
+        badge: "Lv1 Basic",
+        pts: "× +1pt / Forced +5pt",
+        descHtml:
+          "Mark × on the same row, column, color region, and 8 surrounding cells of a placed Pekora. When a region, row, or column has <strong>1 open cell left</strong>, Pekora goes there.",
+      },
+      {
+        badge: "Lv2 Locked Line",
+        pts: "× +5pt / Read +15pt",
+        descHtml:
+          "When all open cells of a color region lie in <strong>the same row (or column)</strong>, that row's Pekora must be in that region. Mark × on all other colors in that row.",
+      },
+      {
+        badge: "Lv3 Touching",
+        pts: "× +15pt / Read +30pt",
+        descHtml:
+          "Any cell that <strong>touches every remaining candidate (○)</strong> of a color region cannot hold Pekora, because placing there would leave that region with zero valid cells.",
+      },
+      {
+        badge: "Lv4 Combined (Hall's Theorem)",
+        pts: "× +40pt / Strike +60pt",
+        descHtml:
+          "When <strong>2 color regions</strong> fit inside just <strong>2 rows</strong>, those 2 regions fill both rows completely. Mark × on all other colors in those 2 rows (and likewise for 3x3 or larger).",
+      },
+    ],
+    hallTitle: "What is Hall's Theorem?",
+    hallTextHtml:
+      "Named after <strong>Hall's Marriage Theorem</strong> in mathematics: if k groups each need 1 spot and all their candidates lie within just k lines, those k lines are completely saturated and no other group can enter them. It solves tough boards cleanly without trial-and-error.",
+    guideBackBtn: "Back to Logic Points",
+    confirmDefaultText: "Your progress on this board will be reset. Total points are kept.",
+    confirmSwitchTitle: (label) => `Switch to ${label}?`,
+    confirmSwitchOk: "Switch",
+    confirmNewTitle: "Start a new puzzle?",
+    confirmNewOk: "New Puzzle",
+    confirmRetryTitle: "Restart from the beginning?",
+    confirmRetryText: "All × marks and Pekoras on this board will be cleared. Total points are kept.",
+    confirmRetryOk: "Restart",
+    confirmCancelBtn: "Keep Playing",
+    proofTitle: "Proof Log",
+    proofSummary: (diffLabel, steps) =>
+      `${diffLabel} (${steps} steps). Verified guess-free deduction path proved in Lean 4.`,
+    clearBonusLine: (total, parts) => `Total +${total}pt (${parts.join(", ")})`,
+    remainingCellsPart: (pts) => `Remaining +${pts}`,
+  },
+};

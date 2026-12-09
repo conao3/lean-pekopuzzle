@@ -18,7 +18,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4 5 4 9.4l4.4 4.4" /><path d="M4.4 9.4h9.8a5.3 5.3 0 0 1 0 10.6h-3" /></svg>
         </button>
       </div>
-      <h1 class="header-title">ぺこらを探せ</h1>
+      <h1 id="headerTitle" class="header-title">ぺこらを探せ</h1>
       <div class="header-actions">
         <button id="helpBtn" class="circle-icon-btn" title="遊び方" aria-label="遊び方">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 9a3.5 3.5 0 1 1 5.2 3c-1 .6-1.8 1.3-1.8 2.5" /><path d="M12 18.300v.2" /></svg>
@@ -30,9 +30,9 @@
     </header>
 
     <div class="sub-status-row">
-      <div class="pill-box" aria-label="残りのぺこら">
+      <div id="remainingPill" class="pill-box" aria-label="残りのぺこら">
         <span id="pillPekoraIcon" class="pill-pekora-icon"></span>
-        <span class="status-label">あと</span>
+        <span id="statusLabelPrefix" class="status-label">あと</span>
         <span id="pekoraCountDisplay" class="pill-count">9人</span>
       </div>
       <div class="pill-box" id="livesPill" aria-label="残りライフ">
@@ -61,10 +61,10 @@
           <div id="floatLayer" class="float-layer" aria-hidden="true"></div>
           <div id="clearStampOverlay" class="clear-stamp-overlay" aria-hidden="true">
             <div id="clearStampBadge" class="clear-stamp-badge"></div>
-            <div class="clear-tap-hint">タップで次の問題へ</div>
+            <div id="clearTapHint" class="clear-tap-hint">タップで次の問題へ</div>
           </div>
           <div id="loadingOverlay" class="loading-overlay" aria-live="polite">
-            <div class="loading-chip"><span class="loading-spinner" aria-hidden="true"></span>問題を用意しています…</div>
+            <div class="loading-chip"><span class="loading-spinner" aria-hidden="true"></span><span id="loadingText">問題を用意しています…</span></div>
           </div>
         </div>
         <div class="coord-rows" aria-hidden="true">
@@ -73,14 +73,14 @@
       </div>
     </main>
 
-    <section class="rules-strip" aria-label="ルール">
+    <section id="rulesStrip" class="rules-strip" aria-label="ルール">
       <div class="rule-item">
         <div class="mini-grid-icon" aria-hidden="true">
           <span class="hi"></span><span class="hi"></span><span></span>
           <span class="hi star"></span><span></span><span></span>
           <span></span><span></span><span></span>
         </div>
-        <span>色ごとに1人</span>
+        <span id="ruleColor">色ごとに1人</span>
       </div>
       <div class="rule-item">
         <div class="mini-grid-icon" aria-hidden="true">
@@ -88,7 +88,7 @@
           <span class="no"></span><span></span><span></span>
           <span class="no"></span><span></span><span></span>
         </div>
-        <span>縦と横に1人</span>
+        <span id="ruleLine">縦と横に1人</span>
       </div>
       <div class="rule-item">
         <div class="mini-grid-icon" aria-hidden="true">
@@ -96,18 +96,18 @@
           <span class="no"></span><span class="star"></span><span class="no"></span>
           <span class="no"></span><span class="no"></span><span class="no"></span>
         </div>
-        <span>隣り合わない</span>
+        <span id="ruleNoTouch">隣り合わない</span>
       </div>
     </section>
 
     <div class="action-toolbar">
       <button id="hintBtn" class="tool-btn hint-btn">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.200a6 6 0 0 0-3.6 10.800c.6.5 1 1.2 1 2v.4h5.200V16c0-.8.4-1.5 1-2A6 6 0 0 0 12 3.200Z" /><path d="M9.8 19.600h4.4" /></svg>
-        ヒント
+        <span id="hintBtnLabel">ヒント</span>
       </button>
       <button id="newPuzzleBtn" class="tool-btn">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h14" /><path d="M13 6.500l5.5 5.5-5.5 5.5" /></svg>
-        新しい問題
+        <span id="newPuzzleBtnLabel">新しい問題</span>
       </button>
     </div>
 
@@ -124,31 +124,33 @@
 
     <footer class="footer-credit">
       <button id="aboutBtn" class="footer-link">このゲームについて（非公式ファンメイド）</button>
+      <button id="langToggleBtn" class="footer-link footer-lang-btn" type="button">English</button>
     </footer>
   </div>
 
   <div id="tutorialModal" class="modal-backdrop">
     <div class="modal-card">
       <div id="tutorialIcon" class="modal-hero"></div>
-      <div class="modal-title">遊び方</div>
-      <ul class="howto-list">
+      <div id="tutorialTitle" class="modal-title">遊び方</div>
+      <ul id="tutorialList" class="howto-list">
         <li><span class="howto-mark rule">ルール</span><span>どの行、列、色エリアにも、ぺこらは <strong>1人だけ</strong>。ぺこら同士は斜めも含めて <strong>隣り合いません</strong>。</span></li>
         <li><span class="howto-mark x">×</span><span><strong>タップ</strong> で「ここにはいない」の × を付けます。なぞるとまとめて付けられます。</span></li>
         <li><span class="howto-mark peko">ぺこら</span><span><strong>ダブルタップ</strong>（PC は右クリックでも）で、ぺこらを置きます。</span></li>
         <li><span class="howto-mark life">ライフ</span><span>置く場所を間違えると、にんじんが1本減ります。3本なくなると終了です。</span></li>
       </ul>
-      <p class="howto-note">どの問題も、当てずっぽうなしで解けます。迷ったら「ヒント」を使ってください。</p>
+      <p id="tutorialNote" class="howto-note">どの問題も、当てずっぽうなしで解けます。迷ったら「ヒント」を使ってください。</p>
       <button id="closeTutorialBtn" class="modal-btn primary">始める</button>
     </div>
   </div>
 
   <div id="menuModal" class="modal-backdrop">
     <div class="modal-card">
-      <div class="modal-title">メニュー</div>
+      <div id="menuTitle" class="modal-title">メニュー</div>
       <button id="menuNewBtn" class="modal-btn primary">新しい問題</button>
       <button id="menuRetryBtn" class="modal-btn">この問題を最初から</button>
       <button id="menuTutorialBtn" class="modal-btn">遊び方</button>
       <button id="menuStatsBtn" class="modal-btn">論理ポイントとランク</button>
+      <button id="menuLangBtn" class="modal-btn">言語 / Language：日本語</button>
       <button id="menuThemeBtn" class="modal-btn">色のテーマ：パステル</button>
       <button id="menuPatternBtn" class="modal-btn">模様表示：オフ</button>
       <button id="menuProofBtn" class="modal-btn">この問題の解き筋を見る</button>
@@ -160,16 +162,16 @@
   <div id="aboutModal" class="modal-backdrop">
     <div class="modal-card">
       <div id="aboutIcon" class="modal-hero"></div>
-      <div class="modal-title">このゲームについて</div>
-      <p class="about-text">
+      <div id="aboutTitle" class="modal-title">このゲームについて</div>
+      <p id="aboutP1" class="about-text">
         「ぺこらを探せ」は、ファンが作った非公式のロジックパズルです。無料かつ広告なしで遊べます。
       </p>
-      <p class="about-text">
+      <p id="aboutP2" class="about-text">
         カバー株式会社の
         <a href="https://hololivepro.com/terms/" target="_blank" rel="noopener noreferrer">ホロライブプロダクション 二次創作ガイドライン</a>
         に沿って制作しています。イラストはすべてベクター SVG です。先行するファンパズル作品に敬意を込めて。
       </p>
-      <p class="about-text">
+      <p id="aboutP3" class="about-text">
         問題を解くエンジンは Lean 4 で証明し、leanfran で TypeScript にしてそのままブラウザで動かしています。だから、どの問題も論理だけで必ず解けて、答えは1つだけです。
       </p>
       <div id="proofBadge" class="about-badge"></div>
@@ -190,27 +192,27 @@
         <div id="statsProgressBar" class="stats-progress-bar"></div>
       </div>
       <div class="stats-kpi-grid">
-        <div class="stats-kpi"><span class="stats-kpi-label">クリア数</span><strong id="statsCleared">0</strong></div>
-        <div class="stats-kpi"><span class="stats-kpi-label">連続クリア</span><strong id="statsStreak">0</strong></div>
-        <div class="stats-kpi"><span class="stats-kpi-label">最高連続</span><strong id="statsBestStreak">0</strong></div>
+        <div class="stats-kpi"><span id="statsClearedLabel" class="stats-kpi-label">クリア数</span><strong id="statsCleared">0</strong></div>
+        <div class="stats-kpi"><span id="statsStreakLabel" class="stats-kpi-label">連続クリア</span><strong id="statsStreak">0</strong></div>
+        <div class="stats-kpi"><span id="statsBestStreakLabel" class="stats-kpi-label">最高連続</span><strong id="statsBestStreak">0</strong></div>
       </div>
-      <div class="stats-levels-title">使った論理のレベル（タップで解説）</div>
+      <div id="statsLevelsTitle" class="stats-levels-title">使った論理のレベル（タップで解説）</div>
       <div class="stats-levels-grid">
-        <button type="button" class="stats-lv-chip" data-guide-lv="1"><span>Lv1 基本</span><strong id="statsLv1">0</strong></button>
-        <button type="button" class="stats-lv-chip" data-guide-lv="2"><span>Lv2 絞り込み</span><strong id="statsLv2">0</strong></button>
-        <button type="button" class="stats-lv-chip" data-guide-lv="3"><span>Lv3 隣り合い</span><strong id="statsLv3">0</strong></button>
-        <button type="button" class="stats-lv-chip" data-guide-lv="4"><span>Lv4 組み合わせ</span><strong id="statsLv4">0</strong></button>
+        <button type="button" class="stats-lv-chip" data-guide-lv="1"><span id="statsLv1Label">Lv1 基本</span><strong id="statsLv1">0</strong></button>
+        <button type="button" class="stats-lv-chip" data-guide-lv="2"><span id="statsLv2Label">Lv2 絞り込み</span><strong id="statsLv2">0</strong></button>
+        <button type="button" class="stats-lv-chip" data-guide-lv="3"><span id="statsLv3Label">Lv3 隣り合い</span><strong id="statsLv3">0</strong></button>
+        <button type="button" class="stats-lv-chip" data-guide-lv="4"><span id="statsLv4Label">Lv4 組み合わせ</span><strong id="statsLv4">0</strong></button>
       </div>
       <button id="openLogicGuideBtn" class="modal-btn">論理の例と Hall 理論を見る</button>
-      <p class="howto-note">高度な論理を使うほど高ポイント。最後まで開かずに残したマスはクリア時に 1 マス +10pt、ノーミスやノーヒントでもボーナスが付きます。</p>
+      <p id="statsNote" class="howto-note">高度な論理を使うほど高ポイント。最後まで開かずに残したマスはクリア時に 1 マス +10pt、ノーミスやノーヒントでもボーナスが付きます。</p>
       <button id="statsCloseBtn" class="modal-btn primary">閉じる</button>
     </div>
   </div>
 
   <div id="logicGuideModal" class="modal-backdrop">
     <div class="modal-card guide-modal-card">
-      <div class="modal-title">論理のテクニック図鑑</div>
-      <p class="guide-intro">各難易度では、その最大レベルの論理が必ず1回以上登場します。自力で使うとレベルに応じた論理ポイントが貯まります。</p>
+      <div id="guideTitle" class="modal-title">論理のテクニック図鑑</div>
+      <p id="guideIntro" class="guide-intro">各難易度では、その最大レベルの論理が必ず1回以上登場します。自力で使うとレベルに応じた論理ポイントが貯まります。</p>
 
       <section class="guide-section" id="guideLv1">
         <div class="guide-head">
@@ -274,8 +276,8 @@
           <p class="guide-desc"><strong>2つの色エリア</strong> の候補が <strong>2つの段</strong> だけに収まっているとき、その2人で2段が満員になります。よって同じ2段の他色はまとめて × にできます（3色×3段なども同様）。</p>
         </div>
         <div class="hall-box">
-          <div class="hall-title">Hall（ホール）とは？</div>
-          <p class="hall-text">数学の <strong>ホールの結婚定理（Hall's Marriage Theorem）</strong> に由来する考え方です。「k 個のグループに 1 人ずつ選ぶとき、もし全員の候補が k 個の枠に収まっていたら、その k 枠は完全に埋まり他のグループは入れない」という鳩の巣の原理の応用で、パズルで仮定法なしに難問を解く切り札になります。</p>
+          <div id="hallTitle" class="hall-title">Hall（ホール）とは？</div>
+          <p id="hallText" class="hall-text">数学の <strong>ホールの結婚定理（Hall's Marriage Theorem）</strong> に由来する考え方です。「k 個のグループに 1 人ずつ選ぶとき、もし全員の候補が k 個の枠に収まっていたら、その k 枠は完全に埋まり他のグループは入れない」という鳩の巣の原理の応用で、パズルで仮定法なしに難問を解く切り札になります。</p>
         </div>
       </section>
 
@@ -295,7 +297,7 @@
 
   <div id="proofModal" class="modal-backdrop">
     <div class="modal-card">
-      <div class="modal-title">この問題の解き筋</div>
+      <div id="proofTitle" class="modal-title">この問題の解き筋</div>
       <div id="proofSummary" class="proof-summary"></div>
       <ol id="proofList" class="proof-list"></ol>
       <button id="proofCloseBtn" class="modal-btn primary">閉じる</button>

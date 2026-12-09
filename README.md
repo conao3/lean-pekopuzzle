@@ -33,12 +33,12 @@ cd web && npm install && npm run dev
 |---|---|---|
 | Unique solution rate | ~90% (unchecked fallback admits multiple solutions) | **100% (30 / 30, guaranteed by `solveFlat_unique`)** |
 | Guess-free solvability | ~60% (false contradictions + bifurcation boards) | **100% (30 / 30; `hard` requires Lv4 Hall elimination on 10 / 10)** |
-| Browser runtime code | Hand-written duplicate implementation | **Generated directly from Lean 4 via `leanfran` (Vite `index.js` 33.1 kB gzip)** |
+| Browser runtime code | Hand-written duplicate implementation | **Generated directly from Lean 4 via `leanfran` (Vite `index.js` 39.8 kB gzip)** |
 | Rule soundness guarantee | None (self-adjacency silently rejects valid boards) | **Universal Lean 4 theorems `step_sound` and `solveFlat_unique`** |
 
 ## Web Demo
 
-Live at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com) (Japanese UI: *ぺこらを探せ*). The screenshots below show generated sample boards using the default SVG theme.
+Live at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com/?lang=en) (supports both English and Japanese via automatic browser detection, `?lang=en` / `?lang=ja`, or the in-game toggle). The screenshots below show generated sample boards using the default SVG theme.
 
 ### Initial Board (9x9 Shogi Coordinates, 9 Regions)
 
@@ -55,7 +55,7 @@ Live at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com) (Japanese UI: *�
 ### Key Features
 
 - **Fast, tactile controls**: Single tap to mark `×`, drag across cells to paint or clear `×`, double-tap or right-click to place a piece, undo (`Z`), and a confirmation modal before discarding in-progress boards.
-- **Shogi coordinates and zero-leap hints**: Hints use shogi file/rank notation (`9` to `1` across the top, `一` to `九` down the right) so positions read naturally without counting row/column indices, and the board is sized to 9x9 to match. The hint finder (`findHintAction_sound`) only returns deductions valid from the exact marks currently visible on screen (`H`).
+- **Localized coordinates and zero-leap hints**: Supports both English grid coordinates (`A` to `I`, `1` to `9`) and Japanese shogi coordinates (`9` to `1`, `一` to `九`) on a 9x9 board, with a one-tap language switch in the footer and menu. The hint finder (`findHintAction_sound`) only returns deductions valid from the exact marks currently visible on screen (`H`).
 - **Three strict difficulty levels with Web Worker prefetch**: Every generated board is guaranteed to require its target maximum deduction level at least once (`easy`: Lv2, `normal`: Lv3, `hard`: Lv4 Hall elimination). A Web Worker pre-generates upcoming puzzles in the background for instant switching.
 - **Real-time logic scoring and technique guide**: Every player move is classified by `classifyMoveFlat` (Lv1 through Lv4) to award points and update ranks. On clearing the 9th piece, any remaining unopened cells cascade open from top-left to bottom-right for `+10pt` each. An in-game guide illustrates Lv1 through Lv4 including Hall's Marriage Theorem.
 - **Accessible visuals**: Modern pastel 9-color default theme rendered with a single SVG border overlay (no CSS border corner notches), plus a Color Universal Design (CUD) 9-color palette optimized to `min ΔE00 >= 12` under Machado-2009 Protan, Deutan, and Tritan simulations alongside toggleable geometric region patterns.

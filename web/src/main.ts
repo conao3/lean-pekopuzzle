@@ -24,6 +24,13 @@ import {
 import { PuzzlePool } from "./puzzlePool.ts";
 import { createPekoraSvg, createCarrotSvg, createClearStampSvg } from "./icons.ts";
 import { describeHint, describeAction } from "./hints.ts";
+import {
+  detectInitialLang,
+  saveLang,
+  getCoordHeaders,
+  UI_STRINGS,
+  type Lang,
+} from "./i18n.ts";
 
 const MAX_LIVES = 3;
 const DOUBLE_TAP_MS = 230;
@@ -52,6 +59,7 @@ let clearSweepSeq = 0;
 let clearedAt = 0;
 let colorTheme: ColorTheme = loadColorTheme();
 let patternMode = loadPatternMode();
+let currentLang: Lang = detectInitialLang();
 let lastMistakeCell: { r: number; c: number } | null = null;
 let activeHint: HumanHint | null = null;
 let undoStack: number[][][] = [];
@@ -60,7 +68,13 @@ let progress: PlayerProgress = loadProgress();
 let scoredCells = new Set<string>();
 let puzzlePointsEarned = 0;
 let hintsUsedInPuzzle = 0;
-let lastClearBonusText = "";
+let lastClearSummary: {
+  total: number;
+  sweepPoints: number;
+  difficulty: Difficulty;
+  lives: number;
+  hintsUsed: number;
+} | null = null;
 
 let pointerDownPos: { x: number; y: number } | null = null;
 let pointerDownCell: { r: number; c: number } | null = null;
@@ -149,6 +163,171 @@ function loadColorTheme(): ColorTheme {
   }
 }
 
+function ui() {
+  return UI_STRINGS[currentLang];
+}
+
+function difficultyLabel(diff: Difficulty): string {
+  return currentLang === "en" ? DIFFICULTY_CONFIG[diff].labelEn : DIFFICULTY_CONFIG[diff].label;
+}
+
+function themeLabel(theme: ColorTheme): string {
+  return currentLang === "en" ? COLOR_THEMES[theme].labelEn : COLOR_THEMES[theme].label;
+}
+
+function applyLanguageUI(): void {
+  const s = ui();
+  document.documentElement.lang = currentLang;
+  document.title = s.pageTitle;
+
+  const setText = (id: string, text: string) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+  const setHtml = (id: string, html: string) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = html;
+  };
+  const setAttr = (id: string, attr: string, val: string) => {
+    const el = document.getElementById(id);
+    if (el) el.setAttribute(attr, val);
+  };
+
+  setText("headerTitle", s.headerTitle);
+  setAttr("retryBtn", "title", s.retryTitle);
+  setAttr("retryBtn", "aria-label", s.retryTitle);
+  setAttr("undoBtn", "title", s.undoTitle);
+  setAttr("undoBtn", "aria-label", s.undoTitle);
+  setAttr("helpBtn", "title", s.helpTitle);
+  setAttr("helpBtn", "aria-label", s.helpTitle);
+  setAttr("menuBtn", "title", s.menuTitle);
+  setAttr("menuBtn", "aria-label", s.menuTitle);
+  setAttr("remainingPill", "aria-label", s.remainingAria);
+  setText("statusLabelPrefix", s.statusLabelPrefix);
+  setAttr("livesPill", "aria-label", s.livesAria);
+  setAttr("scorePillBtn", "title", s.scoreTitle);
+  setAttr("scorePillBtn", "aria-label", s.scoreAria);
+  document.querySelector(".difficulty-tabs")?.setAttribute("aria-label", s.diffAria);
+  document.querySelectorAll<HTMLButtonElement>(".diff-tab").forEach((btn) => {
+    const d = btn.dataset.diff as Difficulty | undefined;
+    if (d && DIFFICULTY_CONFIG[d]) btn.textContent = difficultyLabel(d);
+  });
+
+  // Update board coordinates (Shogi 9..1 / 一..九 for ja; A..I / 1..9 for en)
+  const coords = getCoordHeaders(currentLang);
+  const colSpans = document.querySelectorAll(".coord-cols span");
+  colSpans.forEach((sp, i) => {
+    if (coords.cols[i] !== undefined) sp.textContent = coords.cols[i];
+  });
+  const rowSpans = document.querySelectorAll(".coord-rows span");
+  rowSpans.forEach((sp, i) => {
+    if (coords.rows[i] !== undefined) sp.textContent = coords.rows[i];
+  });
+
+  setAttr("board", "aria-label", s.boardAria);
+  setText("clearTapHint", s.clearTapHint);
+  setText("loadingText", s.loadingBoard);
+  setAttr("rulesStrip", "aria-label", s.rulesAria);
+  setText("ruleColor", s.ruleColor);
+  setText("ruleLine", s.ruleLine);
+  setText("ruleNoTouch", s.ruleNoTouch);
+  setText("hintBtnLabel", s.hintBtn);
+  setText("newPuzzleBtnLabel", s.newPuzzleBtn);
+  setText("hintCloseBtn", s.hintCloseBtn);
+  setText("aboutBtn", s.footerAbout);
+  setText("langToggleBtn", s.footerLangToggle);
+
+  // Tutorial modal
+  setText("tutorialTitle", s.tutorialTitle);
+  const tutorialList = document.getElementById("tutorialList");
+  if (tutorialList) {
+    tutorialList.innerHTML = s.tutorialItems
+      .map(
+        (item) =>
+          `<li><span class="howto-mark ${item.cls}">${item.mark}</span><span>${item.html}</span></li>`,
+      )
+      .join("");
+  }
+  setText("tutorialNote", s.tutorialNote);
+  setText("closeTutorialBtn", s.tutorialStartBtn);
+
+  // Menu modal
+  setText("menuTitle", s.menuTitle);
+  setText("menuNewBtn", s.menuNewBtn);
+  setText("menuRetryBtn", s.menuRetryBtn);
+  setText("menuTutorialBtn", s.menuTutorialBtn);
+  setText("menuStatsBtn", s.menuStatsBtn);
+  setText("menuLangBtn", s.menuLangLabel);
+  setText("menuThemeBtn", s.menuThemeLabel(themeLabel(colorTheme)));
+  setText("menuPatternBtn", s.menuPatternLabel(patternMode));
+  setText("menuProofBtn", s.menuProofBtn);
+  setText("menuAboutBtn", s.menuAboutBtn);
+  setText("menuCloseBtn", s.closeBtn);
+
+  // About modal
+  setText("aboutTitle", s.aboutTitle);
+  setText("aboutP1", s.aboutP1);
+  setHtml("aboutP2", s.aboutP2Html);
+  setText("aboutP3", s.aboutP3);
+  setText("aboutProofBtn", s.menuProofBtn);
+  setText("aboutCloseBtn", s.closeBtn);
+  if (puzzle) {
+    proofBadgeEl.textContent = s.proofBadge(puzzle.trace.length, puzzle.maxLevelUsed);
+  }
+
+  // Stats modal
+  setText("statsClearedLabel", s.statsCleared);
+  setText("statsStreakLabel", s.statsStreak);
+  setText("statsBestStreakLabel", s.statsBestStreak);
+  setText("statsLevelsTitle", s.statsLevelsTitle);
+  setText("statsLv1Label", s.statsLvLabels[0]);
+  setText("statsLv2Label", s.statsLvLabels[1]);
+  setText("statsLv3Label", s.statsLvLabels[2]);
+  setText("statsLv4Label", s.statsLvLabels[3]);
+  setText("openLogicGuideBtn", s.openLogicGuideBtn);
+  setText("statsNote", s.statsNote);
+  setText("statsCloseBtn", s.closeBtn);
+
+  // Logic Guide modal
+  setText("guideTitle", s.guideTitle);
+  setText("guideIntro", s.guideIntro);
+  s.guideSections.forEach((sec, idx) => {
+    const el = document.getElementById(`guideLv${idx + 1}`);
+    if (!el) return;
+    const badge = el.querySelector(".guide-badge");
+    const pts = el.querySelector(".guide-pts");
+    const desc = el.querySelector(".guide-desc");
+    if (badge) badge.textContent = sec.badge;
+    if (pts) pts.textContent = sec.pts;
+    if (desc) desc.innerHTML = sec.descHtml;
+  });
+  setText("hallTitle", s.hallTitle);
+  setHtml("hallText", s.hallTextHtml);
+  setText("logicGuideBackBtn", s.guideBackBtn);
+  setText("logicGuideCloseBtn", s.closeBtn);
+
+  // Confirm & Proof modal static labels
+  setText("confirmCancelBtn", s.confirmCancelBtn);
+  setText("proofTitle", s.proofTitle);
+  setText("proofCloseBtn", s.closeBtn);
+
+  if (document.getElementById("statsModal")?.classList.contains("open")) {
+    openStatsModal();
+  }
+  if (document.getElementById("proofModal")?.classList.contains("open")) {
+    openProofModal();
+  }
+  if (puzzle) {
+    render();
+  }
+}
+
+function setLanguage(lang: Lang): void {
+  currentLang = lang;
+  saveLang(lang);
+  applyLanguageUI();
+}
+
 function setColorTheme(theme: ColorTheme): void {
   colorTheme = theme;
   setActiveColorTheme(theme);
@@ -160,7 +339,7 @@ function setColorTheme(theme: ColorTheme): void {
   boardEl.classList.toggle("theme-cud", theme === "cud");
   const btn = document.getElementById("menuThemeBtn");
   if (btn) {
-    btn.textContent = `色のテーマ：${COLOR_THEMES[theme].label}`;
+    btn.textContent = ui().menuThemeLabel(themeLabel(theme));
   }
   if (puzzle) render();
 }
@@ -183,7 +362,7 @@ function setPatternMode(on: boolean): void {
   boardEl.classList.toggle("pattern-mode", on);
   const btn = document.getElementById("menuPatternBtn");
   if (btn) {
-    btn.textContent = `模様表示：${on ? "オン" : "オフ"}`;
+    btn.textContent = ui().menuPatternLabel(on);
   }
 }
 
@@ -281,7 +460,7 @@ async function startNewPuzzle(diff: Difficulty = currentDifficulty): Promise<voi
     loadingOverlayEl.classList.add("active");
     if (!puzzle) {
       statusEl.className = "message-banner playing";
-      statusEl.textContent = `${DIFFICULTY_CONFIG[diff].label}の問題を用意しています…`;
+      statusEl.textContent = ui().loadingDiff(difficultyLabel(diff));
     }
   }
 
@@ -292,7 +471,7 @@ async function startNewPuzzle(diff: Difficulty = currentDifficulty): Promise<voi
   loadingOverlayEl.classList.remove("active");
   puzzle = nextPuzzle;
   retryCurrentPuzzle();
-  proofBadgeEl.textContent = `この問題：全 ${puzzle.trace.length} ステップ / 最大 Lv${puzzle.maxLevelUsed}`;
+  proofBadgeEl.textContent = ui().proofBadge(puzzle.trace.length, puzzle.maxLevelUsed);
   puzzlePool.warmAll(diff);
 }
 
@@ -337,7 +516,7 @@ function awardMovePoints(
 ): void {
   const scoreKey = `${mark}:${r},${c}`;
   if (!puzzle || scoredCells.has(scoreKey)) return;
-  const award = classifyPlayerMove(puzzle.flatRegions, prevState, r, c, mark);
+  const award = classifyPlayerMove(puzzle.flatRegions, prevState, r, c, mark, currentLang);
   if (award.points <= 0 || award.level < 1 || award.level > 4) return;
 
   scoredCells.add(scoreKey);
@@ -400,7 +579,7 @@ function triggerPuzzleClear(): void {
   }
 
   const startDisplayedPoints = progress.totalPoints;
-  const bonus = computeClearBonus(currentDifficulty, lives, hintsUsedInPuzzle);
+  const bonus = computeClearBonus(currentDifficulty, lives, hintsUsedInPuzzle, currentLang);
 
   // Persist final total immediately so points are never lost on navigation/reload
   puzzlePointsEarned += sweepPoints + bonus.total;
@@ -415,8 +594,13 @@ function triggerPuzzleClear(): void {
   }
   saveProgress(progress);
 
-  const bonusParts = sweepPoints > 0 ? [`残りマス +${sweepPoints}`, ...bonus.parts] : bonus.parts;
-  lastClearBonusText = `合計 +${puzzlePointsEarned}pt（${bonusParts.join("、")}）`;
+  lastClearSummary = {
+    total: puzzlePointsEarned,
+    sweepPoints,
+    difficulty: currentDifficulty,
+    lives,
+    hintsUsed: hintsUsedInPuzzle,
+  };
 
   if (sweepCells.length === 0) {
     clearedAt = performance.now();
@@ -478,27 +662,28 @@ function triggerPuzzleClear(): void {
 }
 
 function openStatsModal(): void {
-  const rank = getRankInfo(progress.totalPoints);
+  const s = ui();
+  const rank = getRankInfo(progress.totalPoints, currentLang);
   document.getElementById("statsRankTitle")!.textContent = rank.title;
   document.getElementById("statsTotalPoints")!.textContent = `${progress.totalPoints} pt`;
   const nextEl = document.getElementById("statsNextRank")!;
   const barEl = document.getElementById("statsProgressBar") as HTMLDivElement;
   if (rank.nextPoints !== null) {
     const remain = Math.max(0, rank.nextPoints - progress.totalPoints);
-    nextEl.textContent = `次のランクまであと ${remain} pt`;
+    nextEl.textContent = s.statsNextRank(remain);
     const pct = Math.min(100, Math.round((progress.totalPoints / rank.nextPoints) * 100));
     barEl.style.width = `${pct}%`;
   } else {
-    nextEl.textContent = "最高ランク達成！";
+    nextEl.textContent = s.statsMaxRank;
     barEl.style.width = "100%";
   }
   document.getElementById("statsCleared")!.textContent = String(progress.clearedCount);
   document.getElementById("statsStreak")!.textContent = String(progress.streak);
   document.getElementById("statsBestStreak")!.textContent = String(progress.bestStreak);
-  document.getElementById("statsLv1")!.textContent = `${progress.levelCounts[0]}回`;
-  document.getElementById("statsLv2")!.textContent = `${progress.levelCounts[1]}回`;
-  document.getElementById("statsLv3")!.textContent = `${progress.levelCounts[2]}回`;
-  document.getElementById("statsLv4")!.textContent = `${progress.levelCounts[3]}回`;
+  document.getElementById("statsLv1")!.textContent = s.statsLvCount(progress.levelCounts[0]);
+  document.getElementById("statsLv2")!.textContent = s.statsLvCount(progress.levelCounts[1]);
+  document.getElementById("statsLv3")!.textContent = s.statsLvCount(progress.levelCounts[2]);
+  document.getElementById("statsLv4")!.textContent = s.statsLvCount(progress.levelCounts[3]);
   document.getElementById("statsModal")!.classList.add("open");
 }
 
@@ -517,7 +702,7 @@ function retryCurrentPuzzle(): void {
   scoredCells = new Set<string>();
   puzzlePointsEarned = 0;
   hintsUsedInPuzzle = 0;
-  lastClearBonusText = "";
+  lastClearSummary = null;
   floatLayerEl.innerHTML = "";
   undoBtnEl.disabled = true;
   wrongFlashGrid = Array.from({ length: SIZE }, () => Array<boolean>(SIZE).fill(false));
@@ -694,16 +879,17 @@ function requestNewPuzzleWithConfirm(diff: Difficulty = currentDifficulty): void
     void startNewPuzzle(diff);
     return;
   }
+  const s = ui();
   const titleEl = document.getElementById("confirmTitle")!;
   const textEl = document.getElementById("confirmText")!;
   const okBtn = document.getElementById("confirmOkBtn")!;
-  textEl.textContent = "途中の盤面はリセットされます。累計ポイントはそのまま残ります。";
+  textEl.textContent = s.confirmDefaultText;
   if (diff !== currentDifficulty) {
-    titleEl.textContent = `「${DIFFICULTY_CONFIG[diff].label}」に変えますか？`;
-    okBtn.textContent = "変える";
+    titleEl.textContent = s.confirmSwitchTitle(difficultyLabel(diff));
+    okBtn.textContent = s.confirmSwitchOk;
   } else {
-    titleEl.textContent = "新しい問題にしますか？";
-    okBtn.textContent = "新しい問題へ";
+    titleEl.textContent = s.confirmNewTitle;
+    okBtn.textContent = s.confirmNewOk;
   }
   pendingConfirmAction = () => {
     void startNewPuzzle(diff);
@@ -717,12 +903,13 @@ function requestRetryWithConfirm(): void {
     retryCurrentPuzzle();
     return;
   }
+  const s = ui();
   const titleEl = document.getElementById("confirmTitle")!;
   const textEl = document.getElementById("confirmText")!;
   const okBtn = document.getElementById("confirmOkBtn")!;
-  titleEl.textContent = "最初からやり直しますか？";
-  textEl.textContent = "今置いた × やぺこらはリセットされます。累計ポイントはそのまま残ります。";
-  okBtn.textContent = "やり直す";
+  titleEl.textContent = s.confirmRetryTitle;
+  textEl.textContent = s.confirmRetryText;
+  okBtn.textContent = s.confirmRetryOk;
   pendingConfirmAction = () => {
     retryCurrentPuzzle();
   };
@@ -746,7 +933,7 @@ function openProofModal(): void {
   }
   summaryEl.innerHTML = "";
   const summaryText = document.createElement("div");
-  summaryText.textContent = `${DIFFICULTY_CONFIG[currentDifficulty].label}（全 ${puzzle.trace.length} ステップ）。Lean 4 で検証した、当てずっぽうなしの解き筋です。`;
+  summaryText.textContent = ui().proofSummary(difficultyLabel(currentDifficulty), puzzle.trace.length);
   summaryEl.appendChild(summaryText);
 
   const chipRow = document.createElement("div");
@@ -763,7 +950,7 @@ function openProofModal(): void {
   listEl.innerHTML = "";
   for (const act of puzzle.trace) {
     const li = document.createElement("li");
-    const view = describeAction(act, puzzle.regionGrid);
+    const view = describeAction(act, puzzle.regionGrid, undefined, currentLang);
     const lv = document.createElement("span");
     lv.className = `proof-level lv${view.level ?? 1}`;
     lv.textContent = `Lv${view.level}`;
@@ -896,8 +1083,9 @@ function render(): void {
 
   popCellKey = null;
 
+  const s = ui();
   const remaining = Math.max(0, SIZE - countPlaced());
-  countDisplayEl.textContent = `${remaining}人`;
+  countDisplayEl.textContent = s.remainingCount(remaining);
 
   livesListEl.querySelectorAll(".carrot-icon").forEach((el, idx) => {
     el.classList.toggle("lost", idx >= lives);
@@ -906,7 +1094,7 @@ function render(): void {
   clearOverlayEl.classList.toggle("active", isCleared && !isSweepingClear);
 
   if (activeHint) {
-    const view = describeHint(activeHint, puzzle.regionGrid);
+    const view = describeHint(activeHint, puzzle.regionGrid, currentLang);
     hintTextEl.textContent = view.message;
     hintPillEl.className = view.level !== null ? `hint-pill lv${view.level}` : "hint-pill";
     hintPillEl.textContent = view.tag;
@@ -927,39 +1115,49 @@ function render(): void {
   if (isCleared && isSweepingClear) {
     statusEl.classList.add("clear");
     const msg = document.createElement("span");
-    msg.textContent = "✨ クリア！残りマスを集計中…";
+    msg.textContent = s.statusSweeping;
     statusEl.appendChild(msg);
   } else if (isCleared) {
     statusEl.classList.add("clear");
     const msgWrap = document.createElement("div");
     const msg = document.createElement("span");
-    msg.textContent = "🎉 クリア！ぺこらを全員見つけました！";
+    msg.textContent = s.statusCleared;
     msgWrap.appendChild(msg);
-    if (lastClearBonusText) {
+    if (lastClearSummary) {
+      const bonus = computeClearBonus(
+        lastClearSummary.difficulty,
+        lastClearSummary.lives,
+        lastClearSummary.hintsUsed,
+        currentLang,
+      );
+      const parts =
+        lastClearSummary.sweepPoints > 0
+          ? [s.remainingCellsPart(lastClearSummary.sweepPoints), ...bonus.parts]
+          : bonus.parts;
       const sub = document.createElement("span");
       sub.className = "clear-bonus-line";
-      sub.textContent = lastClearBonusText;
+      sub.textContent = s.clearBonusLine(lastClearSummary.total, parts);
       msgWrap.appendChild(sub);
     }
     const btn = document.createElement("button");
     btn.className = "next-stage-btn";
-    btn.textContent = "次の問題へ";
+    btn.textContent = s.nextPuzzleBtn;
     btn.onclick = () => startNewPuzzle(currentDifficulty);
     statusEl.appendChild(msgWrap);
     statusEl.appendChild(btn);
   } else if (gameOver) {
     statusEl.classList.add("gameover");
     const msg = document.createElement("span");
-    msg.textContent = "惜しい！点線のマスにぺこらがいました";
+    msg.textContent = s.statusGameOver;
     const actions = document.createElement("span");
     actions.className = "banner-actions";
     const retryBtn = document.createElement("button");
     retryBtn.className = "banner-sub-btn";
-    retryBtn.textContent = "もう一度";
+    retryBtn.textContent = s.retryBtn;
     retryBtn.onclick = () => retryCurrentPuzzle();
     const btn = document.createElement("button");
     btn.className = "next-stage-btn";
-    btn.textContent = "新しい問題";
+    btn.textContent = s.newPuzzleBtn;
     btn.onclick = () => startNewPuzzle(currentDifficulty);
     actions.appendChild(retryBtn);
     actions.appendChild(btn);
@@ -967,7 +1165,7 @@ function render(): void {
     statusEl.appendChild(actions);
   } else {
     statusEl.classList.add("playing");
-    statusEl.textContent = "タップで ×、ダブルタップでぺこら";
+    statusEl.textContent = s.statusPlaying;
   }
 }
 
@@ -1126,6 +1324,12 @@ document.getElementById("menuAboutBtn")!.onclick = () => {
   aboutModal.classList.add("open");
 };
 document.getElementById("aboutBtn")!.onclick = () => aboutModal.classList.add("open");
+document.getElementById("langToggleBtn")!.onclick = () => {
+  setLanguage(currentLang === "ja" ? "en" : "ja");
+};
+document.getElementById("menuLangBtn")!.onclick = () => {
+  setLanguage(currentLang === "ja" ? "en" : "ja");
+};
 document.getElementById("aboutCloseBtn")!.onclick = () => aboutModal.classList.remove("open");
 document.getElementById("aboutProofBtn")!.onclick = () => {
   aboutModal.classList.remove("open");
@@ -1168,12 +1372,14 @@ declare global {
         isLoading: boolean;
         colorTheme: ColorTheme;
         patternMode: boolean;
+        language: Lang;
       };
       startNewPuzzle: (diff?: Difficulty) => Promise<void>;
       requestHint: () => void;
       applyActiveHint: () => void;
       setColorTheme: (theme: ColorTheme) => void;
       setPatternMode: (on: boolean) => void;
+      setLanguage: (lang: Lang) => void;
     };
   }
 }
@@ -1189,20 +1395,23 @@ window.__pekopuzzle = {
     placedCount: countPlaced(),
     hasHint: Boolean(activeHint),
     totalPoints: progress.totalPoints,
-    rankTitle: getRankInfo(progress.totalPoints).title,
+    rankTitle: getRankInfo(progress.totalPoints, currentLang).title,
     isLoading: isLoadingPuzzle,
     colorTheme,
     patternMode,
+    language: currentLang,
   }),
   startNewPuzzle,
   requestHint,
   applyActiveHint,
   setColorTheme,
   setPatternMode,
+  setLanguage,
 };
 
 initStaticIcons();
 setColorTheme(colorTheme);
 setPatternMode(patternMode);
+applyLanguageUI();
 updateScorePill(false);
 void startNewPuzzle("normal");

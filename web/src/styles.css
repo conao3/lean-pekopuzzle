@@ -949,9 +949,16 @@ button {
 
 /* ---------- Footer ---------- */
 
+.status-label:empty {
+  display: none;
+}
+
 .footer-credit {
   display: flex;
   justify-content: center;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .footer-link {
@@ -963,6 +970,18 @@ button {
   color: #93a4b5;
   cursor: pointer;
   border-radius: 999px;
+}
+
+.footer-lang-btn {
+  border: 1px solid var(--border-soft);
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--text-sub);
+  padding: 4px 10px;
+}
+
+.footer-lang-btn:hover {
+  background: #ffffff;
+  color: var(--ink);
 }
 
 .footer-link:hover {
