@@ -9,3 +9,5 @@ import Pekopuzzle
 #print axioms Pekopuzzle.checkActionB_sound
 #print axioms Pekopuzzle.solveBoard_unique
 #print axioms Pekopuzzle.solveFlat_unique
+#print axioms Pekopuzzle.findHintAction_sound
+#print axioms Pekopuzzle.classifyExclude_sound
