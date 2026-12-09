@@ -319,6 +319,8 @@ function applyLanguageUI(): void {
   }
   if (puzzle) {
     render();
+  } else {
+    countDisplayEl.textContent = s.remainingCount(SIZE);
   }
 }
 
