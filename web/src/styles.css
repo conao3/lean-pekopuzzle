@@ -11,6 +11,7 @@
   --accent-carrot-deep: #e2660c;
   --danger: #e5484d;
   --ink: #2f4258;
+  --board-line: #5b6f86;
   --hint-bg: #fff9ea;
   --hint-border: #f6cf7c;
   --shadow-soft: 0 2px 8px rgba(47, 88, 130, 0.08);
@@ -368,11 +369,15 @@ button {
   grid-template-rows: repeat(9, minmax(0, 1fr));
   width: 100%;
   aspect-ratio: 1 / 1;
-  border: 2.5px solid var(--ink);
+  border: 2.2px solid var(--board-line);
   border-radius: 12px;
   overflow: hidden;
   user-select: none;
   touch-action: none;
+}
+
+.board.theme-cud {
+  --board-line: #3c4f66;
 }
 
 .board-card.cleared-board,
@@ -509,7 +514,7 @@ button {
 }
 
 .cell.revealed-pekora {
-  outline: 2.5px dashed var(--ink);
+  outline: 2.2px dashed var(--board-line);
   outline-offset: -4px;
 }
 
@@ -1235,7 +1240,7 @@ button {
   gap: 2px;
   padding: 4px;
   background: #ffffff;
-  border: 1.5px solid var(--ink);
+  border: 1.5px solid #6e8299;
   border-radius: 8px;
   flex-shrink: 0;
 }

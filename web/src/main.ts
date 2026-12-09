@@ -192,7 +192,7 @@ function createRegionBordersSvg(regionGrid: number[][]): SVGSVGElement {
   const gridPath = document.createElementNS(ns, "path");
   gridPath.setAttribute("d", gridParts.join(""));
   gridPath.setAttribute("fill", "none");
-  gridPath.setAttribute("stroke", "rgba(47, 66, 88, 0.16)");
+  gridPath.setAttribute("stroke", "rgba(91, 111, 134, 0.14)");
   gridPath.setAttribute("stroke-width", "1");
   gridPath.setAttribute("vector-effect", "non-scaling-stroke");
   svg.appendChild(gridPath);
@@ -213,8 +213,8 @@ function createRegionBordersSvg(regionGrid: number[][]): SVGSVGElement {
   const borderPath = document.createElementNS(ns, "path");
   borderPath.setAttribute("d", borderParts.join(""));
   borderPath.setAttribute("fill", "none");
-  borderPath.setAttribute("stroke", "#2f4258");
-  borderPath.setAttribute("stroke-width", "2.4");
+  borderPath.setAttribute("stroke", colorTheme === "cud" ? "#3c4f66" : "#5b6f86");
+  borderPath.setAttribute("stroke-width", "2.1");
   borderPath.setAttribute("stroke-linecap", "round");
   borderPath.setAttribute("stroke-linejoin", "round");
   borderPath.setAttribute("vector-effect", "non-scaling-stroke");
@@ -228,8 +228,8 @@ function createXOverlay(): HTMLSpanElement {
   layer.className = "x-layer";
   layer.innerHTML = `
     <svg class="x-svg" viewBox="0 0 24 24" aria-hidden="true">
-      <line x1="4.8" y1="4.8" x2="19.2" y2="19.2" stroke="#2f4258" stroke-width="6.4" stroke-opacity="0.58" stroke-linecap="round" />
-      <line x1="19.2" y1="4.8" x2="4.8" y2="19.2" stroke="#2f4258" stroke-width="6.4" stroke-opacity="0.58" stroke-linecap="round" />
+      <line x1="4.8" y1="4.8" x2="19.2" y2="19.2" stroke="#5b6f86" stroke-width="6.0" stroke-opacity="0.48" stroke-linecap="round" />
+      <line x1="19.2" y1="4.8" x2="4.8" y2="19.2" stroke="#5b6f86" stroke-width="6.0" stroke-opacity="0.48" stroke-linecap="round" />
       <line x1="4.8" y1="4.8" x2="19.2" y2="19.2" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" />
       <line x1="19.2" y1="4.8" x2="4.8" y2="19.2" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" />
     </svg>
@@ -680,7 +680,9 @@ function requestNewPuzzleWithConfirm(diff: Difficulty = currentDifficulty): void
     return;
   }
   const titleEl = document.getElementById("confirmTitle")!;
+  const textEl = document.getElementById("confirmText")!;
   const okBtn = document.getElementById("confirmOkBtn")!;
+  textEl.textContent = "とちゅうの盤面はリセットされます。累計ポイントはそのまま残ります。";
   if (diff !== currentDifficulty) {
     titleEl.textContent = `「${DIFFICULTY_CONFIG[diff].label}」に変えますか？`;
     okBtn.textContent = "変える";
@@ -690,6 +692,24 @@ function requestNewPuzzleWithConfirm(diff: Difficulty = currentDifficulty): void
   }
   pendingConfirmAction = () => {
     void startNewPuzzle(diff);
+  };
+  confirmModal.classList.add("open");
+}
+
+function requestRetryWithConfirm(): void {
+  if (isLoadingPuzzle || !puzzle) return;
+  if (!hasUnsavedProgress()) {
+    retryCurrentPuzzle();
+    return;
+  }
+  const titleEl = document.getElementById("confirmTitle")!;
+  const textEl = document.getElementById("confirmText")!;
+  const okBtn = document.getElementById("confirmOkBtn")!;
+  titleEl.textContent = "最初からやり直しますか？";
+  textEl.textContent = "いま置いた × やぺこらはリセットされます。累計ポイントはそのまま残ります。";
+  okBtn.textContent = "やり直す";
+  pendingConfirmAction = () => {
+    retryCurrentPuzzle();
   };
   confirmModal.classList.add("open");
 }
@@ -948,7 +968,7 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-document.getElementById("retryBtn")!.onclick = () => retryCurrentPuzzle();
+document.getElementById("retryBtn")!.onclick = () => requestRetryWithConfirm();
 document.getElementById("undoBtn")!.onclick = () => undoLastMove();
 document.getElementById("hintBtn")!.onclick = () => requestHint();
 document.getElementById("hintApplyBtn")!.onclick = () => applyActiveHint();
@@ -1030,7 +1050,7 @@ document.getElementById("menuNewBtn")!.onclick = () => {
 };
 document.getElementById("menuRetryBtn")!.onclick = () => {
   menuModal.classList.remove("open");
-  retryCurrentPuzzle();
+  requestRetryWithConfirm();
 };
 document.getElementById("menuProofBtn")!.onclick = () => {
   menuModal.classList.remove("open");
