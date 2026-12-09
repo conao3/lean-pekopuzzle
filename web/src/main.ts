@@ -286,6 +286,8 @@ function applyLanguageUI(): void {
   setText("statsLv2Label", s.statsLvLabels[1]);
   setText("statsLv3Label", s.statsLvLabels[2]);
   setText("statsLv4Label", s.statsLvLabels[3]);
+  setText("statsLv5Label", s.statsLvLabels[4]);
+  setText("statsLv6Label", s.statsLvLabels[5]);
   setText("openLogicGuideBtn", s.openLogicGuideBtn);
   setText("statsNote", s.statsNote);
   setText("statsCloseBtn", s.closeBtn);
@@ -500,7 +502,9 @@ function showFloatingPoints(
   el.className = "float-pts";
   if (mini) el.classList.add("sweep-mini");
   if (level === 3) el.classList.add("lv3");
-  if (level >= 4) el.classList.add("lv4");
+  if (level === 4) el.classList.add("lv4");
+  if (level === 5) el.classList.add("lv5");
+  if (level >= 6) el.classList.add("lv6");
   el.textContent = label ? `+${points}pt ${label}` : `+${points}pt`;
   const rawLeft = ((c + 0.5) / SIZE) * 100;
   const rawTop = ((r + 0.5) / SIZE) * 100;
@@ -520,7 +524,7 @@ function awardMovePoints(
   const scoreKey = `${mark}:${r},${c}`;
   if (!puzzle || scoredCells.has(scoreKey)) return;
   const award = classifyPlayerMove(puzzle.flatRegions, prevState, r, c, mark, currentLang);
-  if (award.points <= 0 || award.level < 1 || award.level > 4) return;
+  if (award.points <= 0 || award.level < 1 || award.level > 6) return;
 
   scoredCells.add(scoreKey);
   puzzlePointsEarned += award.points;
@@ -687,6 +691,8 @@ function openStatsModal(): void {
   document.getElementById("statsLv2")!.textContent = s.statsLvCount(progress.levelCounts[1]);
   document.getElementById("statsLv3")!.textContent = s.statsLvCount(progress.levelCounts[2]);
   document.getElementById("statsLv4")!.textContent = s.statsLvCount(progress.levelCounts[3]);
+  document.getElementById("statsLv5")!.textContent = s.statsLvCount(progress.levelCounts[4]);
+  document.getElementById("statsLv6")!.textContent = s.statsLvCount(progress.levelCounts[5]);
   document.getElementById("statsModal")!.classList.add("open");
 }
 
@@ -934,7 +940,7 @@ function openProofModal(): void {
   if (!puzzle) return;
   const summaryEl = document.getElementById("proofSummary") as HTMLDivElement;
   const listEl = document.getElementById("proofList") as HTMLOListElement;
-  const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
   for (const act of puzzle.trace) {
     const lv = Number(act.level);
     counts[lv] = (counts[lv] || 0) + 1;
@@ -946,7 +952,7 @@ function openProofModal(): void {
 
   const chipRow = document.createElement("div");
   chipRow.className = "proof-summary-chips";
-  for (const lv of [1, 2, 3, 4]) {
+  for (const lv of [1, 2, 3, 4, 5, 6]) {
     if (!counts[lv]) continue;
     const chip = document.createElement("span");
     chip.className = `proof-level lv${lv}`;

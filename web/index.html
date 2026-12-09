@@ -48,6 +48,7 @@
       <button class="diff-tab" data-diff="easy" role="tab">Easy</button>
       <button class="diff-tab active" data-diff="normal" role="tab">Normal</button>
       <button class="diff-tab" data-diff="hard" role="tab">Hard</button>
+      <button class="diff-tab diff-pekora" data-diff="pekora" role="tab">Pekora</button>
     </div>
 
     <main class="board-card">
@@ -217,6 +218,8 @@
         <button type="button" class="stats-lv-chip" data-guide-lv="2"><span id="statsLv2Label">Lv2 Locked Line</span><strong id="statsLv2">0</strong></button>
         <button type="button" class="stats-lv-chip" data-guide-lv="3"><span id="statsLv3Label">Lv3 Touching</span><strong id="statsLv3">0</strong></button>
         <button type="button" class="stats-lv-chip" data-guide-lv="4"><span id="statsLv4Label">Lv4 Hall Group</span><strong id="statsLv4">0</strong></button>
+        <button type="button" class="stats-lv-chip" data-guide-lv="5"><span id="statsLv5Label">Lv5 Mixed Hall</span><strong id="statsLv5">0</strong></button>
+        <button type="button" class="stats-lv-chip" data-guide-lv="6"><span id="statsLv6Label">Lv6 Forcing Chain</span><strong id="statsLv6">0</strong></button>
       </div>
       <button id="openLogicGuideBtn" class="modal-btn">Logic Guide &amp; Hall's Theorem</button>
       <p id="statsNote" class="howto-note">Higher-level deductions earn more points. Unopened cells left at clear award +10pt each, plus bonuses for no misses and no hints.</p>
@@ -293,6 +296,38 @@
         <div class="hall-box">
           <div id="hallTitle" class="hall-title">What is Hall's Theorem?</div>
           <p id="hallText" class="hall-text">Named after <strong>Hall's Marriage Theorem</strong> in mathematics: if k groups each need 1 spot and all their candidates lie within just k lines, those k lines are completely saturated and no other group can enter them. It solves tough boards cleanly without trial-and-error.</p>
+        </div>
+      </section>
+
+      <section class="guide-section" id="guideLv5">
+        <div class="guide-head">
+          <span class="guide-badge lv5">Lv5 Mixed Hall (with 2×2 Box)</span>
+          <span class="guide-pts">× +65pt / Strike +90pt</span>
+        </div>
+        <div class="guide-body">
+          <div class="guide-mini g4" aria-hidden="true">
+            <span class="gm-c1"></span><span class="gm-cut">×</span><span class="gm-c3"></span><span class="gm-cut">×</span>
+            <span class="gm-dim"></span><span class="gm-c1 gm-box"></span><span class="gm-cut gm-box">×</span><span class="gm-dim"></span>
+            <span class="gm-dim"></span><span class="gm-cut gm-box">×</span><span class="gm-c3 gm-box"></span><span class="gm-dim"></span>
+            <span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span>
+          </div>
+          <p class="guide-desc">Any 2×2 box holds <strong>at most 1 Pekora</strong>. When 2 color regions fit inside <strong>2 capacity-1 slots</strong> (such as 1 row + 1 2×2 box), both slots are saturated and every other color inside them is ×.</p>
+        </div>
+      </section>
+
+      <section class="guide-section" id="guideLv6">
+        <div class="guide-head">
+          <span class="guide-badge lv6">Lv6 Forcing Chain</span>
+          <span class="guide-pts">× +90pt / Strike +120pt</span>
+        </div>
+        <div class="guide-body">
+          <div class="guide-mini g4" aria-hidden="true">
+            <span class="gm-c1">①</span><span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-cut">×</span>
+            <span class="gm-dim"></span><span class="gm-c1">②</span><span class="gm-dim"></span><span class="gm-dim"></span>
+            <span class="gm-dim"></span><span class="gm-c2">○</span><span class="gm-c2">○</span><span class="gm-dim"></span>
+            <span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span>
+          </div>
+          <p class="guide-desc">When <strong>every remaining candidate</strong> of a 2- or 3-cell group leads via forced deductions to eliminating the same cell (or to a contradiction), that cell must be × without guessing.</p>
         </div>
       </section>
 

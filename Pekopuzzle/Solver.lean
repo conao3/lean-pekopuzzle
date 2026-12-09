@@ -8,6 +8,8 @@ inductive Action (n : Nat) where
   | groupContainment (G₁ G₂ : Group n) (q : Coord n)
   | commonNeighbor (G : Group n) (q : Coord n)
   | subsetExclusion (Gs₁ Gs₂ : List (Group n)) (H₀ : Group n) (q : Coord n)
+  | mixedHall (Gs₁ : List (Group n)) (Ss₂ : List (Slot n)) (S₀ : Slot n) (q : Coord n)
+  | forcingChain (G : Group n) (q : Coord n)
   deriving Repr
 
 def Action.level {n : Nat} : Action n → Nat
@@ -16,6 +18,8 @@ def Action.level {n : Nat} : Action n → Nat
   | .groupContainment _ _ _ => 2
   | .commonNeighbor _ _ => 3
   | .subsetExclusion _ _ _ _ => 4
+  | .mixedHall _ _ _ _ => 5
+  | .forcingChain _ _ => 6
 
 def applyAction {n : Nat} (st : BoardState n) : Action n → BoardState n
   | .placeSingle _ p => setMark st p .placed
@@ -23,6 +27,8 @@ def applyAction {n : Nat} (st : BoardState n) : Action n → BoardState n
   | .groupContainment _ _ q => setMark st q .excluded
   | .commonNeighbor _ q => setMark st q .excluded
   | .subsetExclusion _ _ _ q => setMark st q .excluded
+  | .mixedHall _ _ _ q => setMark st q .excluded
+  | .forcingChain _ q => setMark st q .excluded
 
 /-! ### O(1) Array-backed flat state with exact equivalence to `BoardState n` -/
 
@@ -52,6 +58,35 @@ private theorem cellIdx_inj {n : Nat} {p q : Coord n} (h : cellIdx p = cellIdx q
 
 def toBoardState (n : Nat) (arr : Array CellMark) : BoardState n :=
   fun r c => if h : r.val * n + c.val < arr.size then arr[r.val * n + c.val] else .unknown
+
+def boardStateToFlat (n : Nat) (st : BoardState n) : Array CellMark :=
+  Array.ofFn (n := n * n) fun i =>
+    if hn : 0 < n then
+      st ⟨i.val / n, Nat.div_lt_of_lt_mul i.isLt⟩ ⟨i.val % n, Nat.mod_lt i.val hn⟩
+    else .unknown
+
+theorem boardStateToFlat_size (n : Nat) (st : BoardState n) :
+    (boardStateToFlat n st).size = n * n := by
+  simp [boardStateToFlat]
+
+theorem toBoardState_boardStateToFlat {n : Nat} (st : BoardState n) :
+    toBoardState n (boardStateToFlat n st) = st := by
+  funext r c
+  have hpos : 0 < n := Nat.lt_of_le_of_lt (Nat.zero_le _) r.isLt
+  have hlt : r.val * n + c.val < n * n := cellIdx_lt (r, c)
+  unfold toBoardState boardStateToFlat
+  have hsz : r.val * n + c.val < (Array.ofFn (n := n * n) fun i : Fin (n * n) =>
+      if hn : 0 < n then
+        st ⟨i.val / n, Nat.div_lt_of_lt_mul i.isLt⟩ ⟨i.val % n, Nat.mod_lt i.val hn⟩
+      else .unknown).size := by simpa using hlt
+  rw [dite_eq_left hsz, Array.getElem_ofFn, dite_eq_left hpos]
+  have hdiv : (r.val * n + c.val) / n = r.val := by
+    rw [Nat.mul_comm, Nat.mul_add_div hpos, Nat.div_eq_of_lt c.isLt, Nat.add_zero]
+  have hmod : (r.val * n + c.val) % n = c.val := by
+    rw [Nat.mul_comm, Nat.mul_add_mod, Nat.mod_eq_of_lt c.isLt]
+  congr 1
+  · exact Fin.ext hdiv
+  · exact Fin.ext hmod
 
 def initFlatState (n : Nat) : Array CellMark :=
   Array.replicate (n * n) CellMark.unknown
@@ -100,6 +135,8 @@ def applyActionFlat {n : Nat} (arr : Array CellMark) : Action n → Array CellMa
   | .groupContainment _ _ q => setFlat arr q .excluded
   | .commonNeighbor _ q => setFlat arr q .excluded
   | .subsetExclusion _ _ _ q => setFlat arr q .excluded
+  | .mixedHall _ _ _ q => setFlat arr q .excluded
+  | .forcingChain _ q => setFlat arr q .excluded
 
 theorem applyActionFlat_size {n : Nat} (arr : Array CellMark) (act : Action n) :
     (applyActionFlat arr act).size = arr.size := by
@@ -110,7 +147,51 @@ theorem toBoardState_applyActionFlat {n : Nat} {arr : Array CellMark} (hsz : arr
     toBoardState n (applyActionFlat arr act) = applyAction (toBoardState n arr) act := by
   cases act <;> exact toBoardState_setFlat hsz _ _
 
-/-! ### Boolean Soundness Checker (runs directly on `BoardState n`) -/
+/-! ### Group & Slot Cell Helpers -/
+
+def allGroups (n : Nat) : List (Group n) :=
+  (allFins n).map Group.row ++ (allFins n).map Group.col ++ (allFins n).map Group.reg
+
+def groupCells {n : Nat} (b : Board n) : Group n → List (Coord n)
+  | .row r => (allFins n).map fun c => (r, c)
+  | .col c => (allFins n).map fun r => (r, c)
+  | .reg g => (allCoords n).filter fun p => decide (b.region p.1 p.2 = g)
+
+theorem mem_groupCells_of_inGroup {n : Nat} {b : Board n} {G : Group n} {p : Coord n}
+    (hp : inGroup b G p) : p ∈ groupCells b G := by
+  cases G with
+  | row r =>
+    simp only [inGroup] at hp
+    simp only [groupCells, List.mem_map]
+    exact ⟨p.2, mem_allFins p.2, Prod.ext hp.symm rfl⟩
+  | col c =>
+    simp only [inGroup] at hp
+    simp only [groupCells, List.mem_map]
+    exact ⟨p.1, mem_allFins p.1, Prod.ext rfl hp.symm⟩
+  | reg g =>
+    simp only [inGroup] at hp
+    simp only [groupCells, List.mem_filter, decide_eq_true_eq]
+    exact ⟨mem_allCoords p, hp⟩
+
+def slotCells {n : Nat} (b : Board n) : Slot n → List (Coord n)
+  | .group (.row r) => (allFins n).map fun c => (r, c)
+  | .group (.col c) => (allFins n).map fun r => (r, c)
+  | .group (.reg g) => (allCoords n).filter fun p => decide (b.region p.1 p.2 = g)
+  | .box2 r c =>
+    let rs := if h : r.val + 1 < n then [r, ⟨r.val + 1, h⟩] else [r]
+    let cs := if h : c.val + 1 < n then [c, ⟨c.val + 1, h⟩] else [c]
+    rs.flatMap fun rr => cs.map fun cc => (rr, cc)
+
+def openCells {n : Nat} (b : Board n) (st : BoardState n) (G : Group n) : List (Coord n) :=
+  (groupCells b G).filter (fun p => decide (st p.1 p.2 ≠ .excluded))
+
+def unknownCells {n : Nat} (b : Board n) (st : BoardState n) (G : Group n) : List (Coord n) :=
+  (groupCells b G).filter (fun p => decide (st p.1 p.2 = .unknown))
+
+def unknownCellsSlot {n : Nat} (b : Board n) (st : BoardState n) (S : Slot n) : List (Coord n) :=
+  (slotCells b S).filter (fun p => decide (st p.1 p.2 = .unknown))
+
+/-! ### Boolean Soundness Checkers (Levels 1-5 Direct Rules) -/
 
 def listNodupB {α : Type} [DecidableEq α] : List α → Bool
   | [] => true
@@ -154,63 +235,78 @@ theorem pairwiseDisjointB_sound {n : Nat} {b : Board n} {Gs : List (Group n)}
     · rw [hGt] at hGf; cases hGf
     · rw [hHt] at hHf; cases hHf
 
-def checkActionB {n : Nat} (b : Board n) (st : BoardState n) : Action n → Bool
+def isContradictionB {n : Nat} (b : Board n) (st : BoardState n) : Bool :=
+  (allGroups n).any fun G =>
+    (groupCells b G).all fun p => decide (st p.1 p.2 = .excluded)
+
+theorem isContradictionB_sound {n : Nat} {b : Board n} {st : BoardState n}
+    (h : isContradictionB b st = true) : IsContradiction b st := by
+  unfold isContradictionB at h
+  simp only [List.any_eq_true, List.all_eq_true, decide_eq_true_eq] at h
+  obtain ⟨G, _, hall⟩ := h
+  exact ⟨G, fun p hpG => hall p (mem_groupCells_of_inGroup hpG)⟩
+
+def checkBaseActionB {n : Nat} (b : Board n) (st : BoardState n) : Action n → Bool
   | .placeSingle G p =>
     inGroupB b G p &&
-    (allCoords n).all (fun q =>
-      !inGroupB b G q || decide (q = p) || decide (st q.1 q.2 = .excluded))
+    (groupCells b G).all (fun q =>
+      decide (q = p) || decide (st q.1 q.2 = .excluded))
   | .excludeConflict p q =>
     decide (st p.1 p.2 = .placed) && conflictsB b p q
   | .groupContainment G₁ G₂ q =>
-    (allCoords n).all (fun p =>
-      !inGroupB b G₁ p || decide (st p.1 p.2 = .excluded) || inGroupB b G₂ p) &&
+    (groupCells b G₁).all (fun p =>
+      decide (st p.1 p.2 = .excluded) || inGroupB b G₂ p) &&
     inGroupB b G₂ q &&
     !inGroupB b G₁ q
   | .commonNeighbor G q =>
-    (allCoords n).all (fun p =>
-      !inGroupB b G p || decide (st p.1 p.2 = .excluded) || isAdjacentB p q)
+    (groupCells b G).all (fun p =>
+      decide (st p.1 p.2 = .excluded) || isAdjacentB p q)
   | .subsetExclusion Gs₁ Gs₂ H₀ q =>
     pairwiseDisjointB b Gs₁ &&
     decide (Gs₁.length = Gs₂.length) &&
     Gs₁.all (fun G =>
-      (allCoords n).all (fun p =>
-        !inGroupB b G p || decide (st p.1 p.2 = .excluded) ||
+      (groupCells b G).all (fun p =>
+        decide (st p.1 p.2 = .excluded) ||
         Gs₂.any (fun H => inGroupB b H p))) &&
     Gs₂.any (fun H => decide (H = H₀)) &&
     inGroupB b H₀ q &&
     Gs₁.all (fun G => !inGroupB b G q)
+  | .mixedHall Gs₁ Ss₂ S₀ q =>
+    pairwiseDisjointB b Gs₁ &&
+    decide (Gs₁.length = Ss₂.length) &&
+    Gs₁.all (fun G =>
+      (groupCells b G).all (fun p =>
+        decide (st p.1 p.2 = .excluded) ||
+        Ss₂.any (fun S => inSlotB b S p))) &&
+    Ss₂.any (fun S => decide (S = S₀)) &&
+    inSlotB b S₀ q &&
+    Gs₁.all (fun G => !inGroupB b G q)
+  | .forcingChain _ _ => false
 
-theorem checkActionB_sound {n : Nat} {b : Board n} {st : BoardState n} {act : Action n}
-    (h : checkActionB b st act = true) : Step b st (applyAction st act) := by
+theorem checkBaseActionB_sound {n : Nat} {b : Board n} {st : BoardState n} {act : Action n}
+    (h : checkBaseActionB b st act = true) : BaseStep b st (applyAction st act) := by
   cases act with
   | placeSingle G p =>
-    unfold checkActionB at h
-    simp only [Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true',
-      decide_eq_true_eq] at h
+    unfold checkBaseActionB at h
+    simp only [Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
     rcases h with ⟨hpG, honly⟩
-    apply Step.placeSingle st G p ((inGroupB_eq_true_iff b G p).1 hpG)
+    apply BaseStep.placeSingle st G p ((inGroupB_eq_true_iff b G p).1 hpG)
     intro q hqG hqne
-    have hq := honly q (mem_allCoords q)
-    rcases hq with (hnotG | heq) | hexcl
-    · have ht := (inGroupB_eq_true_iff b G q).2 hqG
-      rw [ht] at hnotG; cases hnotG
+    rcases honly q (mem_groupCells_of_inGroup hqG) with heq | hexcl
     · exact absurd heq hqne
     · exact hexcl
   | excludeConflict p q =>
-    unfold checkActionB at h
+    unfold checkBaseActionB at h
     simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact Step.excludeConflict st p q h.1 ((conflictsB_eq_true_iff b p q).1 h.2)
+    exact BaseStep.excludeConflict st p q h.1 ((conflictsB_eq_true_iff b p q).1 h.2)
   | groupContainment G₁ G₂ q =>
-    unfold checkActionB at h
+    unfold checkBaseActionB at h
     simp only [Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true',
       decide_eq_true_eq] at h
     rcases h with ⟨⟨hsub, hq₂⟩, hq₁⟩
-    apply Step.groupContainment st G₁ G₂ q
+    apply BaseStep.groupContainment st G₁ G₂ q
     · intro p hpG₁ hpne
-      have hp := hsub p (mem_allCoords p)
-      rcases hp with (hnotG₁ | hexcl) | hpG₂
-      · have ht := (inGroupB_eq_true_iff b G₁ p).2 hpG₁
-        rw [ht] at hnotG₁; cases hnotG₁
+      rcases hsub p (mem_groupCells_of_inGroup hpG₁) with hexcl | hpG₂
       · exact absurd hexcl hpne
       · exact (inGroupB_eq_true_iff b G₂ p).1 hpG₂
     · exact (inGroupB_eq_true_iff b G₂ q).1 hq₂
@@ -218,29 +314,23 @@ theorem checkActionB_sound {n : Nat} {b : Board n} {st : BoardState n} {act : Ac
       have ht := (inGroupB_eq_true_iff b G₁ q).2 hqG₁
       rw [ht] at hq₁; cases hq₁
   | commonNeighbor G q =>
-    unfold checkActionB at h
-    simp only [List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq] at h
-    apply Step.commonNeighbor st G q
+    unfold checkBaseActionB at h
+    simp only [List.all_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
+    apply BaseStep.commonNeighbor st G q
     intro p hpG hpne
-    have hp := h p (mem_allCoords p)
-    rcases hp with (hnotG | hexcl) | hadj
-    · have ht := (inGroupB_eq_true_iff b G p).2 hpG
-      rw [ht] at hnotG; cases hnotG
+    rcases h p (mem_groupCells_of_inGroup hpG) with hexcl | hadj
     · exact absurd hexcl hpne
     · exact (isAdjacentB_eq_true_iff p q).1 hadj
   | subsetExclusion Gs₁ Gs₂ H₀ q =>
-    unfold checkActionB at h
+    unfold checkBaseActionB at h
     simp only [Bool.and_eq_true, List.all_eq_true, List.any_eq_true, Bool.or_eq_true,
       Bool.not_eq_true', decide_eq_true_eq] at h
     rcases h with ⟨⟨⟨⟨⟨hdisj, hlen⟩, hsub⟩, hH₀⟩, hqH₀⟩, hqOut⟩
     obtain ⟨H', hH'Mem, hH'Eq⟩ := hH₀
     subst hH'Eq
-    apply Step.subsetExclusion st Gs₁ Gs₂ H' q (pairwiseDisjointB_sound hdisj) hlen
+    apply BaseStep.subsetExclusion st Gs₁ Gs₂ H' q (pairwiseDisjointB_sound hdisj) hlen
     · intro G hG p hpG hpne
-      have hp := hsub G hG p (mem_allCoords p)
-      rcases hp with (hnotG | hexcl) | ⟨H, hH, hpH⟩
-      · have ht := (inGroupB_eq_true_iff b G p).2 hpG
-        rw [ht] at hnotG; cases hnotG
+      rcases hsub G hG p (mem_groupCells_of_inGroup hpG) with hexcl | ⟨H, hH, hpH⟩
       · exact absurd hexcl hpne
       · exact ⟨H, hH, (inGroupB_eq_true_iff b H p).1 hpH⟩
     · exact hH'Mem
@@ -249,20 +339,28 @@ theorem checkActionB_sound {n : Nat} {b : Board n} {st : BoardState n} {act : Ac
       have hnot := hqOut G hG
       have ht := (inGroupB_eq_true_iff b G q).2 hqG
       rw [ht] at hnot; cases hnot
+  | mixedHall Gs₁ Ss₂ S₀ q =>
+    unfold checkBaseActionB at h
+    simp only [Bool.and_eq_true, List.all_eq_true, List.any_eq_true, Bool.or_eq_true,
+      Bool.not_eq_true', decide_eq_true_eq] at h
+    rcases h with ⟨⟨⟨⟨⟨hdisj, hlen⟩, hsub⟩, hS₀⟩, hqS₀⟩, hqOut⟩
+    obtain ⟨S', hS'Mem, hS'Eq⟩ := hS₀
+    subst hS'Eq
+    apply BaseStep.mixedHall st Gs₁ Ss₂ S' q (pairwiseDisjointB_sound hdisj) hlen
+    · intro G hG p hpG hpne
+      rcases hsub G hG p (mem_groupCells_of_inGroup hpG) with hexcl | ⟨S, hS, hpS⟩
+      · exact absurd hexcl hpne
+      · exact ⟨S, hS, (inSlotB_eq_true_iff b S p).1 hpS⟩
+    · exact hS'Mem
+    · exact (inSlotB_eq_true_iff b S' q).1 hqS₀
+    · intro G hG hqG
+      have hnot := hqOut G hG
+      have ht := (inGroupB_eq_true_iff b G q).2 hqG
+      rw [ht] at hnot; cases hnot
+  | forcingChain _ _ =>
+    cases h
 
-/-! ### Executable Deduction Solver (Levels 1-4, O(1) Array state) -/
-
-def allGroups (n : Nat) : List (Group n) :=
-  (allFins n).map Group.row ++ (allFins n).map Group.col ++ (allFins n).map Group.reg
-
-def groupCells {n : Nat} (b : Board n) (G : Group n) : List (Coord n) :=
-  (allCoords n).filter (fun p => inGroupB b G p)
-
-def openCells {n : Nat} (b : Board n) (st : BoardState n) (G : Group n) : List (Coord n) :=
-  (groupCells b G).filter (fun p => decide (st p.1 p.2 ≠ .excluded))
-
-def unknownCells {n : Nat} (b : Board n) (st : BoardState n) (G : Group n) : List (Coord n) :=
-  (groupCells b G).filter (fun p => decide (st p.1 p.2 = .unknown))
+/-! ### Executable Deduction Search (Levels 1-5) -/
 
 def findLevel1 {n : Nat} (b : Board n) (st : BoardState n) : Option (Action n) :=
   let coords := allCoords n
@@ -283,32 +381,51 @@ def findLevel1 {n : Nat} (b : Board n) (st : BoardState n) : Option (Action n) :
 
 def findLevel2 {n : Nat} (b : Board n) (st : BoardState n) : Option (Action n) :=
   let regGroups := (allFins n).map Group.reg
-  let rowGroups := (allFins n).map Group.row
-  let colGroups := (allFins n).map Group.col
-  let tryPair (G₁ G₂ : Group n) : Option (Action n) :=
-    let opens := openCells b st G₁
-    if opens.length ≥ 2 && opens.all (fun p => inGroupB b G₂ p) then
+  let lineGroups := (allFins n).map Group.row ++ (allFins n).map Group.col
+  let checkTarget (G₁ G₂ : Group n) (opens : List (Coord n)) : Option (Action n) :=
+    if opens.all (fun p => inGroupB b G₂ p) then
       (unknownCells b st G₂).findSome? fun q =>
         if !inGroupB b G₁ q then some (Action.groupContainment G₁ G₂ q) else none
     else none
   let p1 := regGroups.findSome? fun g =>
-    (rowGroups ++ colGroups).findSome? fun line => tryPair g line
+    match openCells b st g with
+    | p0 :: p1 :: rest =>
+      let opens := p0 :: p1 :: rest
+      match checkTarget g (.row p0.1) opens with
+      | some act => some act
+      | none => checkTarget g (.col p0.2) opens
+    | _ => none
   match p1 with
   | some act => some act
   | none =>
-    (rowGroups ++ colGroups).findSome? fun line =>
-      regGroups.findSome? fun g => tryPair line g
+    lineGroups.findSome? fun line =>
+      match openCells b st line with
+      | p0 :: p1 :: rest =>
+        checkTarget line (.reg (b.region p0.1 p0.2)) (p0 :: p1 :: rest)
+      | _ => none
+
+private def neighborCoords {n : Nat} (p : Coord n) : List (Coord n) :=
+  let rs : List (Fin n) :=
+    (if h0 : 0 < p.1.val then [⟨p.1.val - 1, by omega⟩] else []) ++
+    [p.1] ++
+    (if h1 : p.1.val + 1 < n then [⟨p.1.val + 1, h1⟩] else [])
+  let cs : List (Fin n) :=
+    (if h0 : 0 < p.2.val then [⟨p.2.val - 1, by omega⟩] else []) ++
+    [p.2] ++
+    (if h1 : p.2.val + 1 < n then [⟨p.2.val + 1, h1⟩] else [])
+  rs.flatMap fun r => cs.filterMap fun c =>
+    if (r, c) == p then none else some (r, c)
 
 def findLevel3 {n : Nat} (b : Board n) (st : BoardState n) : Option (Action n) :=
-  let coords := allCoords n
   (allGroups n).findSome? fun G =>
-    let opens := openCells b st G
-    if opens.length ≥ 2 then
-      coords.findSome? fun q =>
+    match openCells b st G with
+    | p0 :: p1 :: rest =>
+      let opens := p0 :: p1 :: rest
+      (neighborCoords p0).findSome? fun q =>
         if st q.1 q.2 == .unknown && opens.all (fun p => isAdjacentB p q) then
           some (Action.commonNeighbor G q)
         else none
-    else none
+    | _ => none
 
 private def subsetsOfSize {α : Type} : Nat → List α → List (List α)
   | 0, _ => [[]]
@@ -324,23 +441,25 @@ private def dedupList {α : Type} [DecidableEq α] : List α → List α
 
 def findLevel4Family {n : Nat} (b : Board n) (st : BoardState n)
     (srcGroups : List (Group n)) (proj : Coord n → Group n) : Option (Action n) :=
-  let active := srcGroups.filter fun G =>
-    !(groupCells b G).any (fun p => decide (st p.1 p.2 = .placed))
+  let active := srcGroups.filterMap fun G =>
+    let cells := groupCells b G
+    if cells.any (fun p => decide (st p.1 p.2 = .placed)) then none
+    else
+      let opens := cells.filter (fun p => decide (st p.1 p.2 ≠ .excluded))
+      if opens.isEmpty then none else some (G, dedupList (opens.map proj))
   let maxK := min 3 (if active.length ≥ 2 then active.length - 1 else 0)
   (List.range maxK).findSome? fun idx =>
     let k := idx + 2
-    (subsetsOfSize k active).findSome? fun Gs₁ =>
-      let unionOpens := Gs₁.flatMap (fun G => openCells b st G)
-      if unionOpens.isEmpty then none
-      else
-        let Gs₂ := dedupList (unionOpens.map proj)
-        if Gs₂.length == k then
-          Gs₂.findSome? fun H₀ =>
-            (unknownCells b st H₀).findSome? fun q =>
-              if Gs₁.all (fun G => !inGroupB b G q) then
-                some (Action.subsetExclusion Gs₁ Gs₂ H₀ q)
-              else none
-        else none
+    (subsetsOfSize k active).findSome? fun pairs =>
+      let Gs₂ := dedupList (pairs.flatMap Prod.snd)
+      if Gs₂.length == k then
+        let Gs₁ := pairs.map Prod.fst
+        Gs₂.findSome? fun H₀ =>
+          (unknownCells b st H₀).findSome? fun q =>
+            if Gs₁.all (fun G => !inGroupB b G q) then
+              some (Action.subsetExclusion Gs₁ Gs₂ H₀ q)
+            else none
+      else none
 
 def findLevel4 {n : Nat} (b : Board n) (st : BoardState n) : Option (Action n) :=
   let regGroups := (allFins n).map Group.reg
@@ -357,7 +476,77 @@ def findLevel4 {n : Nat} (b : Board n) (st : BoardState n) : Option (Action n) :
       | none =>
         findLevel4Family b st colGroups (fun p => Group.reg (b.region p.1 p.2))
 
-def findNextAction {n : Nat} (maxLevel : Nat) (b : Board n) (st : BoardState n) : Option (Action n) :=
+private def box2StartCandidates {n : Nat} (x : Fin n) : List (Fin n) :=
+  let prev := if h0 : 0 < x.val then [⟨x.val - 1, by omega⟩] else []
+  let curr := if x.val + 1 < n then [x] else []
+  prev ++ curr
+
+def slotsContainingCell {n : Nat} (b : Board n) (allowRow allowCol allowReg : Bool)
+    (p : Coord n) : List (Slot n) :=
+  let rSlot := if allowRow then [Slot.group (.row p.1)] else []
+  let cSlot := if allowCol then [Slot.group (.col p.2)] else []
+  let gSlot := if allowReg then [Slot.group (.reg (b.region p.1 p.2))] else []
+  let bSlots :=
+    (box2StartCandidates p.1).flatMap fun br =>
+      (box2StartCandidates p.2).map fun bc => Slot.box2 br bc
+  rSlot ++ cSlot ++ gSlot ++ bSlots
+
+def searchSlotCover {n : Nat} (b : Board n) (allowRow allowCol allowReg : Bool)
+    (onCover : List (Slot n) → Option (Action n)) :
+    Nat → List (Coord n) → List (Slot n) → Option (Action n)
+  | 0, [], acc => onCover acc.reverse
+  | 0, _ :: _, _ => none
+  | 1, [], _ => none
+  | 1, p0 :: rest, acc =>
+    (slotsContainingCell b allowRow allowCol allowReg p0).findSome? fun S =>
+      if rest.all (fun p => inSlotB b S p) then onCover (S :: acc).reverse else none
+  | _ + 1, [], _ => none
+  | k + 1, p0 :: rest, acc =>
+    (slotsContainingCell b allowRow allowCol allowReg p0).findSome? fun S =>
+      let rem := rest.filter (fun p => !inSlotB b S p)
+      searchSlotCover b allowRow allowCol allowReg onCover k rem (S :: acc)
+
+def findLevel5FamilyForK {n : Nat} (b : Board n) (st : BoardState n)
+    (srcGroups : List (Group n)) (allowRow allowCol allowReg : Bool) (k : Nat) :
+    Option (Action n) :=
+  let active := srcGroups.filterMap fun G =>
+    let cells := groupCells b G
+    if cells.any (fun p => decide (st p.1 p.2 = .placed)) then none
+    else
+      let opens := cells.filter (fun p => decide (st p.1 p.2 ≠ .excluded))
+      if opens.isEmpty then none else some (G, opens)
+  if active.length ≤ k then none
+  else
+    (subsetsOfSize k active).findSome? fun pairs =>
+      let unionOpens := pairs.flatMap Prod.snd
+      let Gs₁ := pairs.map Prod.fst
+      let onCover (Ss₂ : List (Slot n)) : Option (Action n) :=
+        Ss₂.findSome? fun S₀ =>
+          (unknownCellsSlot b st S₀).findSome? fun q =>
+            if Gs₁.all (fun G => !inGroupB b G q) then
+              some (Action.mixedHall Gs₁ Ss₂ S₀ q)
+            else none
+      searchSlotCover b allowRow allowCol allowReg onCover k unionOpens []
+
+def findLevel5 {n : Nat} (b : Board n) (st : BoardState n) : Option (Action n) :=
+  let regGroups := (allFins n).map Group.reg
+  let rowGroups := (allFins n).map Group.row
+  let colGroups := (allFins n).map Group.col
+  -- k = 2 across regions, rows, and columns first (most readable and fastest)
+  match findLevel5FamilyForK b st regGroups true true false 2 with
+  | some act => some act
+  | none =>
+    match findLevel5FamilyForK b st rowGroups false true true 2 with
+    | some act => some act
+    | none =>
+      match findLevel5FamilyForK b st colGroups true false true 2 with
+      | some act => some act
+      | none =>
+        -- k = 3 mixed Hall for regions (e.g., 3 regions covered by 2 lines + 1 2x2 box)
+        findLevel5FamilyForK b st regGroups true true false 3
+
+def findNextBaseAction {n : Nat} (maxLevel : Nat) (b : Board n) (st : BoardState n) :
+    Option (Action n) :=
   match findLevel1 b st with
   | some act => some act
   | none =>
@@ -370,7 +559,144 @@ def findNextAction {n : Nat} (maxLevel : Nat) (b : Board n) (st : BoardState n) 
           | some act => some act
           | none =>
             if maxLevel < 4 then none
-            else findLevel4 b st
+            else match findLevel4 b st with
+              | some act => some act
+              | none =>
+                if maxLevel < 5 then none
+                else findLevel5 b st
+
+/-! ### Level 6: Verified Forcing Chain (Branch Contradiction & Common Conclusion) -/
+
+def forcingBaseLevel : Nat := 3
+def forcingFuel : Nat := 48
+
+def runBaseSolverFlat {n : Nat} (maxBaseLevel : Nat) (b : Board n) :
+    Nat → Array CellMark → Array CellMark
+  | 0, arr => arr
+  | fuel + 1, arr =>
+    let st := toBoardState n arr
+    if isContradictionB b st then arr
+    else
+      match findNextBaseAction maxBaseLevel b st with
+      | none => arr
+      | some act =>
+        if checkBaseActionB b st act then
+          runBaseSolverFlat maxBaseLevel b fuel (applyActionFlat arr act)
+        else arr
+
+private theorem baseSteps_prepend {n : Nat} {b : Board n} {st₁ st₂ st₃ : BoardState n}
+    (hstep : BaseStep b st₁ st₂) (hrest : BaseSteps b st₂ st₃) : BaseSteps b st₁ st₃ := by
+  induction hrest with
+  | refl => exact BaseSteps.tail (BaseSteps.refl st₁) hstep
+  | tail _ hlast ih => exact BaseSteps.tail ih hlast
+
+theorem runBaseSolverFlat_steps {n : Nat} (maxBaseLevel : Nat) (b : Board n) :
+    ∀ (fuel : Nat) (arr : Array CellMark) (_hsz : arr.size = n * n),
+      BaseSteps b (toBoardState n arr) (toBoardState n (runBaseSolverFlat maxBaseLevel b fuel arr))
+  | 0, arr, _ => BaseSteps.refl (toBoardState n arr)
+  | fuel + 1, arr, hsz => by
+    unfold runBaseSolverFlat
+    dsimp only
+    split
+    · exact BaseSteps.refl (toBoardState n arr)
+    · cases hfind : findNextBaseAction maxBaseLevel b (toBoardState n arr) with
+      | none => exact BaseSteps.refl (toBoardState n arr)
+      | some act =>
+        simp only
+        split
+        · rename_i hchk
+          have hstep : BaseStep b (toBoardState n arr) (applyAction (toBoardState n arr) act) :=
+            checkBaseActionB_sound hchk
+          have hsz' : (applyActionFlat arr act).size = n * n := by
+            rw [applyActionFlat_size, hsz]
+          have hrest := runBaseSolverFlat_steps maxBaseLevel b fuel (applyActionFlat arr act) hsz'
+          rw [toBoardState_applyActionFlat hsz act] at hrest
+          exact baseSteps_prepend hstep hrest
+        · exact BaseSteps.refl (toBoardState n arr)
+
+def branchResultsForGroup {n : Nat} (b : Board n) (st : BoardState n) (G : Group n) :
+    List (Bool × Array CellMark) :=
+  let arr0 := boardStateToFlat n st
+  (openCells b st G).map fun p =>
+    let arr' := runBaseSolverFlat forcingBaseLevel b forcingFuel (setFlat arr0 p .placed)
+    (isContradictionB b (toBoardState n arr'), arr')
+
+def branchEliminatesB {n : Nat} (q : Coord n)
+    (results : List (Bool × Array CellMark)) : Bool :=
+  results.all fun (isContra, arr') =>
+    isContra || decide ((toBoardState n arr') q.1 q.2 = .excluded)
+
+theorem forcingChain_of_branchResults {n : Nat} {b : Board n} {st : BoardState n}
+    {G : Group n} {q : Coord n}
+    (h : branchEliminatesB q (branchResultsForGroup b st G) = true) :
+    Step b st (setMark st q .excluded) := by
+  apply Step.forcingChain st G q
+  intro p hpG hpNotExcl
+  unfold branchEliminatesB branchResultsForGroup at h
+  simp only [List.all_eq_true, List.mem_map, Bool.or_eq_true, decide_eq_true_eq] at h
+  have hpOpen : p ∈ openCells b st G := by
+    unfold openCells
+    simp only [List.mem_filter, decide_eq_true_eq]
+    exact ⟨mem_groupCells_of_inGroup hpG, hpNotExcl⟩
+  let arr0 := boardStateToFlat n st
+  let resArr := runBaseSolverFlat forcingBaseLevel b forcingFuel (setFlat arr0 p .placed)
+  have hres := h (isContradictionB b (toBoardState n resArr), resArr) ⟨p, hpOpen, rfl⟩
+  have hsz0 : arr0.size = n * n := boardStateToFlat_size n st
+  have hsz1 : (setFlat arr0 p .placed).size = n * n := by rw [setFlat_size, hsz0]
+  have hsteps := runBaseSolverFlat_steps forcingBaseLevel b forcingFuel (setFlat arr0 p .placed) hsz1
+  rw [toBoardState_setFlat hsz0 p .placed, toBoardState_boardStateToFlat st] at hsteps
+  refine ⟨toBoardState n resArr, hsteps, ?_⟩
+  rcases hres with hcontra | hexcl
+  · exact Or.inl (isContradictionB_sound hcontra)
+  · exact Or.inr hexcl
+
+def checkActionB {n : Nat} (b : Board n) (st : BoardState n) : Action n → Bool
+  | .forcingChain G q => branchEliminatesB q (branchResultsForGroup b st G)
+  | act => checkBaseActionB b st act
+
+theorem checkActionB_sound {n : Nat} {b : Board n} {st : BoardState n} {act : Action n}
+    (h : checkActionB b st act = true) : Step b st (applyAction st act) := by
+  cases act with
+  | forcingChain G q => exact forcingChain_of_branchResults h
+  | placeSingle _ _ => exact Step.base (checkBaseActionB_sound h)
+  | excludeConflict _ _ => exact Step.base (checkBaseActionB_sound h)
+  | groupContainment _ _ _ => exact Step.base (checkBaseActionB_sound h)
+  | commonNeighbor _ _ => exact Step.base (checkBaseActionB_sound h)
+  | subsetExclusion _ _ _ _ => exact Step.base (checkBaseActionB_sound h)
+  | mixedHall _ _ _ _ => exact Step.base (checkBaseActionB_sound h)
+
+def findLevel6ForLen {n : Nat} (b : Board n) (st : BoardState n) (targetLen : Nat) :
+    Option (Action n) :=
+  let groups := (allFins n).map Group.reg ++ (allFins n).map Group.row ++ (allFins n).map Group.col
+  let coords := allCoords n
+  groups.findSome? fun G =>
+    let opens := openCells b st G
+    if opens.length == targetLen &&
+       !(opens.any fun p => decide (st p.1 p.2 = .placed)) then
+      let results := branchResultsForGroup b st G
+      match opens.findSome? fun q =>
+        if st q.1 q.2 == .unknown && branchEliminatesB q results then
+          some (Action.forcingChain G q)
+        else none with
+      | some act => some act
+      | none =>
+        coords.findSome? fun q =>
+          if st q.1 q.2 == .unknown && branchEliminatesB q results then
+            some (Action.forcingChain G q)
+          else none
+    else none
+
+def findLevel6 {n : Nat} (b : Board n) (st : BoardState n) : Option (Action n) :=
+  match findLevel6ForLen b st 2 with
+  | some act => some act
+  | none => findLevel6ForLen b st 3
+
+def findNextAction {n : Nat} (maxLevel : Nat) (b : Board n) (st : BoardState n) : Option (Action n) :=
+  match findNextBaseAction (min maxLevel 5) b st with
+  | some act => some act
+  | none =>
+    if maxLevel < 6 then none
+    else findLevel6 b st
 
 def extractCandidate {n : Nat} (st : BoardState n) : Option (Solution n) :=
   let rowChoice (r : Fin n) : Option (Fin n) :=

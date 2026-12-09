@@ -7,6 +7,10 @@ private def groupToJson {n : Nat} : Group n → String
   | .col c => s!"\"C{c.val}\""
   | .reg g => s!"\"G{g.val}\""
 
+private def slotToJson {n : Nat} : Slot n → String
+  | .group G => groupToJson G
+  | .box2 r c => s!"\"B{r.val}_{c.val}\""
+
 private def actionToJson {n : Nat} : Action n → String
   | .placeSingle G p =>
     s!"\{\"level\":1,\"rule\":\"placeSingle\",\"group\":{groupToJson G},\"target\":[{p.1.val},{p.2.val}]}"
@@ -20,6 +24,12 @@ private def actionToJson {n : Nat} : Action n → String
     let s1 := String.intercalate "," (Gs₁.map groupToJson)
     let s2 := String.intercalate "," (Gs₂.map groupToJson)
     s!"\{\"level\":4,\"rule\":\"subsetExclusion\",\"gs1\":[{s1}],\"gs2\":[{s2}],\"h0\":{groupToJson H₀},\"target\":[{q.1.val},{q.2.val}]}"
+  | .mixedHall Gs₁ Ss₂ S₀ q =>
+    let s1 := String.intercalate "," (Gs₁.map groupToJson)
+    let s2 := String.intercalate "," (Ss₂.map slotToJson)
+    s!"\{\"level\":5,\"rule\":\"mixedHall\",\"gs1\":[{s1}],\"ss2\":[{s2}],\"s0\":{slotToJson S₀},\"target\":[{q.1.val},{q.2.val}]}"
+  | .forcingChain G q =>
+    s!"\{\"level\":6,\"rule\":\"forcingChain\",\"group\":{groupToJson G},\"target\":[{q.1.val},{q.2.val}]}"
 
 private def solveLine (line : String) : String :=
   let tokens := (line.trimAscii.toString.splitOn " ").filter (fun s => !s.isEmpty)

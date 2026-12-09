@@ -15,7 +15,7 @@ import type { Pekopuzzle_ApiAction, Pekopuzzle_ApiGroup } from "./_lean/Pekopuzz
 export interface HintView {
   /** Short technique name shown in the pill, e.g. "Locked Line" */
   tag: string;
-  /** Deduction level (1-4), or null for a non-deduction nudge */
+  /** Deduction level (1-6), or null for a non-deduction nudge */
   level: number | null;
   message: string;
   applyLabel: string;
@@ -31,6 +31,12 @@ function groupLabel(g: Pekopuzzle_ApiGroup, n: number, lang: Lang): string {
   const idx = Number(g.idx);
   if (kind === 0) return formatRowLabel(idx, lang);
   if (kind === 1) return formatColLabel(idx, n, lang);
+  if (kind === 3) {
+    const idx2 = Number(g.idx2 ?? 0);
+    const tl = formatCoordForLang(idx, idx2, n, lang);
+    const br = formatCoordForLang(Math.min(n - 1, idx + 1), Math.min(n - 1, idx2 + 1), n, lang);
+    return UI_STRINGS[lang].hints.box2Group(tl, br);
+  }
   return UI_STRINGS[lang].hints.regionGroup(localizedRegionName(idx, lang), idx);
 }
 
@@ -117,11 +123,29 @@ export function describeAction(
     };
   }
 
-  const s1 = h.joinList(act.groups1.map(groupName));
-  const s2 = h.joinList(act.groups2.map(groupName));
+  if (rule === 4) {
+    const s1 = h.joinList(act.groups1.map(groupName));
+    const s2 = h.joinList(act.groups2.map(groupName));
+    return {
+      level,
+      legend: h.legendExclude,
+      ...h.hallGroup(s1, s2, act.groups1.length, targetLabel, targetCount),
+    };
+  }
+
+  if (rule === 5) {
+    const s1 = h.joinList(act.groups1.map(groupName));
+    const s2 = h.joinList(act.groups2.map(groupName));
+    return {
+      level,
+      legend: h.legendExclude,
+      ...h.mixedHall(s1, s2, act.groups1.length, targetLabel, targetCount),
+    };
+  }
+
   return {
     level,
     legend: h.legendExclude,
-    ...h.hallGroup(s1, s2, act.groups1.length, targetLabel, targetCount),
+    ...h.forcingChain(g1 ? groupName(g1) : undefined, targetLabel, targetCount),
   };
 }

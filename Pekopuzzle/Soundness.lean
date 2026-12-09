@@ -73,9 +73,9 @@ private theorem list_nodup_map_of_injOn {α β : Type} {f : α → β} {xs : Lis
     · exact ih ht (fun a ha b hb =>
         hinj a (List.mem_cons_of_mem x ha) b (List.mem_cons_of_mem x hb))
 
-/-- Every valid deduction step preserves compatibility with every valid solution. -/
-theorem step_sound {n : Nat} {b : Board n} {st₁ st₂ : BoardState n}
-    (hstep : Step b st₁ st₂) {sol : Solution n}
+/-- Every direct deduction step (Levels 1-5) preserves compatibility with every valid solution. -/
+theorem baseStep_sound {n : Nat} {b : Board n} {st₁ st₂ : BoardState n}
+    (hstep : BaseStep b st₁ st₂) {sol : Solution n}
     (hval : ValidSolution b sol) (hcomp : Compatible st₁ sol) :
     Compatible st₂ sol := by
   cases hstep with
@@ -154,6 +154,79 @@ theorem step_sound {n : Nat} {b : Board n} {st₁ st₂ : BoardState n}
     have hlenAll : allCells.length = Gs₁.length + 1 := by
       simp [allCells, cells₁]
     omega
+  | mixedHall Gs₁ Ss₂ S₀ q hdisj hlen hsub hS₀ hqS₀ hqOut =>
+    apply compatible_setMark_excluded hcomp
+    intro hqs
+    let pick : Group n → Coord n := fun G =>
+      Classical.choose (group_exists_placed b sol hval G)
+    have hpickSpec : ∀ G, inGroup b G (pick G) ∧ sol (pick G).1 = (pick G).2 :=
+      fun G => Classical.choose_spec (group_exists_placed b sol hval G)
+    let cells₁ : List (Coord n) := Gs₁.map pick
+    have hcells₁Nodup : cells₁.Nodup := by
+      apply list_nodup_map_of_injOn hdisj.1
+      intro G hG H hH hEq
+      exact Classical.byContradiction fun hne => by
+        have hGpick := (hpickSpec G).1
+        have hHpick := (hpickSpec H).1
+        rw [hEq] at hGpick
+        exact hdisj.2 G hG H hH hne (pick H) ⟨hGpick, hHpick⟩
+    have hqNotMem : q ∉ cells₁ := by
+      intro hmem
+      rw [List.mem_map] at hmem
+      obtain ⟨G, hG, hEq⟩ := hmem
+      have hGpick := (hpickSpec G).1
+      rw [hEq] at hGpick
+      exact hqOut G hG hGpick
+    let allCells : List (Coord n) := q :: cells₁
+    have hallNodup : allCells.Nodup := List.nodup_cons.2 ⟨hqNotMem, hcells₁Nodup⟩
+    let R : Coord n → Slot n → Prop := fun p S => inSlot b S p ∧ sol p.1 = p.2
+    have hcover : ∀ p ∈ allCells, ∃ S ∈ Ss₂, R p S := by
+      intro p hp
+      simp only [allCells, List.mem_cons] at hp
+      rcases hp with rfl | hp'
+      · exact ⟨S₀, hS₀, hqS₀, hqs⟩
+      · rw [List.mem_map] at hp'
+        obtain ⟨G, hG, rfl⟩ := hp'
+        have hspec := hpickSpec G
+        have hNotExcl : st₁ (pick G).1 (pick G).2 ≠ .excluded :=
+          fun hex => hcomp.2 _ _ hex hspec.2
+        obtain ⟨S, hS, hInS⟩ := hsub G hG (pick G) hspec.1 hNotExcl
+        exact ⟨S, hS, hInS, hspec.2⟩
+    have hinj : ∀ S p₁ p₂, R p₁ S → R p₂ S → p₁ = p₂ := by
+      intro S p₁ p₂ h₁ h₂
+      exact slot_unique_placed b sol hval S h₁.1 h₁.2 h₂.1 h₂.2
+    have hle : allCells.length ≤ Ss₂.length :=
+      pigeonhole_rel allCells Ss₂ R hallNodup hcover hinj
+    have hlenAll : allCells.length = Gs₁.length + 1 := by
+      simp [allCells, cells₁]
+    omega
+
+/-- Any finite direct deduction chain (Levels 1-5) preserves compatibility with every valid solution. -/
+theorem baseSteps_sound {n : Nat} {b : Board n} {st₁ st₂ : BoardState n}
+    (hsteps : BaseSteps b st₁ st₂) {sol : Solution n}
+    (hval : ValidSolution b sol) (hcomp : Compatible st₁ sol) :
+    Compatible st₂ sol := by
+  induction hsteps with
+  | refl => exact hcomp
+  | tail _ hstep ih => exact baseStep_sound hstep hval ih
+
+/-- Every valid deduction step (Levels 1-6) preserves compatibility with every valid solution. -/
+theorem step_sound {n : Nat} {b : Board n} {st₁ st₂ : BoardState n}
+    (hstep : Step b st₁ st₂) {sol : Solution n}
+    (hval : ValidSolution b sol) (hcomp : Compatible st₁ sol) :
+    Compatible st₂ sol := by
+  cases hstep with
+  | base h => exact baseStep_sound h hval hcomp
+  | forcingChain G q hbranch =>
+    apply compatible_setMark_excluded hcomp
+    intro hqs
+    obtain ⟨p, hpG, hps⟩ := group_exists_placed b sol hval G
+    have hpNotExcl : st₁ p.1 p.2 ≠ .excluded := fun hex => hcomp.2 p.1 p.2 hex hps
+    obtain ⟨st', hsteps, hres⟩ := hbranch p hpG hpNotExcl
+    have hcomp' := baseSteps_sound hsteps hval (compatible_setMark_placed hcomp hps)
+    rcases hres with hcontra | hexcl
+    · exact contradiction_no_solution hval hcomp' hcontra
+    · exact hcomp'.2 q.1 q.2 hexcl hqs
 
 /-- Any finite deduction chain preserves compatibility with every valid solution. -/
 theorem steps_sound {n : Nat} {b : Board n} {st₁ st₂ : BoardState n}

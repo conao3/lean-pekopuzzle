@@ -2,16 +2,17 @@ import Pekopuzzle.Solver
 
 namespace Pekopuzzle
 
-/-- Plain data representation of a group for leanfran TypeScript export.
-    kind: 0 = row, 1 = col, 2 = region. -/
+/-- Plain data representation of a group or slot for leanfran TypeScript export.
+    kind: 0 = row, 1 = col, 2 = region, 3 = 2x2 box (top-left at (idx, idx2)). -/
 structure ApiGroup where
   kind : Nat
   idx : Nat
+  idx2 : Nat
   deriving Repr
 
 /-- Plain data representation of a deduction step for leanfran TypeScript export.
     rule: 0 = placeSingle, 1 = excludeConflict, 2 = groupContainment,
-          3 = commonNeighbor, 4 = subsetExclusion. -/
+          3 = commonNeighbor, 4 = subsetExclusion, 5 = mixedHall, 6 = forcingChain. -/
 structure ApiAction where
   level : Nat
   rule : Nat
@@ -45,9 +46,13 @@ structure ApiSolveResult where
   deriving Repr
 
 private def toApiGroup {n : Nat} : Group n → ApiGroup
-  | .row r => { kind := 0, idx := r.val }
-  | .col c => { kind := 1, idx := c.val }
-  | .reg g => { kind := 2, idx := g.val }
+  | .row r => { kind := 0, idx := r.val, idx2 := 0 }
+  | .col c => { kind := 1, idx := c.val, idx2 := 0 }
+  | .reg g => { kind := 2, idx := g.val, idx2 := 0 }
+
+private def toApiSlot {n : Nat} : Slot n → ApiGroup
+  | .group G => toApiGroup G
+  | .box2 r c => { kind := 3, idx := r.val, idx2 := c.val }
 
 private def toApiAction {n : Nat} : Action n → ApiAction
   | .placeSingle G p =>
@@ -66,6 +71,13 @@ private def toApiAction {n : Nat} : Action n → ApiAction
     { level := 4, rule := 4, targetRow := q.1.val, targetCol := q.2.val,
       fromRow := 0, fromCol := 0,
       groups1 := Gs₁.map toApiGroup, groups2 := Gs₂.map toApiGroup }
+  | .mixedHall Gs₁ Ss₂ _ q =>
+    { level := 5, rule := 5, targetRow := q.1.val, targetCol := q.2.val,
+      fromRow := 0, fromCol := 0,
+      groups1 := Gs₁.map toApiGroup, groups2 := Ss₂.map toApiSlot }
+  | .forcingChain G q =>
+    { level := 6, rule := 6, targetRow := q.1.val, targetCol := q.2.val,
+      fromRow := 0, fromCol := 0, groups1 := [toApiGroup G], groups2 := [] }
 
 def boardOfFlat (n : Nat) (hpos : 0 < n) (flatRegions : Array Nat) : Board n where
   region r c :=
@@ -176,6 +188,14 @@ def collectBatchTargets {n : Nat} (b : Board n) (st : BoardState n) :
     (allCoords n).filter fun q =>
       decide (st q.1 q.2 = .unknown) &&
       Gs₂.any fun H => checkActionB b st (.subsetExclusion Gs₁ Gs₂ H q)
+  | .mixedHall Gs₁ Ss₂ _ _ =>
+    (allCoords n).filter fun q =>
+      decide (st q.1 q.2 = .unknown) &&
+      Ss₂.any fun S => checkActionB b st (.mixedHall Gs₁ Ss₂ S q)
+  | .forcingChain G _ =>
+    let results := branchResultsForGroup b st G
+    (allCoords n).filter fun q =>
+      decide (st q.1 q.2 = .unknown) && branchEliminatesB q results
 
 /-- Find the next verified deduction rule firing and every currently open target cell
     justified by that single rule on the visible board state `st`. -/
@@ -227,6 +247,13 @@ theorem findHintBatch_sound {n : Nat} {maxLevel : Nat} {b : Board n} {st : Board
       simp only [collectBatchTargets, List.mem_filter, Bool.and_eq_true, List.any_eq_true] at hq
       obtain ⟨H, _, hchk⟩ := hq.2.2
       exact checkActionB_sound hchk
+    | mixedHall Gs₁ Ss₂ S₀ r0 =>
+      simp only [collectBatchTargets, List.mem_filter, Bool.and_eq_true, List.any_eq_true] at hq
+      obtain ⟨S, _, hchk⟩ := hq.2.2
+      exact checkActionB_sound hchk
+    | forcingChain G r0 =>
+      simp only [collectBatchTargets, List.mem_filter, Bool.and_eq_true] at hq
+      exact forcingChain_of_branchResults hq.2.2
 
 /-- Find the next verified batched hint directly from the flat visible player state. -/
 def findHintBatchFlat (n : Nat) (maxLevel : Nat) (flatRegions : Array Nat) (flatState : Array Nat) :
@@ -293,19 +320,22 @@ private def dedupListApi {α : Type} [DecidableEq α] : List α → List α
 private def checkExcludeLv4Family {n : Nat} (b : Board n) (st : BoardState n) (q : Coord n)
     (srcGroups : List (Group n)) (proj : Coord n → Group n) : Bool :=
   let H₀ := proj q
-  let active := srcGroups.filter fun G =>
-    !inGroupB b G q && !(groupCells b G).any (fun p => decide (st p.1 p.2 = .placed))
+  let active := srcGroups.filterMap fun G =>
+    if inGroupB b G q then none
+    else
+      let cells := groupCells b G
+      if cells.any (fun p => decide (st p.1 p.2 = .placed)) then none
+      else
+        let opens := cells.filter (fun p => decide (st p.1 p.2 ≠ .excluded))
+        if opens.isEmpty then none else some (G, dedupListApi (opens.map proj))
   let maxK := min 3 (if active.length ≥ 2 then active.length - 1 else 0)
   (List.range maxK).any fun idx =>
     let k := idx + 2
-    (subsetsOfSizeApi k active).any fun Gs₁ =>
-      let unionOpens := Gs₁.flatMap (fun G => openCells b st G)
-      if unionOpens.isEmpty then false
-      else
-        let Gs₂ := dedupListApi (unionOpens.map proj)
-        Gs₂.length == k &&
-        Gs₂.any (fun H => decide (H = H₀)) &&
-        checkActionB b st (.subsetExclusion Gs₁ Gs₂ H₀ q)
+    (subsetsOfSizeApi k active).any fun pairs =>
+      let Gs₂ := dedupListApi (pairs.flatMap Prod.snd)
+      Gs₂.length == k &&
+      Gs₂.any (fun H => decide (H = H₀)) &&
+      checkActionB b st (.subsetExclusion (pairs.map Prod.fst) Gs₂ H₀ q)
 
 private def checkExcludeLv4 {n : Nat} (b : Board n) (st : BoardState n) (q : Coord n) : Bool :=
   let regGroups := (allFins n).map Group.reg
@@ -316,17 +346,106 @@ private def checkExcludeLv4 {n : Nat} (b : Board n) (st : BoardState n) (q : Coo
   checkExcludeLv4Family b st q rowGroups (fun p => Group.reg (b.region p.1 p.2)) ||
   checkExcludeLv4Family b st q colGroups (fun p => Group.reg (b.region p.1 p.2))
 
-/-- Classify the minimum deduction level (1-4) that justifies excluding `q` from `st`,
-    or 0 if `q` cannot be logically excluded at Levels 1-4 yet. -/
+private def findExcludeLv5Family {n : Nat} (b : Board n) (st : BoardState n) (q : Coord n)
+    (srcGroups : List (Group n)) (allowRow allowCol allowReg : Bool) (maxK : Nat) :
+    Option (Action n) :=
+  let active := srcGroups.filterMap fun G =>
+    if inGroupB b G q then none
+    else
+      let cells := groupCells b G
+      if cells.any (fun p => decide (st p.1 p.2 = .placed)) then none
+      else
+        let opens := cells.filter (fun p => decide (st p.1 p.2 ≠ .excluded))
+        if opens.isEmpty then none else some (G, opens)
+  let limit := min maxK (if active.length ≥ 2 then active.length - 1 else 0)
+  (List.range limit).findSome? fun idx =>
+    let k := idx + 2
+    (subsetsOfSizeApi k active).findSome? fun pairs =>
+      let unionOpens := pairs.flatMap Prod.snd
+      let Gs₁ := pairs.map Prod.fst
+      let onCover (Ss₂ : List (Slot n)) : Option (Action n) :=
+        Ss₂.findSome? fun S₀ =>
+          if checkActionB b st (.mixedHall Gs₁ Ss₂ S₀ q) then
+            some (Action.mixedHall Gs₁ Ss₂ S₀ q)
+          else none
+      searchSlotCover b allowRow allowCol allowReg onCover k unionOpens []
+
+private def checkExcludeLv5 {n : Nat} (b : Board n) (st : BoardState n) (q : Coord n) : Bool :=
+  let regGroups := (allFins n).map Group.reg
+  let rowGroups := (allFins n).map Group.row
+  let colGroups := (allFins n).map Group.col
+  (findExcludeLv5Family b st q regGroups true true false 2).isSome ||
+  (findExcludeLv5Family b st q rowGroups false true true 1).isSome ||
+  (findExcludeLv5Family b st q colGroups true false true 1).isSome
+
+private def checkExcludeLv6 {n : Nat} (b : Board n) (st : BoardState n) (q : Coord n) : Bool :=
+  (allGroups n).any fun G =>
+    let opens := openCells b st G
+    (opens.length == 2 || opens.length == 3) &&
+    !(opens.any fun p => decide (st p.1 p.2 = .placed)) &&
+    checkActionB b st (.forcingChain G q)
+
+/-- Classify the minimum deduction level (1-6) that justifies excluding `q` from `st`,
+    or 0 if `q` cannot be logically excluded at Levels 1-6 yet. -/
 def classifyExclude {n : Nat} (b : Board n) (st : BoardState n) (q : Coord n) : Nat :=
   if checkExcludeLv1 b st q then 1
   else if checkExcludeLv2 b st q then 2
   else if checkExcludeLv3 b st q then 3
   else if checkExcludeLv4 b st q then 4
+  else if checkExcludeLv5 b st q then 5
+  else if checkExcludeLv6 b st q then 6
   else 0
 
+private theorem searchSlotCover_sound {n : Nat} {b : Board n} {st : BoardState n} {q : Coord n}
+    {allowRow allowCol allowReg : Bool} {onCover : List (Slot n) → Option (Action n)}
+    (hon : ∀ Ss act, onCover Ss = some act → Step b st (setMark st q .excluded)) :
+    ∀ (k : Nat) (cells : List (Coord n)) (acc : List (Slot n)) (act : Action n),
+      searchSlotCover b allowRow allowCol allowReg onCover k cells acc = some act →
+      Step b st (setMark st q .excluded)
+  | 0, [], acc, act, h => hon acc.reverse act h
+  | 0, _ :: _, _, _, h => by cases h
+  | 1, [], _, _, h => by cases h
+  | 1, p0 :: rest, acc, act, h => by
+    simp only [searchSlotCover] at h
+    rw [List.findSome?_eq_some_iff] at h
+    obtain ⟨_, S, _, _, hS, _⟩ := h
+    split at hS
+    · exact hon (S :: acc).reverse act hS
+    · cases hS
+  | k + 2, [], _, _, h => by cases h
+  | k + 2, p0 :: rest, acc, act, h => by
+    simp only [searchSlotCover] at h
+    rw [List.findSome?_eq_some_iff] at h
+    obtain ⟨_, S, _, _, hS, _⟩ := h
+    exact searchSlotCover_sound hon (k + 1) _ (S :: acc) act hS
+
+private theorem findExcludeLv5Family_sound {n : Nat} {b : Board n} {st : BoardState n} {q : Coord n}
+    {srcGroups : List (Group n)} {allowRow allowCol allowReg : Bool} {maxK : Nat}
+    (h : (findExcludeLv5Family b st q srcGroups allowRow allowCol allowReg maxK).isSome = true) :
+    Step b st (setMark st q .excluded) := by
+  rw [Option.isSome_iff_exists] at h
+  obtain ⟨act, hact⟩ := h
+  unfold findExcludeLv5Family at hact
+  rw [List.findSome?_eq_some_iff] at hact
+  obtain ⟨_, idx, _, _, hidx, _⟩ := hact
+  rw [List.findSome?_eq_some_iff] at hidx
+  obtain ⟨_, pairs, _, _, hGs, _⟩ := hidx
+  dsimp only at hGs
+  apply searchSlotCover_sound (onCover := fun Ss₂ =>
+    Ss₂.findSome? fun S₀ =>
+      if checkActionB b st (.mixedHall (pairs.map Prod.fst) Ss₂ S₀ q) then
+        some (Action.mixedHall (pairs.map Prod.fst) Ss₂ S₀ q)
+      else none) ?_ _ _ _ act hGs
+  intro Ss₂ a ha
+  rw [List.findSome?_eq_some_iff] at ha
+  obtain ⟨_, S₀, _, _, hS₀, _⟩ := ha
+  split at hS₀
+  · rename_i hchk
+    exact checkActionB_sound hchk
+  · cases hS₀
+
 /-- Soundness theorem for move scoring: whenever `classifyExclude` awards a positive
-    deduction level (1-4) for excluding `q`, that exclusion is a provably sound `Step`. -/
+    deduction level (1-6) for excluding `q`, that exclusion is a provably sound `Step`. -/
 theorem classifyExclude_sound {n : Nat} {b : Board n} {st : BoardState n} {q : Coord n}
     (hpos : 0 < classifyExclude b st q) :
     Step b st (setMark st q .excluded) := by
@@ -361,17 +480,29 @@ theorem classifyExclude_sound {n : Nat} {b : Board n} {st : BoardState n} {q : C
             intro src proj hfam
             unfold checkExcludeLv4Family at hfam
             simp only [List.any_eq_true] at hfam
-            obtain ⟨_, _, Gs₁, _, hbody⟩ := hfam
-            split at hbody
-            · cases hbody
-            · simp only [Bool.and_eq_true] at hbody
-              exact checkActionB_sound hbody.2
+            obtain ⟨_, _, pairs, _, hbody⟩ := hfam
+            simp only [Bool.and_eq_true] at hbody
+            exact checkActionB_sound hbody.2
           rcases h4 with ((h4a | h4b) | h4c) | h4d
           · exact extractFam _ _ h4a
           · exact extractFam _ _ h4b
           · exact extractFam _ _ h4c
           · exact extractFam _ _ h4d
-        · omega
+        · split at hpos
+          · rename_i h5
+            unfold checkExcludeLv5 at h5
+            simp only [Bool.or_eq_true] at h5
+            rcases h5 with (h5a | h5b) | h5c
+            · exact findExcludeLv5Family_sound h5a
+            · exact findExcludeLv5Family_sound h5b
+            · exact findExcludeLv5Family_sound h5c
+          · split at hpos
+            · rename_i h6
+              unfold checkExcludeLv6 at h6
+              simp only [List.any_eq_true, Bool.and_eq_true] at h6
+              obtain ⟨G, _, _, hchk⟩ := h6
+              exact checkActionB_sound hchk
+            · omega
 
 private def runUntilPlaced {n : Nat} (maxLevel : Nat) (b : Board n) (target : Coord n) :
     Nat → Array CellMark → Nat → Option Nat
@@ -400,7 +531,7 @@ private def stateToFlatArray (n : Nat) (flatState : Array Nat) : Array CellMark 
     | 2 => .excluded
     | _ => .unknown
 
-/-- Classify the deduction level (1-4) of a player move at `(r, c)` with `mark`
+/-- Classify the deduction level (1-6) of a player move at `(r, c)` with `mark`
     (`1 = place`, `2 = exclude`) from `prevFlatState`. Returns `0` if not justified. -/
 def classifyMoveFlat (n : Nat) (flatRegions : Array Nat) (prevFlatState : Array Nat)
     (r c mark : Nat) : Nat :=
@@ -418,7 +549,7 @@ def classifyMoveFlat (n : Nat) (flatRegions : Array Nat) (prevFlatState : Array 
             -- Direct Lv1 single placement?
             if (allGroups n).any (fun G => checkActionB b st (.placeSingle G q)) then 1
             else
-              -- Otherwise check minimum deduction level (1..4) from `prevFlatState` needed to force `q`
+              -- Otherwise check minimum deduction level (1..6) from `prevFlatState` needed to force `q`
               let arr := stateToFlatArray n prevFlatState
               let fuel := 2 * n * n + 8
               match runUntilPlaced 1 b q fuel arr 0 with
@@ -432,7 +563,13 @@ def classifyMoveFlat (n : Nat) (flatRegions : Array Nat) (prevFlatState : Array 
                   | none =>
                     match runUntilPlaced 4 b q fuel arr 0 with
                     | some lv => lv
-                    | none => 1
+                    | none =>
+                      match runUntilPlaced 5 b q fuel arr 0 with
+                      | some lv => lv
+                      | none =>
+                        match runUntilPlaced 6 b q fuel arr 0 with
+                        | some lv => lv
+                        | none => 1
           else 0
         else 0
       else 0

@@ -17,7 +17,7 @@ By filtering boards with human deduction rules and formally proving those rules 
 
 ## Quick Start
 
-Verify all Lean 4 proofs, audit axioms against `audit.expected`, build the Vite production bundle, and cross-check 15 generated puzzles (5 per difficulty) between the `leanfran`-generated TypeScript solver and the native Lean CLI:
+Verify all Lean 4 proofs, audit axioms against `audit.expected`, build the Vite production bundle, and cross-check 20 generated puzzles (5 per difficulty) between the `leanfran`-generated TypeScript solver and the native Lean CLI:
 
 ```bash
 nix develop -c make check
@@ -50,9 +50,9 @@ Each line outputs a JSON object containing `solved`, `maxLevelUsed`, `steps`, `s
 
 | Metric | Naive random generator + self-adjacency bug | `lean-pekopuzzle` (Lean 4 proofs + `leanfran` TS) |
 |---|---|---|
-| Unique solution rate | ~90% (unchecked fallback admits multiple solutions) | **100% (15 / 15, guaranteed by `solveFlat_unique`)** |
-| Guess-free solvability | ~60% (false contradictions + bifurcation boards) | **100% (15 / 15; `hard` requires Lv4 Hall elimination on 5 / 5)** |
-| Browser runtime code | Hand-written duplicate implementation | **Generated directly from Lean 4 via `leanfran` (Vite `index.js` 39.8 kB gzip)** |
+| Unique solution rate | ~90% (unchecked fallback admits multiple solutions) | **100% (20 / 20, guaranteed by `solveFlat_unique`)** |
+| Guess-free solvability | ~60% (false contradictions + bifurcation boards) | **100% (20 / 20; `hard` uses Lv4 Hall, `pekora` uses Lv5 Mixed Hall / Lv6 Forcing Chain)** |
+| Browser runtime code | Hand-written duplicate implementation | **Generated directly from Lean 4 via `leanfran` (Vite `index.js` 49.7 kB gzip)** |
 | Rule soundness guarantee | None (self-adjacency silently rejects valid boards) | **Universal Lean 4 theorems `step_sound` and `solveFlat_unique`** |
 
 ## Web Demo
@@ -75,18 +75,18 @@ Live at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com/?lang=en) (support
 
 - **Fast, tactile controls**: Single tap to mark `×`, drag across cells to paint or clear `×`, double-tap or right-click to place a piece, undo (`Z`), and a confirmation modal before discarding in-progress boards.
 - **Localized coordinates and zero-leap hints**: Supports both English grid coordinates (`A` to `I`, `1` to `9`) and Japanese shogi file-and-rank coordinates on a 9x9 board, with a one-tap language switch in the footer and menu. The hint finder (`findHintAction_sound`) only returns deductions valid from the exact marks currently visible on screen (`H`).
-- **Three strict difficulty levels with Web Worker prefetch**: Every generated board is guaranteed to require its target maximum deduction level at least once (`easy`: Lv2, `normal`: Lv3, `hard`: Lv4 Hall elimination). A Web Worker pre-generates upcoming puzzles in the background for instant switching.
-- **Real-time logic scoring and technique guide**: Every player move is classified by `classifyMoveFlat` (Lv1 through Lv4) to award points and update ranks. On clearing the 9th piece, any remaining unopened cells cascade open from top-left to bottom-right for `+10pt` each. An in-game guide illustrates Lv1 through Lv4 including Hall's Marriage Theorem.
+- **Four strict difficulty levels with Web Worker prefetch**: Every generated board is guaranteed to require its target deduction tier (`easy`: Lv2, `normal`: Lv3, `hard`: Lv4 Hall elimination, `pekora`: Lv5 Mixed Hall with 2x2 boxes or Lv6 Forcing Chain). A Web Worker pre-generates upcoming puzzles in the background for instant switching.
+- **Real-time logic scoring and technique guide**: Every player move is classified by `classifyMoveFlat` (Lv1 through Lv6) to award points and update ranks. On clearing the 9th piece, any remaining unopened cells cascade open from top-left to bottom-right for `+10pt` each. An in-game guide illustrates Lv1 through Lv6 including Hall's Marriage Theorem, Mixed Hall with 2x2 boxes, and Forcing Chains.
 - **Accessible visuals**: Modern pastel 9-color default theme rendered with a single SVG border overlay (no CSS border corner notches), plus a Color Universal Design (CUD) 9-color palette optimized to `min ΔE00 >= 12` under Machado-2009 Protan, Deutan, and Tritan simulations alongside toggleable geometric region patterns.
 - **Zero-cost static hosting**: Deployed to Cloudflare via `web/cloudflare.config.ts` in an assets-only configuration (`Total Upload: 0.00 KiB`), serving static files with zero Worker invocations.
 
 ## Formal Verification in Lean 4
 
-All proofs are written in pure Lean 4 (`v4.35.0`) without Mathlib and hold universally for arbitrary board size `n : Nat` and arbitrary region partition `b : Board n`. `Audit.lean` verifies that all 11 audited theorems depend only on standard Lean axioms (`[propext, Classical.choice, Quot.sound]`), with neither `sorryAx` nor `Lean.ofReduceBool`.
+All proofs are written in pure Lean 4 (`v4.35.0`) without Mathlib and hold universally for arbitrary board size `n : Nat` and arbitrary region partition `b : Board n`. `Audit.lean` verifies that all 12 audited theorems depend only on standard Lean axioms (`[propext, Classical.choice, Quot.sound]`), with neither `sorryAx` nor `Lean.ofReduceBool`.
 
 | Theorem | File | Statement |
 |---|---|---|
-| `step_sound` | `Pekopuzzle/Soundness.lean` | Any single Level 1 (forced cell / interference), Level 2 (group confinement), Level 3 (common 8-neighbor), or Level 4 (arbitrary-$k$ Hall) step preserves compatibility with every valid solution. |
+| `step_sound` | `Pekopuzzle/Soundness.lean` | Any single Level 1 (forced cell / interference), Level 2 (group confinement), Level 3 (common 8-neighbor), Level 4 (arbitrary-$k$ Hall), Level 5 (Mixed Hall with 2x2 boxes), or Level 6 (Forcing Chain) step preserves compatibility with every valid solution. |
 | `steps_sound` | `Pekopuzzle/Soundness.lean` | Any finite sequence of sound deduction steps preserves compatibility. |
 | `deduction_forces_unique` | `Pekopuzzle/Soundness.lean` | A sound deduction sequence that fixes a complete placement rules out all other valid solutions. |
 | `solved_implies_unique` | `Pekopuzzle/Soundness.lean` | If sound deductions from the initial board determine a valid solution `cand`, then `cand` is the **unique** solution. |
@@ -96,22 +96,23 @@ All proofs are written in pure Lean 4 (`v4.35.0`) without Mathlib and hold unive
 | `solveBoard_unique` | `Pekopuzzle/Solver.lean` | If the `Array CellMark` solver `solveBoard` returns `some cand`, then `HasUniqueSolution b cand` holds. |
 | `solveFlat_unique` | `Pekopuzzle/Api.lean` | If the `leanfran`-exported `solveFlat` returns `solved = true`, the board has a unique solution. |
 | `findHintAction_sound` | `Pekopuzzle/Api.lean` | Every hint returned by `findHintAction` is a valid single-step deduction from the current visible board state. |
-| `classifyExclude_sound` | `Pekopuzzle/Api.lean` | Whenever `classifyExclude` assigns a positive logic level (Lv1 through Lv4) to a player's `×` mark, that elimination is a sound `Step`. |
+| `findHintBatch_sound` | `Pekopuzzle/Api.lean` | Every target cell in a batched hint returned by `findHintBatch` is justified by a sound single-step deduction on the visible board state. |
+| `classifyExclude_sound` | `Pekopuzzle/Api.lean` | Whenever `classifyExclude` assigns a positive logic level (Lv1 through Lv6) to a player's `×` mark, that elimination is a sound `Step`. |
 
 ### Trusted Computing Base
 
 - **Lean 4 kernel and standard axioms**: `[propext, Classical.choice, Quot.sound]` (pinned in `audit.expected`).
-- **`leanfran` transpiler and runtime (`leanfran@0.17.0`)**: Trusted for IR-to-TypeScript translation, cross-checked across 15 puzzles (5 per difficulty) against the native Lean binary (`pekopuzzle-verify`) in `web/verify.ts`.
+- **`leanfran` transpiler and runtime (`leanfran@0.17.0`)**: Trusted for IR-to-TypeScript translation, cross-checked across 20 puzzles (5 per difficulty) against the native Lean binary (`pekopuzzle-verify`) in `web/verify.ts`.
 - **Board generation heuristics**: Region growth and local repair in `web/src/generator.ts` only propose candidates; uniqueness and guess-free solvability are enforced by the Lean-generated `Pekopuzzle.solveFlat`.
 
 ## Repository Structure
 
-- `Pekopuzzle/Model.lean`: Board representation, valid solutions, strict 8-adjacency (`isAdjacent`), buggy adjacency (`isAdjacentBuggy`), and groups
+- `Pekopuzzle/Model.lean`: Board representation, valid solutions, strict 8-adjacency (`isAdjacent`), buggy adjacency (`isAdjacentBuggy`), groups, and capacity-1 slots (`Slot` including 2x2 boxes)
 - `Pekopuzzle/State.lean`: Deduction board state (`CellMark`, `BoardState`) and solution compatibility (`Compatible`)
-- `Pekopuzzle/Rules.lean`: Level 1 through Level 4 deduction rules (`Step`) and buggy Level 3 rule (`BuggyCommonNeighborStep`)
-- `Pekopuzzle/Soundness.lean`: Soundness theorems, Pigeonhole/Hall elimination proofs, uniqueness corollaries, and the 4x4 counterexample
+- `Pekopuzzle/Rules.lean`: Level 1 through Level 6 deduction rules (`BaseStep`, `Step`) and buggy Level 3 rule (`BuggyCommonNeighborStep`)
+- `Pekopuzzle/Soundness.lean`: Soundness theorems, Pigeonhole/Hall/Mixed-Hall elimination proofs, Forcing Chain soundness, uniqueness corollaries, and the 4x4 counterexample
 - `Pekopuzzle/Solver.lean`: `Array CellMark` executable solver with verified action checker (`solveBoard`, `solveBoard_unique`)
-- `Pekopuzzle/Api.lean`: Flat array API exported via `leanfran` (`solveFlat`, `findHintFlat`, `classifyMoveFlat`, `isValidSolutionFlat`)
+- `Pekopuzzle/Api.lean`: Flat array API exported via `leanfran` (`solveFlat`, `findHintFlat`, `findHintBatchFlat`, `classifyMoveFlat`, `isValidSolutionFlat`)
 - `leanfran.toml`: Code generation config (`Pekopuzzle.Api` -> `web/src/_lean/Pekopuzzle/Api.ts`)
 - `VerifyCli.lean`: Native Lean verification CLI (`pekopuzzle-verify`)
 - `Audit.lean` / `audit.expected`: Automated axiom audit

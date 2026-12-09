@@ -116,6 +116,33 @@ theorem group_unique_placed {n : Nat} (b : Board n) (sol : Solution n)
         have hcp : cp = cq := by rw [← hps, hqs]
         subst hcp; rfl
 
+/-- Capacity-at-most-1 slot: either a standard group (row, column, region) or a 2x2 box. -/
+inductive Slot (n : Nat) where
+  | group (G : Group n)
+  | box2 (r c : Fin n)
+  deriving DecidableEq, Repr
+
+def inSlot {n : Nat} (b : Board n) : Slot n → Coord n → Prop
+  | .group G, p => inGroup b G p
+  | .box2 r c, p =>
+    r.val ≤ p.1.val ∧ p.1.val ≤ r.val + 1 ∧ c.val ≤ p.2.val ∧ p.2.val ≤ c.val + 1
+
+def inSlotB {n : Nat} (b : Board n) : Slot n → Coord n → Bool
+  | .group G, p => inGroupB b G p
+  | .box2 r c, p =>
+    decide (r.val ≤ p.1.val) && decide (p.1.val ≤ r.val + 1) &&
+    decide (c.val ≤ p.2.val) && decide (p.2.val ≤ c.val + 1)
+
+theorem inSlotB_eq_true_iff {n : Nat} (b : Board n) (S : Slot n) (p : Coord n) :
+    inSlotB b S p = true ↔ inSlot b S p := by
+  cases S with
+  | group G => exact inGroupB_eq_true_iff b G p
+  | box2 r c =>
+    unfold inSlotB inSlot
+    simp only [Bool.and_eq_true, decide_eq_true_eq]
+    exact ⟨fun ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ => ⟨h1, h2, h3, h4⟩,
+      fun ⟨h1, h2, h3, h4⟩ => ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩⟩
+
 def conflicts {n : Nat} (b : Board n) (p q : Coord n) : Prop :=
   p ≠ q ∧ (p.1 = q.1 ∨ p.2 = q.2 ∨ b.region p.1 p.2 = b.region q.1 q.2 ∨ isAdjacent p q)
 
@@ -161,6 +188,23 @@ theorem valid_no_conflict {n : Nat} (b : Board n) (sol : Solution n)
       exact hne (Prod.ext hr hcp)
     have hno := hval.no_adj p.1 q.1 hrne
     exact hno (by simpa [hps, hqs] using hadj)
+
+theorem slot_unique_placed {n : Nat} (b : Board n) (sol : Solution n)
+    (hval : ValidSolution b sol) (S : Slot n) {p q : Coord n}
+    (hpS : inSlot b S p) (hps : sol p.1 = p.2)
+    (hqS : inSlot b S q) (hqs : sol q.1 = q.2) :
+    p = q := by
+  cases S with
+  | group G => exact group_unique_placed b sol hval G hpS hps hqS hqs
+  | box2 r c =>
+    by_cases hpq : p = q
+    · exact hpq
+    · exfalso
+      rcases hpS with ⟨hpr1, hpr2, hpc1, hpc2⟩
+      rcases hqS with ⟨hqr1, hqr2, hqc1, hqc2⟩
+      have hadj : isAdjacent p q := by
+        refine ⟨hpq, ?_, ?_⟩ <;> unfold natDist <;> omega
+      exact valid_no_conflict b sol hval hps hqs ⟨hpq, Or.inr (Or.inr (Or.inr hadj))⟩
 
 def allFins (n : Nat) : List (Fin n) :=
   List.finRange n

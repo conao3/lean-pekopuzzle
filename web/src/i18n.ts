@@ -5,6 +5,7 @@ export interface HintStrings {
   highlightedCell: (coord: string) => string;
   highlightedCells: (count: number) => string;
   regionGroup: (name: string | undefined, idx: number) => string;
+  box2Group: (tl: string, br: string) => string;
   joinList: (items: string[]) => string;
   legendExclude: string;
   legendPlace: string;
@@ -15,6 +16,8 @@ export interface HintStrings {
   lockedLine: (g1: string | undefined, g2: string | undefined, target: string, count: number) => { tag: string; message: string; applyLabel: string };
   touching: (group: string | undefined, target: string, count: number) => { tag: string; message: string; applyLabel: string };
   hallGroup: (s1: string, s2: string, groupCount: number, target: string, targetCount: number) => { tag: string; message: string; applyLabel: string };
+  mixedHall: (s1: string, s2: string, groupCount: number, target: string, targetCount: number) => { tag: string; message: string; applyLabel: string };
+  forcingChain: (group: string | undefined, target: string, targetCount: number) => { tag: string; message: string; applyLabel: string };
 }
 
 function joinListEn(items: string[]): string {
@@ -154,7 +157,7 @@ export interface UiStrings {
   statsNextRank: (remain: number) => string;
   statsMaxRank: string;
   statsLevelsTitle: string;
-  statsLvLabels: [string, string, string, string];
+  statsLvLabels: [string, string, string, string, string, string];
   statsLvCount: (n: number) => string;
   openLogicGuideBtn: string;
   statsNote: string;
@@ -182,12 +185,12 @@ export interface UiStrings {
   clearBonusLine: (total: number, parts: string[]) => string;
   remainingCellsPart: (pts: number) => string;
   themeLabels: { pastel: string; cud: string };
-  difficultyLabels: { easy: string; normal: string; hard: string };
+  difficultyLabels: { easy: string; normal: string; hard: string; pekora: string };
   regionNames: { pastel: readonly string[]; cud: readonly string[] };
   rankTitles: readonly string[];
   moveLabels: {
-    exclude: { 2: string; 3: string; 4: string };
-    place: { 1: string; 2: string; 3: string; 4: string };
+    exclude: { 2: string; 3: string; 4: string; 5: string; 6: string };
+    place: { 1: string; 2: string; 3: string; 4: string; 5: string; 6: string };
   };
   clearBonus: {
     base: (pts: number) => string;
@@ -282,7 +285,14 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     statsNextRank: (remain) => `次のランクまであと ${remain} pt`,
     statsMaxRank: "最高ランク達成！",
     statsLevelsTitle: "使った論理のレベル（タップで解説）",
-    statsLvLabels: ["Lv1 基本", "Lv2 絞り込み", "Lv3 隣り合い", "Lv4 組み合わせ"],
+    statsLvLabels: [
+      "Lv1 基本",
+      "Lv2 絞り込み",
+      "Lv3 隣り合い",
+      "Lv4 Hall",
+      "Lv5 混合 Hall",
+      "Lv6 場合分け",
+    ],
     statsLvCount: (n) => `${n}回`,
     openLogicGuideBtn: "論理の例と Hall 理論を見る",
     statsNote:
@@ -315,6 +325,18 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
         descHtml:
           "<strong>2つの色エリア</strong> の候補が <strong>2つの段</strong> だけに収まっているとき、その2人で2段が満員になります。よって同じ2段の他色はまとめて × にできます（3色×3段なども同様）。",
       },
+      {
+        badge: "Lv5 混合 Hall（2×2 枠込み）",
+        pts: "× +65pt / 一撃 +90pt",
+        descHtml:
+          "2×2 の4マスにもぺこらは <strong>最大1人</strong> しか入れません。2つの色エリアの候補が「1つの段 + 1つの2×2枠」など <strong>定員1の枠2つ</strong> に収まれば満員になり、枠内の他色をすべて × にできます。",
+      },
+      {
+        badge: "Lv6 場合分け連鎖",
+        pts: "× +90pt / 一撃 +120pt",
+        descHtml:
+          "候補が2〜3マスのグループについて <strong>どれに置いた場合でも</strong> 推論を進めると同じマスが必ず × になる（または矛盾する）とき、仮置きなしでそのマスを × にできます。",
+      },
     ],
     hallTitle: "Hall（ホール）とは？",
     hallTextHtml:
@@ -342,6 +364,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       easy: "簡単",
       normal: "普通",
       hard: "難しい",
+      pekora: "ぺこ難",
     },
     regionNames: {
       pastel: ["赤", "オレンジ", "黄色", "黄緑", "緑", "水色", "青紫", "紫", "ピンク"],
@@ -356,8 +379,15 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       "証明王ぺこら",
     ],
     moveLabels: {
-      exclude: { 2: "絞り込み", 3: "隣り合い!", 4: "Hall 理論!!" },
-      place: { 1: "確定!", 2: "Lv2 先読み!", 3: "Lv3 先読み!!", 4: "Hall 一撃!!" },
+      exclude: { 2: "絞り込み", 3: "隣り合い!", 4: "Hall 理論!!", 5: "混合 Hall!!", 6: "場合分け連鎖!!!" },
+      place: {
+        1: "確定!",
+        2: "Lv2 先読み!",
+        3: "Lv3 先読み!!",
+        4: "Hall 一撃!!",
+        5: "混合 Hall 一撃!!",
+        6: "連鎖一撃!!!",
+      },
     },
     clearBonus: {
       base: (pts) => `クリア +${pts}`,
@@ -368,6 +398,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       highlightedCell: (coord) => `赤い枠のマス（${coord}）`,
       highlightedCells: (count) => `赤い × の ${count}マス`,
       regionGroup: (name, idx) => (name ? `${name}エリア` : `エリア${idx + 1}`),
+      box2Group: (tl, br) => `2×2枠（${tl}〜${br}）`,
       joinList: (items) => items.join("、"),
       legendExclude: "青枠: 根拠 / 赤×: 消せるマス",
       legendPlace: "オレンジ枠: 確定マス",
@@ -409,6 +440,16 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       hallGroup: (s1, s2, groupCount, target, targetCount) => ({
         tag: "組み合わせ",
         message: `${s1}のぺこら${groupCount}人（青枠）は、すべて${s2}の中に入ります。それで満員になるため、他色の${target}には置けません。`,
+        applyLabel: targetCount > 1 ? `${targetCount}マスに × を付ける` : "× を付ける",
+      }),
+      mixedHall: (s1, s2, groupCount, target, targetCount) => ({
+        tag: "混合 Hall",
+        message: `${s1}のぺこら${groupCount}人（青枠）は、すべて${s2}（各定員1）の中に収まります。それで満員になるため、他色の${target}には置けません。`,
+        applyLabel: targetCount > 1 ? `${targetCount}マスに × を付ける` : "× を付ける",
+      }),
+      forcingChain: (group, target, targetCount) => ({
+        tag: "場合分け連鎖",
+        message: `${group ?? "このグループ"}の残り候補（青枠）のどれにぺこらを置いても、推論を進めると${target}は必ず × になる（または矛盾する）ため、ここには置けません。`,
         applyLabel: targetCount > 1 ? `${targetCount}マスに × を付ける` : "× を付ける",
       }),
     },
@@ -497,7 +538,14 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     statsNextRank: (remain) => `${remain} pt to next rank`,
     statsMaxRank: "Top rank achieved!",
     statsLevelsTitle: "Deduction Levels Used (tap for guide)",
-    statsLvLabels: ["Lv1 Basic", "Lv2 Locked Line", "Lv3 Touching", "Lv4 Hall Group"],
+    statsLvLabels: [
+      "Lv1 Basic",
+      "Lv2 Locked Line",
+      "Lv3 Touching",
+      "Lv4 Hall Group",
+      "Lv5 Mixed Hall",
+      "Lv6 Forcing Chain",
+    ],
     statsLvCount: (n) => `${n}`,
     openLogicGuideBtn: "Logic Guide & Hall's Theorem",
     statsNote:
@@ -530,6 +578,18 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
         descHtml:
           "When <strong>2 color regions</strong> fit inside just <strong>2 rows</strong>, those 2 regions fill both rows completely. Mark × on all other colors in those 2 rows (and likewise for 3x3 or larger).",
       },
+      {
+        badge: "Lv5 Mixed Hall (with 2×2 Box)",
+        pts: "× +65pt / Strike +90pt",
+        descHtml:
+          "Any 2×2 box holds <strong>at most 1 Pekora</strong>. When 2 color regions fit inside <strong>2 capacity-1 slots</strong> (such as 1 row + 1 2×2 box), both slots are saturated and every other color inside them is ×.",
+      },
+      {
+        badge: "Lv6 Forcing Chain",
+        pts: "× +90pt / Strike +120pt",
+        descHtml:
+          "When <strong>every remaining candidate</strong> of a 2- or 3-cell group leads via forced deductions to eliminating the same cell (or to a contradiction), that cell must be × without guessing.",
+      },
     ],
     hallTitle: "What is Hall's Theorem?",
     hallTextHtml:
@@ -557,6 +617,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       easy: "Easy",
       normal: "Normal",
       hard: "Hard",
+      pekora: "Pekora",
     },
     regionNames: {
       pastel: ["Coral", "Apricot", "Yellow", "Lime", "Mint", "Sky Blue", "Periwinkle", "Lavender", "Pink"],
@@ -571,8 +632,15 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       "Grandmaster Pekora",
     ],
     moveLabels: {
-      exclude: { 2: "Locked!", 3: "Touching!", 4: "Hall's!!" },
-      place: { 1: "Forced!", 2: "Lv2 Read!", 3: "Lv3 Read!!", 4: "Hall Strike!!" },
+      exclude: { 2: "Locked!", 3: "Touching!", 4: "Hall's!!", 5: "Mixed Hall!!", 6: "Forcing Chain!!!" },
+      place: {
+        1: "Forced!",
+        2: "Lv2 Read!",
+        3: "Lv3 Read!!",
+        4: "Hall Strike!!",
+        5: "Mixed Hall Strike!!",
+        6: "Chain Strike!!!",
+      },
     },
     clearBonus: {
       base: (pts) => `Clear +${pts}`,
@@ -583,6 +651,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       highlightedCell: (coord) => `the highlighted cell (${coord})`,
       highlightedCells: (count) => `the ${count} cells marked in red`,
       regionGroup: (name, idx) => (name ? `the ${name} region` : `region ${idx + 1}`),
+      box2Group: (tl, br) => `the 2×2 box (${tl}–${br})`,
       joinList: joinListEn,
       legendExclude: "Blue: premise / Red ×: eliminate",
       legendPlace: "Orange: forced spot",
@@ -631,6 +700,16 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       hallGroup: (s1, s2, groupCount, target, targetCount) => ({
         tag: "Hall Group",
         message: `All ${groupCount} Pekoras from ${s1} (blue) must fit inside ${s2}, filling them completely so ${target} must be ×.`,
+        applyLabel: targetCount > 1 ? `Mark ${targetCount} ×` : "Mark ×",
+      }),
+      mixedHall: (s1, s2, groupCount, target, targetCount) => ({
+        tag: "Mixed Hall",
+        message: `All ${groupCount} Pekoras from ${s1} (blue) fit inside ${s2} (each holds at most 1), saturating them so ${target} must be ×.`,
+        applyLabel: targetCount > 1 ? `Mark ${targetCount} ×` : "Mark ×",
+      }),
+      forcingChain: (group, target, targetCount) => ({
+        tag: "Forcing Chain",
+        message: `Whichever open candidate in ${group ?? "this group"} (blue) holds Pekora, following the forced steps eliminates ${target} (or hits a contradiction), so ${targetCount > 1 ? "they" : "it"} must be ×.`,
         applyLabel: targetCount > 1 ? `Mark ${targetCount} ×` : "Mark ×",
       }),
     },

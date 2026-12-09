@@ -15,7 +15,7 @@ export const UNKNOWN = 0;
 export const PLACED = 1;
 export const EXCLUDED = 2;
 
-export type Difficulty = "easy" | "normal" | "hard";
+export type Difficulty = "easy" | "normal" | "hard" | "pekora";
 
 export interface RegionMeta {
   id: number;
@@ -76,11 +76,12 @@ export const REGION_META: readonly RegionMeta[] = PASTEL_REGIONS;
 
 export const DIFFICULTY_CONFIG: Record<
   Difficulty,
-  { targetLevel: number; maxLevel: number }
+  { minLevel: number; maxLevel: number }
 > = {
-  easy: { targetLevel: 2, maxLevel: 2 },
-  normal: { targetLevel: 3, maxLevel: 3 },
-  hard: { targetLevel: 4, maxLevel: 4 },
+  easy: { minLevel: 2, maxLevel: 2 },
+  normal: { minLevel: 3, maxLevel: 3 },
+  hard: { minLevel: 4, maxLevel: 4 },
+  pekora: { minLevel: 5, maxLevel: 6 },
 };
 
 export interface VerifiedPuzzle {
@@ -105,13 +106,15 @@ function groupCells(regionGrid: number[][], g: Pekopuzzle_ApiGroup): [number, nu
   const n = regionGrid.length;
   const kind = Number(g.kind);
   const idx = Number(g.idx);
+  const idx2 = Number(g.idx2 ?? 0);
   const out: [number, number][] = [];
   for (let r = 0; r < n; r++) {
     for (let c = 0; c < n; c++) {
       if (
         (kind === 0 && r === idx) ||
         (kind === 1 && c === idx) ||
-        (kind === 2 && regionGrid[r][c] === idx)
+        (kind === 2 && regionGrid[r][c] === idx) ||
+        (kind === 3 && r >= idx && r <= idx + 1 && c >= idx2 && c <= idx2 + 1)
       ) {
         out.push([r, c]);
       }
@@ -140,9 +143,9 @@ export function findHumanHint(
     }
   }
 
-  // Call the Lean-verified batched hint finder compiled via leanfran
+  // Call the Lean-verified batched hint finder compiled via leanfran (Levels 1-6)
   const flatState = playerStateGrid.flat();
-  const batch = Pekopuzzle.findHintBatchFlat(n, 4, flatRegions, flatState);
+  const batch = Pekopuzzle.findHintBatchFlat(n, 6, flatRegions, flatState);
   if (!batch) return null;
 
   const act = batch.action;
@@ -176,12 +179,12 @@ export function findHumanHint(
   } else if (rule === 1) {
     // Conflict with a placed Pekora: premise is the placed Pekora itself
     premiseSet.add(`${Number(act.fromRow)},${Number(act.fromCol)}`);
-  } else if (rule === 2 || rule === 4) {
-    // Group containment / Hall: open candidates of groups1 are premise; groups2 is scope
+  } else if (rule === 2 || rule === 4 || rule === 5) {
+    // Group containment / Hall / Mixed Hall: open candidates of groups1 are premise; groups2 is scope
     for (const g of act.groups1) addCells(premiseSet, g, true);
     for (const g of act.groups2) addCells(scopeSet, g, false);
-  } else if (rule === 3) {
-    // Common 8-neighbor: open candidates of groups1 are premise
+  } else if (rule === 3 || rule === 6) {
+    // Common 8-neighbor / Forcing Chain: open candidates of groups1 are premise
     for (const g of act.groups1) addCells(premiseSet, g, true);
   }
 
@@ -468,7 +471,7 @@ export interface PlayerProgress {
   clearedCount: number;
   streak: number;
   bestStreak: number;
-  levelCounts: [number, number, number, number]; // Lv1..Lv4 moves scored
+  levelCounts: [number, number, number, number, number, number]; // Lv1..Lv6 moves scored
 }
 
 export interface RankInfo {
@@ -496,26 +499,27 @@ export function loadProgress(): PlayerProgress {
     clearedCount: 0,
     streak: 0,
     bestStreak: 0,
-    levelCounts: [0, 0, 0, 0],
+    levelCounts: [0, 0, 0, 0, 0, 0],
   };
   try {
     const raw = localStorage.getItem(PROGRESS_STORAGE_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<PlayerProgress>;
+    const rawCounts = Array.isArray(parsed.levelCounts) ? parsed.levelCounts : [];
+    const levelCounts: [number, number, number, number, number, number] = [
+      Number(rawCounts[0]) || 0,
+      Number(rawCounts[1]) || 0,
+      Number(rawCounts[2]) || 0,
+      Number(rawCounts[3]) || 0,
+      Number(rawCounts[4]) || 0,
+      Number(rawCounts[5]) || 0,
+    ];
     return {
       totalPoints: Number(parsed.totalPoints) || 0,
       clearedCount: Number(parsed.clearedCount) || 0,
       streak: Number(parsed.streak) || 0,
       bestStreak: Number(parsed.bestStreak) || 0,
-      levelCounts:
-        Array.isArray(parsed.levelCounts) && parsed.levelCounts.length === 4
-          ? [
-              Number(parsed.levelCounts[0]) || 0,
-              Number(parsed.levelCounts[1]) || 0,
-              Number(parsed.levelCounts[2]) || 0,
-              Number(parsed.levelCounts[3]) || 0,
-            ]
-          : [0, 0, 0, 0],
+      levelCounts,
     };
   } catch {
     return fallback;
@@ -546,12 +550,16 @@ export function classifyPlayerMove(
     if (lv === 2) return { level: 2, points: 5, label: labels.exclude[2] };
     if (lv === 3) return { level: 3, points: 15, label: labels.exclude[3] };
     if (lv === 4) return { level: 4, points: 40, label: labels.exclude[4] };
+    if (lv === 5) return { level: 5, points: 65, label: labels.exclude[5] };
+    if (lv === 6) return { level: 6, points: 90, label: labels.exclude[6] };
     return { level: 0, points: 0, label: "" };
   }
   if (lv === 1) return { level: 1, points: 5, label: labels.place[1] };
   if (lv === 2) return { level: 2, points: 15, label: labels.place[2] };
   if (lv === 3) return { level: 3, points: 30, label: labels.place[3] };
   if (lv === 4) return { level: 4, points: 60, label: labels.place[4] };
+  if (lv === 5) return { level: 5, points: 90, label: labels.place[5] };
+  if (lv === 6) return { level: 6, points: 120, label: labels.place[6] };
   return { level: 1, points: 5, label: labels.place[1] };
 }
 
@@ -563,7 +571,8 @@ export function computeClearBonus(
   hintsUsed: number,
   lang: Lang = "en",
 ): { total: number; parts: string[] } {
-  const base = difficulty === "hard" ? 50 : difficulty === "normal" ? 25 : 10;
+  const base =
+    difficulty === "pekora" ? 100 : difficulty === "hard" ? 50 : difficulty === "normal" ? 25 : 10;
   const bonus = UI_STRINGS[lang].clearBonus;
   let total = base;
   const parts = [bonus.base(base)];
@@ -579,7 +588,7 @@ export function computeClearBonus(
 }
 
 // Always returns a Lean-verified board whose maximum required deduction level
-// strictly equals the difficulty's targetLevel (easy=Lv2, normal=Lv3, hard=Lv4).
+// lies within the difficulty's range (easy=Lv2, normal=Lv3, hard=Lv4, pekora=Lv5-6).
 export function generateVerifiedPuzzle(difficulty: Difficulty = "normal"): VerifiedPuzzle {
   const cfg = DIFFICULTY_CONFIG[difficulty] ?? DIFFICULTY_CONFIG.normal;
 
@@ -593,7 +602,7 @@ export function generateVerifiedPuzzle(difficulty: Difficulty = "normal"): Verif
     if (!solved.solved) continue;
 
     const maxLevelUsed = Number(solved.maxLevelUsed);
-    if (maxLevelUsed !== cfg.targetLevel) continue;
+    if (maxLevelUsed < cfg.minLevel || maxLevelUsed > cfg.maxLevel) continue;
 
     return {
       regionGrid,

@@ -14,17 +14,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..");
 const leanBin = path.join(repoRoot, ".lake", "build", "bin", "pekopuzzle-verify");
 
-const DIFFS: readonly Difficulty[] = ["easy", "normal", "hard"];
+const DIFFS: readonly Difficulty[] = ["easy", "normal", "hard", "pekora"];
 const PER_DIFF = 5;
 const cases: { diff: Difficulty; maxLevel: number; puzzle: ReturnType<typeof generateVerifiedPuzzle> }[] = [];
 
 const tGen0 = Date.now();
 for (const diff of DIFFS) {
-  const targetLevel = DIFFICULTY_CONFIG[diff].targetLevel;
+  const { minLevel, maxLevel } = DIFFICULTY_CONFIG[diff];
   for (let i = 0; i < PER_DIFF; i++) {
     const p = generateVerifiedPuzzle(diff);
-    if (p.maxLevelUsed !== targetLevel) {
-      throw new Error(`Expected exact Lv${targetLevel} for ${diff}, got Lv${p.maxLevelUsed}`);
+    if (p.maxLevelUsed < minLevel || p.maxLevelUsed > maxLevel) {
+      throw new Error(`Expected Lv${minLevel}-${maxLevel} for ${diff}, got Lv${p.maxLevelUsed}`);
     }
     const sols = findUpToTwoSolutions(p.regionGrid);
     if (sols.length !== 1) {
@@ -33,7 +33,7 @@ for (const diff of DIFFS) {
     if (!Pekopuzzle.isValidSolutionFlat(SIZE, p.flatRegions, p.solutionCols)) {
       throw new Error(`leanfran isValidSolutionFlat rejected generated solution for ${diff}`);
     }
-    cases.push({ diff, maxLevel: targetLevel, puzzle: p });
+    cases.push({ diff, maxLevel, puzzle: p });
   }
 }
 const genMs = Date.now() - tGen0;
@@ -57,7 +57,12 @@ if (leanLines.length !== cases.length) {
   throw new Error(`Expected ${cases.length} results from Lean, got ${leanLines.length}`);
 }
 
-const levelDist: Record<Difficulty, Record<string, number>> = { easy: {}, normal: {}, hard: {} };
+const levelDist: Record<Difficulty, Record<string, number>> = {
+  easy: {},
+  normal: {},
+  hard: {},
+  pekora: {},
+};
 let nativeMatches = 0;
 
 for (let i = 0; i < cases.length; i++) {

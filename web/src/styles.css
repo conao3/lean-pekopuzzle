@@ -246,7 +246,7 @@ button {
 
 .difficulty-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
   background: #d9e9f7;
   border-radius: 999px;
@@ -258,10 +258,11 @@ button {
   background: transparent;
   color: var(--text-sub);
   border-radius: 999px;
-  padding: 7px 4px;
-  font-size: 0.86rem;
+  padding: 7px 2px;
+  font-size: 0.82rem;
   font-weight: 800;
   cursor: pointer;
+  white-space: nowrap;
   transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -269,6 +270,16 @@ button {
   background: #ffffff;
   color: var(--accent-blue-deep);
   box-shadow: 0 2px 6px rgba(47, 88, 130, 0.14);
+}
+
+.diff-tab.diff-pekora {
+  color: #6b46a8;
+}
+
+.diff-tab.diff-pekora.active {
+  background: linear-gradient(135deg, #6e45c2, #9b48b8);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(105, 58, 178, 0.28);
 }
 
 /* ---------- Board ---------- */
@@ -360,6 +371,20 @@ button {
   border-color: #ffffff;
   color: #ffffff;
   font-size: 0.8rem;
+}
+
+.float-pts.lv5 {
+  background: linear-gradient(135deg, #7c4dff, #5e35b1);
+  border-color: #ffffff;
+  color: #ffffff;
+  font-size: 0.82rem;
+}
+
+.float-pts.lv6 {
+  background: linear-gradient(135deg, #d81b60, #7b1fa2);
+  border-color: #ffffff;
+  color: #ffffff;
+  font-size: 0.84rem;
 }
 
 .float-pts.sweep-mini {
@@ -849,6 +874,8 @@ button {
 .hint-pill.lv2 { background: #dff5ec; color: #1b7350; }
 .hint-pill.lv3 { background: #ffeed2; color: #a65200; }
 .hint-pill.lv4 { background: #ffe2dc; color: #b53418; }
+.hint-pill.lv5 { background: #efe5ff; color: #5e2ca5; }
+.hint-pill.lv6 { background: #fde2ef; color: #a61b5b; }
 
 .hint-pill .hint-level {
   font-weight: 800;
@@ -1324,6 +1351,8 @@ button {
 .guide-badge.lv2 { background: #dff5ec; color: #1b7350; }
 .guide-badge.lv3 { background: #ffeed2; color: #a65200; }
 .guide-badge.lv4 { background: #ffe2dc; color: #b53418; }
+.guide-badge.lv5 { background: #efe5ff; color: #5e2ca5; }
+.guide-badge.lv6 { background: #fde2ef; color: #a61b5b; }
 
 .guide-pts {
   font-size: 0.7rem;
@@ -1382,6 +1411,7 @@ button {
 .guide-mini .gm-c2 { background: #faeaa0; color: #6e4a00; }
 .guide-mini .gm-c3 { background: #fbcbe0; color: #752245; }
 .guide-mini .gm-cut { background: #ffe4dc; color: #d63c1e; box-shadow: inset 0 0 0 1px #f29a85; }
+.guide-mini .gm-box { box-shadow: inset 0 0 0 1.4px #6b46c1; }
 
 .hall-box {
   background: #fff9ee;
@@ -1566,3 +1596,5 @@ button {
 .proof-level.lv2 { background: #dff5ec; color: #1b7350; }
 .proof-level.lv3 { background: #ffeed2; color: #a65200; }
 .proof-level.lv4 { background: #ffe2dc; color: #b53418; }
+.proof-level.lv5 { background: #efe5ff; color: #5e2ca5; }
+.proof-level.lv6 { background: #fde2ef; color: #a61b5b; }

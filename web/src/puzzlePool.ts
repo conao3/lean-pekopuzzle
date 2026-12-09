@@ -6,7 +6,7 @@ interface WorkerResponse {
   puzzle: VerifiedPuzzle;
 }
 
-const ALL_DIFFS: readonly Difficulty[] = ["normal", "easy", "hard"];
+const ALL_DIFFS: readonly Difficulty[] = ["normal", "easy", "hard", "pekora"];
 
 /**
  * Background puzzle pool backed by a dedicated Web Worker.
@@ -15,11 +15,17 @@ const ALL_DIFFS: readonly Difficulty[] = ["normal", "easy", "hard"];
  */
 export class PuzzlePool {
   private worker: Worker | null = null;
-  private cache: Record<Difficulty, VerifiedPuzzle[]> = { easy: [], normal: [], hard: [] };
+  private cache: Record<Difficulty, VerifiedPuzzle[]> = {
+    easy: [],
+    normal: [],
+    hard: [],
+    pekora: [],
+  };
   private waiters: Record<Difficulty, ((p: VerifiedPuzzle) => void)[]> = {
     easy: [],
     normal: [],
     hard: [],
+    pekora: [],
   };
   private busy = false;
   private nextId = 1;
