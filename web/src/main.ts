@@ -167,11 +167,11 @@ function ui() {
 }
 
 function difficultyLabel(diff: Difficulty): string {
-  return currentLang === "en" ? DIFFICULTY_CONFIG[diff].labelEn : DIFFICULTY_CONFIG[diff].label;
+  return ui().difficultyLabels[diff];
 }
 
 function themeLabel(theme: ColorTheme): string {
-  return currentLang === "en" ? COLOR_THEMES[theme].labelEn : COLOR_THEMES[theme].label;
+  return ui().themeLabels[theme];
 }
 
 function applyLanguageUI(): void {
@@ -212,7 +212,7 @@ function applyLanguageUI(): void {
     if (d && DIFFICULTY_CONFIG[d]) btn.textContent = difficultyLabel(d);
   });
 
-  // Update board coordinates (Shogi 9..1 / 一..九 for ja; A..I / 1..9 for en)
+  // Update board coordinates (Shogi files/ranks for ja; A..I / 1..9 for en)
   const coords = getCoordHeaders(currentLang);
   const colSpans = document.querySelectorAll(".coord-cols span");
   colSpans.forEach((sp, i) => {

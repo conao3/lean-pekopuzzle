@@ -74,7 +74,7 @@ Live at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com/?lang=en) (support
 ### Key Features
 
 - **Fast, tactile controls**: Single tap to mark `×`, drag across cells to paint or clear `×`, double-tap or right-click to place a piece, undo (`Z`), and a confirmation modal before discarding in-progress boards.
-- **Localized coordinates and zero-leap hints**: Supports both English grid coordinates (`A` to `I`, `1` to `9`) and Japanese shogi coordinates (`9` to `1`, `一` to `九`) on a 9x9 board, with a one-tap language switch in the footer and menu. The hint finder (`findHintAction_sound`) only returns deductions valid from the exact marks currently visible on screen (`H`).
+- **Localized coordinates and zero-leap hints**: Supports both English grid coordinates (`A` to `I`, `1` to `9`) and Japanese shogi file-and-rank coordinates on a 9x9 board, with a one-tap language switch in the footer and menu. The hint finder (`findHintAction_sound`) only returns deductions valid from the exact marks currently visible on screen (`H`).
 - **Three strict difficulty levels with Web Worker prefetch**: Every generated board is guaranteed to require its target maximum deduction level at least once (`easy`: Lv2, `normal`: Lv3, `hard`: Lv4 Hall elimination). A Web Worker pre-generates upcoming puzzles in the background for instant switching.
 - **Real-time logic scoring and technique guide**: Every player move is classified by `classifyMoveFlat` (Lv1 through Lv4) to award points and update ranks. On clearing the 9th piece, any remaining unopened cells cascade open from top-left to bottom-right for `+10pt` each. An in-game guide illustrates Lv1 through Lv4 including Hall's Marriage Theorem.
 - **Accessible visuals**: Modern pastel 9-color default theme rendered with a single SVG border overlay (no CSS border corner notches), plus a Color Universal Design (CUD) 9-color palette optimized to `min ΔE00 >= 12` under Machado-2009 Protan, Deutan, and Tritan simulations alongside toggleable geometric region patterns.
@@ -123,7 +123,7 @@ All proofs are written in pure Lean 4 (`v4.35.0`) without Mathlib and hold unive
 
 ## Derivative Work Notice & Guidelines
 
-The web demo in this repository is an unofficial, free, ad-free fan-made puzzle created in accordance with Cover Corp.'s [hololive production Derivative Works Guidelines](https://hololivepro.com/en/terms/) ([日本語版](https://hololivepro.com/terms/)). All in-game icons and graphics are provided as SVG assets.
+The web demo in this repository is an unofficial, free, ad-free fan-made puzzle created in accordance with Cover Corp.'s [hololive production Derivative Works Guidelines](https://hololivepro.com/en/terms/) ([Japanese](https://hololivepro.com/terms/)). All in-game icons and graphics are provided as SVG assets.
 
 This project was created with respect for and inspiration from [the prior fan-made puzzle by @kutudendosi](https://x.com/kutudendosi/status/2130149941792432480).
 

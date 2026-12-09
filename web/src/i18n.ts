@@ -1,4 +1,28 @@
 export type Lang = "ja" | "en";
+export type RelationKind = "diag" | "ortho" | "row" | "col" | "region";
+
+export interface HintStrings {
+  highlightedCell: (coord: string) => string;
+  regionGroup: (name: string | undefined, idx: number) => string;
+  joinList: (items: string[]) => string;
+  mistake: (here: string) => { tag: string; message: string; applyLabel: string };
+  relation: (kind: RelationKind, regionName?: string) => string;
+  forced: (group: string | undefined, target: string) => { tag: string; message: string; applyLabel: string };
+  conflict: (fromCoord: string, rel: string, target: string) => { tag: string; message: string; applyLabel: string };
+  lockedLine: (g1: string | undefined, g2: string | undefined, target: string) => { tag: string; message: string; applyLabel: string };
+  touching: (group: string | undefined, target: string) => { tag: string; message: string; applyLabel: string };
+  hallGroup: (s1: string, s2: string, count: number, target: string) => { tag: string; message: string; applyLabel: string };
+}
+
+function joinListEn(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
+}
+
+function capitalize(s: string): string {
+  return s ? s[0].toUpperCase() + s.slice(1) : s;
+}
 
 const LANG_STORAGE_NAME = "lean-pekopuzzle-lang-v1";
 
@@ -154,6 +178,20 @@ export interface UiStrings {
   proofSummary: (diffLabel: string, steps: number) => string;
   clearBonusLine: (total: number, parts: string[]) => string;
   remainingCellsPart: (pts: number) => string;
+  themeLabels: { pastel: string; cud: string };
+  difficultyLabels: { easy: string; normal: string; hard: string };
+  regionNames: { pastel: readonly string[]; cud: readonly string[] };
+  rankTitles: readonly string[];
+  moveLabels: {
+    exclude: { 2: string; 3: string; 4: string };
+    place: { 1: string; 2: string; 3: string; 4: string };
+  };
+  clearBonus: {
+    base: (pts: number) => string;
+    noMiss: string;
+    noHint: string;
+  };
+  hints: HintStrings;
 }
 
 export const UI_STRINGS: Record<Lang, UiStrings> = {
@@ -293,6 +331,78 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       `${diffLabel}（全 ${steps} ステップ）。Lean 4 で検証した、当てずっぽうなしの解き筋です。`,
     clearBonusLine: (total, parts) => `合計 +${total}pt（${parts.join("、")}）`,
     remainingCellsPart: (pts) => `残りマス +${pts}`,
+    themeLabels: {
+      pastel: "パステル",
+      cud: "色覚サポート（CUD）",
+    },
+    difficultyLabels: {
+      easy: "簡単",
+      normal: "普通",
+      hard: "難しい",
+    },
+    regionNames: {
+      pastel: ["赤", "オレンジ", "黄色", "黄緑", "緑", "水色", "青紫", "紫", "ピンク"],
+      cud: ["赤", "オレンジ", "黄色", "緑", "水色", "青", "紫", "ピンク", "クリーム"],
+    },
+    rankTitles: [
+      "見習い野うさぎ",
+      "論理うさぎ",
+      "推理うさぎ",
+      "領域マスター",
+      "Hall の達人",
+      "証明王ぺこら",
+    ],
+    moveLabels: {
+      exclude: { 2: "絞り込み", 3: "隣り合い!", 4: "Hall 理論!!" },
+      place: { 1: "確定!", 2: "Lv2 先読み!", 3: "Lv3 先読み!!", 4: "Hall 一撃!!" },
+    },
+    clearBonus: {
+      base: (pts) => `クリア +${pts}`,
+      noMiss: "ノーミス +15",
+      noHint: "ノーヒント +15",
+    },
+    hints: {
+      highlightedCell: (coord) => `光っているマス（${coord}）`,
+      regionGroup: (name, idx) => (name ? `${name}エリア` : `エリア${idx + 1}`),
+      joinList: (items) => items.join("、"),
+      mistake: (here) => ({
+        tag: "見直し",
+        message: `${here}の × を外してください。ここにはぺこらがいます。`,
+        applyLabel: "× を外す",
+      }),
+      relation: (kind, regionName) => {
+        if (kind === "diag") return "の斜め隣";
+        if (kind === "ortho") return "のすぐ隣";
+        if (kind === "row") return "と同じ段";
+        if (kind === "col") return "と同じ筋";
+        return regionName ? `と同じ${regionName}エリア` : "と同じエリア";
+      },
+      forced: (group, target) => ({
+        tag: "ここで確定",
+        message: `${group ?? "このエリア"}で空いているのは、${target}だけです。ここにぺこらがいます。`,
+        applyLabel: "ぺこらを置く",
+      }),
+      conflict: (fromCoord, rel, target) => ({
+        tag: "ぺこらの周囲",
+        message: `${fromCoord} のぺこら${rel}なので、${target}には置けません。`,
+        applyLabel: "× を付ける",
+      }),
+      lockedLine: (g1, g2, target) => ({
+        tag: "絞り込み",
+        message: `${g1 ?? ""}のぺこらは、必ず${g2 ?? ""}のどこかに入ります。そのため${g2 ?? ""}の他のマスである${target}には置けません。`,
+        applyLabel: "× を付ける",
+      }),
+      touching: (group, target) => ({
+        tag: "隣り合い",
+        message: `${target}に置くと、${group ?? "あるエリア"}で置けるマスがなくなります。そのためここには置けません。`,
+        applyLabel: "× を付ける",
+      }),
+      hallGroup: (s1, s2, count, target) => ({
+        tag: "組み合わせ",
+        message: `${s1}のぺこら${count}人は、すべて${s2}の中に入ります。それで満員になるため、${target}には置けません。`,
+        applyLabel: "× を付ける",
+      }),
+    },
   },
   en: {
     pageTitle: "Find Pekora | Guess-Free Logic Puzzle",
@@ -430,5 +540,81 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       `${diffLabel} (${steps} steps). Verified guess-free deduction path proved in Lean 4.`,
     clearBonusLine: (total, parts) => `Total +${total}pt (${parts.join(", ")})`,
     remainingCellsPart: (pts) => `Remaining +${pts}`,
+    themeLabels: {
+      pastel: "Pastel",
+      cud: "Colorblind-Safe (CUD)",
+    },
+    difficultyLabels: {
+      easy: "Easy",
+      normal: "Normal",
+      hard: "Hard",
+    },
+    regionNames: {
+      pastel: ["Coral", "Apricot", "Yellow", "Lime", "Mint", "Sky Blue", "Periwinkle", "Lavender", "Pink"],
+      cud: ["Red", "Orange", "Yellow", "Green", "Sky Blue", "Blue", "Purple", "Pink", "Ivory"],
+    },
+    rankTitles: [
+      "Novice Nousagi",
+      "Logic Bunny",
+      "Deduction Scout",
+      "Region Master",
+      "Hall's Theorem Adept",
+      "Grandmaster Pekora",
+    ],
+    moveLabels: {
+      exclude: { 2: "Locked!", 3: "Touching!", 4: "Hall's!!" },
+      place: { 1: "Forced!", 2: "Lv2 Read!", 3: "Lv3 Read!!", 4: "Hall Strike!!" },
+    },
+    clearBonus: {
+      base: (pts) => `Clear +${pts}`,
+      noMiss: "No miss +15",
+      noHint: "No hint +15",
+    },
+    hints: {
+      highlightedCell: (coord) => `the highlighted cell (${coord})`,
+      regionGroup: (name, idx) => (name ? `the ${name} region` : `region ${idx + 1}`),
+      joinList: joinListEn,
+      mistake: (here) => ({
+        tag: "Double Check",
+        message: `Remove × from ${here}. Pekora actually belongs there.`,
+        applyLabel: "Remove ×",
+      }),
+      relation: (kind, regionName) => {
+        if (kind === "diag") return "diagonally adjacent to";
+        if (kind === "ortho") return "directly next to";
+        if (kind === "row") return "in the same row as";
+        if (kind === "col") return "in the same column as";
+        return regionName ? `in the same ${regionName} region as` : "in the same region as";
+      },
+      forced: (group, target) => ({
+        tag: "Forced",
+        message: `${group ? capitalize(group) : "This group"} has only ${target} left open. Pekora must go there.`,
+        applyLabel: "Place Pekora",
+      }),
+      conflict: (fromCoord, rel, target) => ({
+        tag: "Around Pekora",
+        message: `${capitalize(target)} is ${rel} the Pekora at ${fromCoord}, so it cannot have Pekora.`,
+        applyLabel: "Mark ×",
+      }),
+      lockedLine: (g1, g2, target) => {
+        const a = g1 ?? "this group";
+        const b = g2 ?? "that line";
+        return {
+          tag: "Locked Line",
+          message: `Pekora in ${a} must be inside ${b}, so ${target} (outside ${a} in ${b}) can be marked ×.`,
+          applyLabel: "Mark ×",
+        };
+      },
+      touching: (group, target) => ({
+        tag: "Touching",
+        message: `Placing Pekora at ${target} would touch every remaining cell in ${group ?? "a region"}, leaving it with zero spots.`,
+        applyLabel: "Mark ×",
+      }),
+      hallGroup: (s1, s2, count, target) => ({
+        tag: "Hall Group",
+        message: `All ${count} Pekoras from ${s1} must fit inside ${s2}, filling them completely so ${target} must be ×.`,
+        applyLabel: "Mark ×",
+      }),
+    },
   },
 };

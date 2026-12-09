@@ -10,7 +10,7 @@ export function createPekoraSvg(className = "pekora-icon", variant: "normal" | "
   const img = document.createElement("img");
   img.className = "pekora-img";
   img.src = variant === "clear" ? "/pekora-clear.svg" : "/pekora.svg";
-  img.alt = "ぺこら";
+  img.alt = "Pekora";
   img.draggable = false;
   wrap.appendChild(img);
   return wrap;

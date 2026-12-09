@@ -1,86 +1,86 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#eef8ff" />
-  <title>ぺこらを探せ | ひらめき不要のロジックパズル</title>
+  <title>Find Pekora | Guess-Free Logic Puzzle</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 9 C14 4, 10 3, 11 7 C11.5 8.5, 13.5 9.5, 16 10 Z' fill='%234caf50'/%3E%3Cpath d='M16 10 C19 5, 23 5, 21.5 8.5 C20.5 10, 18 10.5, 16 10 Z' fill='%2343a047'/%3E%3Cpath d='M10.5 11.5 C10.5 9.5, 21.5 9.5, 21.5 11.5 C21.5 16.5, 18.5 27.5, 16 29.5 C13.5 27.5, 10.5 16.5, 10.5 11.5 Z' fill='%23ff8a2b' stroke='%23c85a08' stroke-width='1.6'/%3E%3C/svg%3E" />
 </head>
 <body>
   <div class="app-shell">
     <header class="header-bar">
       <div class="header-actions">
-        <button id="retryBtn" class="circle-icon-btn" title="最初からやり直す" aria-label="最初からやり直す">
+        <button id="retryBtn" class="circle-icon-btn" title="Restart puzzle" aria-label="Restart puzzle">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5" /><path d="M19.6 3.8v4.6H15" /></svg>
         </button>
-        <button id="undoBtn" class="circle-icon-btn" title="1手戻す (Z)" aria-label="1手戻す" disabled>
+        <button id="undoBtn" class="circle-icon-btn" title="Undo (Z)" aria-label="Undo (Z)" disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4 5 4 9.4l4.4 4.4" /><path d="M4.4 9.4h9.8a5.3 5.3 0 0 1 0 10.6h-3" /></svg>
         </button>
       </div>
-      <h1 id="headerTitle" class="header-title">ぺこらを探せ</h1>
+      <h1 id="headerTitle" class="header-title">Find Pekora</h1>
       <div class="header-actions">
-        <button id="helpBtn" class="circle-icon-btn" title="遊び方" aria-label="遊び方">
+        <button id="helpBtn" class="circle-icon-btn" title="How to play" aria-label="How to play">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 9a3.5 3.5 0 1 1 5.2 3c-1 .6-1.8 1.3-1.8 2.5" /><path d="M12 18.300v.2" /></svg>
         </button>
-        <button id="menuBtn" class="circle-icon-btn" title="メニュー" aria-label="メニュー">
+        <button id="menuBtn" class="circle-icon-btn" title="Menu" aria-label="Menu">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7.500h14M5 12h14M5 16.500h14" /></svg>
         </button>
       </div>
     </header>
 
     <div class="sub-status-row">
-      <div id="remainingPill" class="pill-box" aria-label="残りのぺこら">
+      <div id="remainingPill" class="pill-box" aria-label="Remaining Pekoras">
         <span id="pillPekoraIcon" class="pill-pekora-icon"></span>
-        <span id="statusLabelPrefix" class="status-label">あと</span>
-        <span id="pekoraCountDisplay" class="pill-count">9人</span>
+        <span id="statusLabelPrefix" class="status-label"></span>
+        <span id="pekoraCountDisplay" class="pill-count">9 left</span>
       </div>
-      <div class="pill-box" id="livesPill" aria-label="残りライフ">
+      <div class="pill-box" id="livesPill" aria-label="Remaining lives">
         <span id="livesList" class="lives-list"></span>
       </div>
-      <button id="scorePillBtn" class="pill-box score-pill" type="button" title="論理ポイントとランクを見る" aria-label="累計論理ポイント">
+      <button id="scorePillBtn" class="pill-box score-pill" type="button" title="View logic points and rank" aria-label="Total logic points">
         <span class="score-star" aria-hidden="true">★</span>
         <span id="scoreDisplay" class="pill-count">0pt</span>
       </button>
     </div>
 
-    <div class="difficulty-tabs" role="tablist" aria-label="難易度">
-      <button class="diff-tab" data-diff="easy" role="tab">簡単</button>
-      <button class="diff-tab active" data-diff="normal" role="tab">普通</button>
-      <button class="diff-tab" data-diff="hard" role="tab">難しい</button>
+    <div class="difficulty-tabs" role="tablist" aria-label="Difficulty">
+      <button class="diff-tab" data-diff="easy" role="tab">Easy</button>
+      <button class="diff-tab active" data-diff="normal" role="tab">Normal</button>
+      <button class="diff-tab" data-diff="hard" role="tab">Hard</button>
     </div>
 
     <main class="board-card">
       <div class="board-frame">
         <div class="coord-cols" aria-hidden="true">
-          <span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+          <span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span><span>H</span><span>I</span>
         </div>
         <div class="coord-corner" aria-hidden="true"></div>
         <div class="board-stage">
-          <div id="board" class="board" aria-label="パズル盤面"></div>
+          <div id="board" class="board" aria-label="Puzzle board"></div>
           <div id="floatLayer" class="float-layer" aria-hidden="true"></div>
           <div id="clearStampOverlay" class="clear-stamp-overlay" aria-hidden="true">
             <div id="clearStampBadge" class="clear-stamp-badge"></div>
-            <div id="clearTapHint" class="clear-tap-hint">タップで次の問題へ</div>
+            <div id="clearTapHint" class="clear-tap-hint">Tap for next puzzle</div>
           </div>
           <div id="loadingOverlay" class="loading-overlay" aria-live="polite">
-            <div class="loading-chip"><span class="loading-spinner" aria-hidden="true"></span><span id="loadingText">問題を用意しています…</span></div>
+            <div class="loading-chip"><span class="loading-spinner" aria-hidden="true"></span><span id="loadingText">Preparing puzzle...</span></div>
           </div>
         </div>
         <div class="coord-rows" aria-hidden="true">
-          <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>七</span><span>八</span><span>九</span>
+          <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span>
         </div>
       </div>
     </main>
 
-    <section id="rulesStrip" class="rules-strip" aria-label="ルール">
+    <section id="rulesStrip" class="rules-strip" aria-label="Rules">
       <div class="rule-item">
         <div class="mini-grid-icon" aria-hidden="true">
           <span class="hi"></span><span class="hi"></span><span></span>
           <span class="hi star"></span><span></span><span></span>
           <span></span><span></span><span></span>
         </div>
-        <span id="ruleColor">色ごとに1人</span>
+        <span id="ruleColor">1 per color</span>
       </div>
       <div class="rule-item">
         <div class="mini-grid-icon" aria-hidden="true">
@@ -88,7 +88,7 @@
           <span class="no"></span><span></span><span></span>
           <span class="no"></span><span></span><span></span>
         </div>
-        <span id="ruleLine">縦と横に1人</span>
+        <span id="ruleLine">1 per row &amp; col</span>
       </div>
       <div class="rule-item">
         <div class="mini-grid-icon" aria-hidden="true">
@@ -96,18 +96,18 @@
           <span class="no"></span><span class="star"></span><span class="no"></span>
           <span class="no"></span><span class="no"></span><span class="no"></span>
         </div>
-        <span id="ruleNoTouch">隣り合わない</span>
+        <span id="ruleNoTouch">No touching</span>
       </div>
     </section>
 
     <div class="action-toolbar">
       <button id="hintBtn" class="tool-btn hint-btn">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.200a6 6 0 0 0-3.6 10.800c.6.5 1 1.2 1 2v.4h5.200V16c0-.8.4-1.5 1-2A6 6 0 0 0 12 3.200Z" /><path d="M9.8 19.600h4.4" /></svg>
-        <span id="hintBtnLabel">ヒント</span>
+        <span id="hintBtnLabel">Hint</span>
       </button>
       <button id="newPuzzleBtn" class="tool-btn">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h14" /><path d="M13 6.500l5.5 5.5-5.5 5.5" /></svg>
-        <span id="newPuzzleBtnLabel">新しい問題</span>
+        <span id="newPuzzleBtnLabel">New Puzzle</span>
       </button>
     </div>
 
@@ -115,19 +115,19 @@
       <span id="hintPill" class="hint-pill"></span>
       <p id="hintText" class="hint-text"></p>
       <div class="hint-actions">
-        <button id="hintCloseBtn" class="hint-mini-btn close">閉じる</button>
-        <button id="hintApplyBtn" class="hint-mini-btn apply">この1手を進める</button>
+        <button id="hintCloseBtn" class="hint-mini-btn close">Close</button>
+        <button id="hintApplyBtn" class="hint-mini-btn apply">Apply</button>
       </div>
     </div>
 
-    <div id="status" class="message-banner playing">問題を準備中…</div>
+    <div id="status" class="message-banner playing">Preparing puzzle...</div>
 
     <footer class="footer-credit">
-      <button id="aboutBtn" class="footer-link">このゲームについて（非公式ファンメイド）</button>
+      <button id="aboutBtn" class="footer-link">About (Unofficial Fan-Made)</button>
       <span class="footer-group">
-        <a id="footerBlogLink" class="footer-link" href="https://s.conao3.com/blog/2026/2ce74f" target="_blank" rel="noopener noreferrer">解説ブログ</a>
+        <a id="footerBlogLink" class="footer-link" href="https://s.conao3.com/blog/2026/968559" target="_blank" rel="noopener noreferrer">Blog</a>
         <a id="footerGithubLink" class="footer-link" href="https://github.com/conao3/lean-pekopuzzle" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <button id="langToggleBtn" class="footer-link footer-lang-btn" type="button">English</button>
+        <button id="langToggleBtn" class="footer-link footer-lang-btn" type="button">JA / EN</button>
       </span>
     </footer>
   </div>
@@ -135,67 +135,67 @@
   <div id="tutorialModal" class="modal-backdrop">
     <div class="modal-card">
       <div id="tutorialIcon" class="modal-hero"></div>
-      <div id="tutorialTitle" class="modal-title">遊び方</div>
+      <div id="tutorialTitle" class="modal-title">How to Play</div>
       <ul id="tutorialList" class="howto-list">
-        <li><span class="howto-mark rule">ルール</span><span>どの行、列、色エリアにも、ぺこらは <strong>1人だけ</strong>。ぺこら同士は斜めも含めて <strong>隣り合いません</strong>。</span></li>
-        <li><span class="howto-mark x">×</span><span><strong>タップ</strong> で「ここにはいない」の × を付けます。なぞるとまとめて付けられます。</span></li>
-        <li><span class="howto-mark peko">ぺこら</span><span><strong>ダブルタップ</strong>（PC は右クリックでも）で、ぺこらを置きます。</span></li>
-        <li><span class="howto-mark life">ライフ</span><span>置く場所を間違えると、にんじんが1本減ります。3本なくなると終了です。</span></li>
+        <li><span class="howto-mark rule">Rules</span><span>Place <strong>exactly 1 Pekora</strong> in every row, column, and color region. Pekoras <strong>cannot touch</strong>, even diagonally.</span></li>
+        <li><span class="howto-mark x">×</span><span><strong>Tap</strong> to mark × where Pekora cannot be. Drag across cells to mark or clear multiple at once.</span></li>
+        <li><span class="howto-mark peko">Place</span><span><strong>Double-tap</strong> (or right-click on desktop) to place Pekora.</span></li>
+        <li><span class="howto-mark life">Lives</span><span>A wrong placement costs 1 carrot. Losing all 3 carrots ends the puzzle.</span></li>
       </ul>
-      <p id="tutorialNote" class="howto-note">どの問題も、当てずっぽうなしで解けます。迷ったら「ヒント」を使ってください。</p>
-      <button id="closeTutorialBtn" class="modal-btn primary">始める</button>
+      <p id="tutorialNote" class="howto-note">Every puzzle has a unique, guess-free logical solution. Use Hint whenever you get stuck.</p>
+      <button id="closeTutorialBtn" class="modal-btn primary">Start</button>
     </div>
   </div>
 
   <div id="menuModal" class="modal-backdrop">
     <div class="modal-card">
-      <div id="menuTitle" class="modal-title">メニュー</div>
-      <button id="menuNewBtn" class="modal-btn primary">新しい問題</button>
-      <button id="menuRetryBtn" class="modal-btn">この問題を最初から</button>
-      <button id="menuTutorialBtn" class="modal-btn">遊び方</button>
-      <button id="menuStatsBtn" class="modal-btn">論理ポイントとランク</button>
-      <button id="menuLangBtn" class="modal-btn">言語 / Language：日本語</button>
-      <button id="menuThemeBtn" class="modal-btn">色のテーマ：パステル</button>
-      <button id="menuPatternBtn" class="modal-btn">模様表示：オフ</button>
-      <button id="menuProofBtn" class="modal-btn">この問題の解き筋を見る</button>
-      <button id="menuAboutBtn" class="modal-btn">このゲームについて</button>
-      <button id="menuCloseBtn" class="modal-btn ghost">閉じる</button>
+      <div id="menuTitle" class="modal-title">Menu</div>
+      <button id="menuNewBtn" class="modal-btn primary">New Puzzle</button>
+      <button id="menuRetryBtn" class="modal-btn">Restart This Puzzle</button>
+      <button id="menuTutorialBtn" class="modal-btn">How to Play</button>
+      <button id="menuStatsBtn" class="modal-btn">Logic Points &amp; Rank</button>
+      <button id="menuLangBtn" class="modal-btn">Language: English</button>
+      <button id="menuThemeBtn" class="modal-btn">Color Theme: Pastel</button>
+      <button id="menuPatternBtn" class="modal-btn">Region Patterns: Off</button>
+      <button id="menuProofBtn" class="modal-btn">View Proof Log</button>
+      <button id="menuAboutBtn" class="modal-btn">About This Game</button>
+      <button id="menuCloseBtn" class="modal-btn ghost">Close</button>
     </div>
   </div>
 
   <div id="aboutModal" class="modal-backdrop">
     <div class="modal-card">
       <div id="aboutIcon" class="modal-hero"></div>
-      <div id="aboutTitle" class="modal-title">このゲームについて</div>
+      <div id="aboutTitle" class="modal-title">About This Game</div>
       <p id="aboutP1" class="about-text">
-        「ぺこらを探せ」は、ファンが作った非公式のロジックパズルです。無料かつ広告なしで遊べます。
+        Find Pekora is an unofficial fan-made logic puzzle. It is completely free and ad-free.
       </p>
       <p id="aboutP2" class="about-text">
-        カバー株式会社の
-        <a href="https://hololivepro.com/terms/" target="_blank" rel="noopener noreferrer">ホロライブプロダクション 二次創作ガイドライン</a>
-        に沿って制作しています。イラストはすべてベクター SVG です。先行するファンパズル作品に敬意を込めて。
+        Created in accordance with Cover Corp.'s
+        <a href="https://hololivepro.com/en/terms/" target="_blank" rel="noopener noreferrer">hololive production Derivative Works Guidelines</a>.
+        All icons are vector SVGs. Made with respect for prior fan-made puzzle games.
       </p>
       <p id="aboutP3" class="about-text">
-        問題を解くエンジンは Lean 4 で証明し、leanfran で TypeScript にしてそのままブラウザで動かしています。だから、どの問題も論理だけで必ず解けて、答えは1つだけです。
+        The deduction engine is formally proved in Lean 4 and compiled to browser TypeScript via leanfran, guaranteeing every board has a unique solution with zero guessing.
       </p>
       <div class="about-links">
-        <a id="aboutBlogLink" class="about-link-btn" href="https://s.conao3.com/blog/2026/2ce74f" target="_blank" rel="noopener noreferrer">
+        <a id="aboutBlogLink" class="about-link-btn" href="https://s.conao3.com/blog/2026/968559" target="_blank" rel="noopener noreferrer">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5Z" /><path d="M7.5 9h9M7.5 12.5h9M7.5 16h5.5" /></svg>
-          <span id="aboutBlogLabel">解説ブログ</span>
+          <span id="aboutBlogLabel">Blog</span>
         </a>
         <a id="aboutGithubLink" class="about-link-btn" href="https://github.com/conao3/lean-pekopuzzle" target="_blank" rel="noopener noreferrer">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.5 1.5-4.5-2.5-6-3m12 6v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V22" /></svg>
           <span id="aboutGithubLabel">GitHub</span>
         </a>
       </div>
-      <button id="aboutCloseBtn" class="modal-btn primary">閉じる</button>
+      <button id="aboutCloseBtn" class="modal-btn primary">Close</button>
     </div>
   </div>
 
   <div id="statsModal" class="modal-backdrop">
     <div class="modal-card">
       <div id="statsIcon" class="modal-hero"></div>
-      <div id="statsRankTitle" class="modal-title">見習い野うさぎ</div>
+      <div id="statsRankTitle" class="modal-title">Novice Nousagi</div>
       <div class="stats-total-row">
         <span class="stats-total-num" id="statsTotalPoints">0 pt</span>
         <span class="stats-next" id="statsNextRank"></span>
@@ -204,32 +204,32 @@
         <div id="statsProgressBar" class="stats-progress-bar"></div>
       </div>
       <div class="stats-kpi-grid">
-        <div class="stats-kpi"><span id="statsClearedLabel" class="stats-kpi-label">クリア数</span><strong id="statsCleared">0</strong></div>
-        <div class="stats-kpi"><span id="statsStreakLabel" class="stats-kpi-label">連続クリア</span><strong id="statsStreak">0</strong></div>
-        <div class="stats-kpi"><span id="statsBestStreakLabel" class="stats-kpi-label">最高連続</span><strong id="statsBestStreak">0</strong></div>
+        <div class="stats-kpi"><span id="statsClearedLabel" class="stats-kpi-label">Cleared</span><strong id="statsCleared">0</strong></div>
+        <div class="stats-kpi"><span id="statsStreakLabel" class="stats-kpi-label">Streak</span><strong id="statsStreak">0</strong></div>
+        <div class="stats-kpi"><span id="statsBestStreakLabel" class="stats-kpi-label">Best</span><strong id="statsBestStreak">0</strong></div>
       </div>
-      <div id="statsLevelsTitle" class="stats-levels-title">使った論理のレベル（タップで解説）</div>
+      <div id="statsLevelsTitle" class="stats-levels-title">Deduction Levels Used (tap for guide)</div>
       <div class="stats-levels-grid">
-        <button type="button" class="stats-lv-chip" data-guide-lv="1"><span id="statsLv1Label">Lv1 基本</span><strong id="statsLv1">0</strong></button>
-        <button type="button" class="stats-lv-chip" data-guide-lv="2"><span id="statsLv2Label">Lv2 絞り込み</span><strong id="statsLv2">0</strong></button>
-        <button type="button" class="stats-lv-chip" data-guide-lv="3"><span id="statsLv3Label">Lv3 隣り合い</span><strong id="statsLv3">0</strong></button>
-        <button type="button" class="stats-lv-chip" data-guide-lv="4"><span id="statsLv4Label">Lv4 組み合わせ</span><strong id="statsLv4">0</strong></button>
+        <button type="button" class="stats-lv-chip" data-guide-lv="1"><span id="statsLv1Label">Lv1 Basic</span><strong id="statsLv1">0</strong></button>
+        <button type="button" class="stats-lv-chip" data-guide-lv="2"><span id="statsLv2Label">Lv2 Locked Line</span><strong id="statsLv2">0</strong></button>
+        <button type="button" class="stats-lv-chip" data-guide-lv="3"><span id="statsLv3Label">Lv3 Touching</span><strong id="statsLv3">0</strong></button>
+        <button type="button" class="stats-lv-chip" data-guide-lv="4"><span id="statsLv4Label">Lv4 Hall Group</span><strong id="statsLv4">0</strong></button>
       </div>
-      <button id="openLogicGuideBtn" class="modal-btn">論理の例と Hall 理論を見る</button>
-      <p id="statsNote" class="howto-note">高度な論理を使うほど高ポイント。最後まで開かずに残したマスはクリア時に 1 マス +10pt、ノーミスやノーヒントでもボーナスが付きます。</p>
-      <button id="statsCloseBtn" class="modal-btn primary">閉じる</button>
+      <button id="openLogicGuideBtn" class="modal-btn">Logic Guide &amp; Hall's Theorem</button>
+      <p id="statsNote" class="howto-note">Higher-level deductions earn more points. Unopened cells left at clear award +10pt each, plus bonuses for no misses and no hints.</p>
+      <button id="statsCloseBtn" class="modal-btn primary">Close</button>
     </div>
   </div>
 
   <div id="logicGuideModal" class="modal-backdrop">
     <div class="modal-card guide-modal-card">
-      <div id="guideTitle" class="modal-title">論理のテクニック図鑑</div>
-      <p id="guideIntro" class="guide-intro">各難易度では、その最大レベルの論理が必ず1回以上登場します。自力で使うとレベルに応じた論理ポイントが貯まります。</p>
+      <div id="guideTitle" class="modal-title">Logic Technique Guide</div>
+      <p id="guideIntro" class="guide-intro">Each difficulty guarantees its maximum logic level appears at least once. Solving moves on your own earns points by level.</p>
 
       <section class="guide-section" id="guideLv1">
         <div class="guide-head">
-          <span class="guide-badge lv1">Lv1 基本</span>
-          <span class="guide-pts">× +1pt / 確定 +5pt</span>
+          <span class="guide-badge lv1">Lv1 Basic</span>
+          <span class="guide-pts">× +1pt / Forced +5pt</span>
         </div>
         <div class="guide-body">
           <div class="guide-mini g3" aria-hidden="true">
@@ -237,14 +237,14 @@
             <span class="gm-x">×</span><span class="gm-peko">★</span><span class="gm-x">×</span>
             <span class="gm-x">×</span><span class="gm-x">×</span><span class="gm-x">×</span>
           </div>
-          <p class="guide-desc">ぺこらを置いた段、筋、色エリア、周囲8マスに × を付けます。エリアや段、筋で空きが <strong>1マスだけ</strong> になったら確定です。</p>
+          <p class="guide-desc">Mark × on the same row, column, color region, and 8 surrounding cells of a placed Pekora. When a region, row, or column has <strong>1 open cell left</strong>, Pekora goes there.</p>
         </div>
       </section>
 
       <section class="guide-section" id="guideLv2">
         <div class="guide-head">
-          <span class="guide-badge lv2">Lv2 絞り込み</span>
-          <span class="guide-pts">× +5pt / 先読み +15pt</span>
+          <span class="guide-badge lv2">Lv2 Locked Line</span>
+          <span class="guide-pts">× +5pt / Read +15pt</span>
         </div>
         <div class="guide-body">
           <div class="guide-mini g4" aria-hidden="true">
@@ -253,14 +253,14 @@
             <span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span>
             <span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span>
           </div>
-          <p class="guide-desc">ある色エリアの空きマスがすべて <strong>同じ段（または筋）</strong> にあるとき、その段のぺこらは必ずその色に入ります。よって同じ段の他色は × にできます。</p>
+          <p class="guide-desc">When all open cells of a color region lie in <strong>the same row (or column)</strong>, that row's Pekora must be in that region. Mark × on all other colors in that row.</p>
         </div>
       </section>
 
       <section class="guide-section" id="guideLv3">
         <div class="guide-head">
-          <span class="guide-badge lv3">Lv3 隣り合い</span>
-          <span class="guide-pts">× +15pt / 先読み +30pt</span>
+          <span class="guide-badge lv3">Lv3 Touching</span>
+          <span class="guide-pts">× +15pt / Read +30pt</span>
         </div>
         <div class="guide-body">
           <div class="guide-mini g4" aria-hidden="true">
@@ -269,14 +269,14 @@
             <span class="gm-dim"></span><span class="gm-cut">×</span><span class="gm-dim"></span><span class="gm-dim"></span>
             <span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span>
           </div>
-          <p class="guide-desc">ある色エリアの候補（○）の <strong>どれを選んでも隣り合うマス</strong> には置けません。そこに置くとそのエリアにぺこらが1人も置けなくなるため × です。</p>
+          <p class="guide-desc">Any cell that <strong>touches every remaining candidate (○)</strong> of a color region cannot hold Pekora, because placing there would leave that region with zero valid cells.</p>
         </div>
       </section>
 
       <section class="guide-section" id="guideLv4">
         <div class="guide-head">
-          <span class="guide-badge lv4">Lv4 組み合わせ（Hall 理論）</span>
-          <span class="guide-pts">× +40pt / 一撃 +60pt</span>
+          <span class="guide-badge lv4">Lv4 Combined (Hall's Theorem)</span>
+          <span class="guide-pts">× +40pt / Strike +60pt</span>
         </div>
         <div class="guide-body">
           <div class="guide-mini g4" aria-hidden="true">
@@ -285,34 +285,34 @@
             <span class="gm-c1"></span><span class="gm-c3"></span><span class="gm-cut">×</span><span class="gm-cut">×</span>
             <span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span>
           </div>
-          <p class="guide-desc"><strong>2つの色エリア</strong> の候補が <strong>2つの段</strong> だけに収まっているとき、その2人で2段が満員になります。よって同じ2段の他色はまとめて × にできます（3色×3段なども同様）。</p>
+          <p class="guide-desc">When <strong>2 color regions</strong> fit inside just <strong>2 rows</strong>, those 2 regions fill both rows completely. Mark × on all other colors in those 2 rows (and likewise for 3x3 or larger).</p>
         </div>
         <div class="hall-box">
-          <div id="hallTitle" class="hall-title">Hall（ホール）とは？</div>
-          <p id="hallText" class="hall-text">数学の <strong>ホールの結婚定理（Hall's Marriage Theorem）</strong> に由来する考え方です。「k 個のグループに 1 人ずつ選ぶとき、もし全員の候補が k 個の枠に収まっていたら、その k 枠は完全に埋まり他のグループは入れない」という鳩の巣の原理の応用で、パズルで仮定法なしに難問を解く切り札になります。</p>
+          <div id="hallTitle" class="hall-title">What is Hall's Theorem?</div>
+          <p id="hallText" class="hall-text">Named after <strong>Hall's Marriage Theorem</strong> in mathematics: if k groups each need 1 spot and all their candidates lie within just k lines, those k lines are completely saturated and no other group can enter them. It solves tough boards cleanly without trial-and-error.</p>
         </div>
       </section>
 
-      <button id="logicGuideBackBtn" class="modal-btn">論理ポイントへ戻る</button>
-      <button id="logicGuideCloseBtn" class="modal-btn primary">閉じる</button>
+      <button id="logicGuideBackBtn" class="modal-btn">Back to Logic Points</button>
+      <button id="logicGuideCloseBtn" class="modal-btn primary">Close</button>
     </div>
   </div>
 
   <div id="confirmModal" class="modal-backdrop">
     <div class="modal-card">
-      <div id="confirmTitle" class="modal-title">新しい問題にしますか？</div>
-      <p id="confirmText" class="howto-note">途中の盤面はリセットされます。累計ポイントはそのまま残ります。</p>
-      <button id="confirmOkBtn" class="modal-btn primary">新しい問題へ</button>
-      <button id="confirmCancelBtn" class="modal-btn ghost">このまま続ける</button>
+      <div id="confirmTitle" class="modal-title">Start a new puzzle?</div>
+      <p id="confirmText" class="howto-note">Your progress on this board will be reset. Total points are kept.</p>
+      <button id="confirmOkBtn" class="modal-btn primary">New Puzzle</button>
+      <button id="confirmCancelBtn" class="modal-btn ghost">Keep Playing</button>
     </div>
   </div>
 
   <div id="proofModal" class="modal-backdrop">
     <div class="modal-card">
-      <div id="proofTitle" class="modal-title">この問題の解き筋</div>
+      <div id="proofTitle" class="modal-title">Proof Log</div>
       <div id="proofSummary" class="proof-summary"></div>
       <ol id="proofList" class="proof-list"></ol>
-      <button id="proofCloseBtn" class="modal-btn primary">閉じる</button>
+      <button id="proofCloseBtn" class="modal-btn primary">Close</button>
     </div>
   </div>
 

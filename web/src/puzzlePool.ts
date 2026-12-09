@@ -11,7 +11,7 @@ const ALL_DIFFS: readonly Difficulty[] = ["normal", "easy", "hard"];
 /**
  * Background puzzle pool backed by a dedicated Web Worker.
  * Keeps exact-level verified puzzles pre-generated off the main thread so
- * switching difficulties or pressing "新しい問題" feels instantaneous.
+ * switching difficulties or pressing "New Puzzle" feels instantaneous.
  */
 export class PuzzlePool {
   private worker: Worker | null = null;
