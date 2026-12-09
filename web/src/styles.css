@@ -195,6 +195,8 @@ button {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 .pill-pekora-icon .pekora-icon {
@@ -319,11 +321,12 @@ button {
   pointer-events: none;
   overflow: visible;
   z-index: 6;
+  contain: layout style;
 }
 
 .float-pts {
   position: absolute;
-  transform: translate(-50%, -50%);
+  transform: translate3d(-50%, -50%, 0);
   background: rgba(255, 250, 238, 0.96);
   color: var(--accent-carrot-deep);
   border: 1.5px solid #f5be5b;
@@ -333,6 +336,8 @@ button {
   font-weight: 900;
   white-space: nowrap;
   box-shadow: 0 3px 10px rgba(190, 90, 10, 0.22);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
   animation: floatRise 1.05s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
 }
 
@@ -359,16 +364,16 @@ button {
 }
 
 @keyframes sweepFloatRise {
-  0% { opacity: 0; transform: translate(-50%, -10%) scale(0.7); }
-  25% { opacity: 1; transform: translate(-50%, -65%) scale(1.08); }
-  100% { opacity: 0; transform: translate(-50%, -140%) scale(0.92); }
+  0% { opacity: 0; transform: translate3d(-50%, -10%, 0) scale(0.7); }
+  25% { opacity: 1; transform: translate3d(-50%, -65%, 0) scale(1.08); }
+  100% { opacity: 0; transform: translate3d(-50%, -140%, 0) scale(0.92); }
 }
 
 @keyframes floatRise {
-  0% { opacity: 0; transform: translate(-50%, -20%) scale(0.75); }
-  18% { opacity: 1; transform: translate(-50%, -65%) scale(1.06); }
-  75% { opacity: 1; transform: translate(-50%, -115%) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -155%) scale(0.95); }
+  0% { opacity: 0; transform: translate3d(-50%, -20%, 0) scale(0.75); }
+  18% { opacity: 1; transform: translate3d(-50%, -65%, 0) scale(1.06); }
+  75% { opacity: 1; transform: translate3d(-50%, -115%, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(-50%, -155%, 0) scale(0.95); }
 }
 
 .board {
@@ -516,7 +521,8 @@ button {
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  filter: drop-shadow(0 1.5px 2px rgba(47, 66, 88, 0.28));
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 .cell .pekora-icon.pop {

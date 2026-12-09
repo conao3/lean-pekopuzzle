@@ -31,6 +31,10 @@ const COLOR_THEME_KEY = "lean-pekopuzzle-theme-v1";
 
 let currentDifficulty: Difficulty = "normal";
 let puzzle: VerifiedPuzzle | null = null;
+let renderedPuzzleRef: VerifiedPuzzle | null = null;
+let renderedThemeRef: ColorTheme | null = null;
+let cellEls: HTMLDivElement[][] = [];
+let borderSvgEl: SVGSVGElement | null = null;
 const puzzlePool = new PuzzlePool();
 let loadSeq = 0;
 let isLoadingPuzzle = false;
@@ -88,6 +92,12 @@ const floatLayerEl = document.getElementById("floatLayer") as HTMLDivElement;
 const loadingOverlayEl = document.getElementById("loadingOverlay") as HTMLDivElement;
 
 function initStaticIcons(): void {
+  // Preload SVG icons so first placement and clear stamp render without decode delay
+  for (const src of ["/pekora.svg", "/pekora-clear.svg"]) {
+    const img = new Image();
+    img.src = src;
+  }
+
   const pillIcon = document.getElementById("pillPekoraIcon") as HTMLSpanElement;
   pillIcon.innerHTML = "";
   pillIcon.appendChild(createPekoraSvg("pekora-icon"));
@@ -446,10 +456,11 @@ function triggerPuzzleClear(): void {
     stateGrid[item.r][item.c] = EXCLUDED;
     const cellEl = cellMap.get(`${item.r},${item.c}`);
     if (cellEl) {
+      cellEl.dataset.mark = "x";
       cellEl.classList.add("mark-x", "sweep-flash");
       const overlay = createXOverlay();
       overlay.classList.add("sweep-pop");
-      cellEl.appendChild(overlay);
+      cellEl.replaceChildren(overlay);
     }
     if (item.awardPoint) {
       shownPoints += 1;
@@ -761,56 +772,20 @@ function openProofModal(): void {
   document.getElementById("proofModal")!.classList.add("open");
 }
 
-function render(): void {
-  if (!puzzle) return;
-  const hintGroupSet = new Set<string>();
-  let hintTargetKey: string | null = null;
-  if (activeHint) {
-    for (const [hr, hc] of activeHint.highlightCells) {
-      hintGroupSet.add(`${hr},${hc}`);
-    }
-    hintTargetKey = `${activeHint.target[0]},${activeHint.target[1]}`;
-  }
-
+function rebuildBoardDom(p: VerifiedPuzzle): void {
   boardEl.innerHTML = "";
-  const canTapNext = isCleared && !isSweepingClear;
-  boardEl.classList.toggle("cleared-board", canTapNext);
-  boardCardEl.classList.toggle("cleared-board", canTapNext);
-  boardEl.classList.toggle("has-hint", Boolean(activeHint));
-  boardEl.classList.toggle("theme-cud", colorTheme === "cud");
-  boardEl.classList.toggle("pattern-mode", patternMode);
+  cellEls = [];
   for (let r = 0; r < SIZE; r++) {
+    const rowEls: HTMLDivElement[] = [];
     for (let c = 0; c < SIZE; c++) {
       const cell = document.createElement("div");
-      const reg = puzzle.regionGrid[r][c];
+      const reg = p.regionGrid[r][c];
       cell.className = "cell";
-      if (gameOver || isCleared) cell.classList.add("ended-cell");
       cell.dataset.r = String(r);
       cell.dataset.c = String(c);
       cell.dataset.reg = String(reg);
+      cell.dataset.mark = "empty";
       cell.style.backgroundColor = getRegionMeta(reg)?.color || "#e0e0e0";
-
-      if (wrongFlashGrid[r][c]) cell.classList.add("wrong-flash");
-      if (gameOver && lastMistakeCell && lastMistakeCell.r === r && lastMistakeCell.c === c) {
-        cell.classList.add("last-mistake");
-      }
-
-      const key = `${r},${c}`;
-      if (hintGroupSet.has(key)) cell.classList.add("hint-group");
-      if (hintTargetKey === key) cell.classList.add("hint-target");
-
-      const val = stateGrid[r][c];
-      const isRevealed = gameOver && puzzle.solutionCols[r] === c && val !== PLACED;
-
-      if (val === PLACED) {
-        cell.appendChild(createPekoraSvg(popCellKey === key ? "pekora-icon pop" : "pekora-icon"));
-      } else if (isRevealed) {
-        cell.classList.add("revealed-pekora");
-        cell.appendChild(createPekoraSvg("pekora-icon"));
-      } else if (val === EXCLUDED) {
-        cell.classList.add("mark-x");
-        cell.appendChild(createXOverlay());
-      }
 
       cell.addEventListener("pointerdown", (e) => {
         if (gameOver || isCleared) return;
@@ -830,10 +805,91 @@ function render(): void {
       });
 
       boardEl.appendChild(cell);
+      rowEls.push(cell);
     }
+    cellEls.push(rowEls);
+  }
+  borderSvgEl = createRegionBordersSvg(p.regionGrid);
+  boardEl.appendChild(borderSvgEl);
+  renderedPuzzleRef = p;
+  renderedThemeRef = colorTheme;
+}
+
+function render(): void {
+  if (!puzzle) return;
+  const hintGroupSet = new Set<string>();
+  let hintTargetKey: string | null = null;
+  if (activeHint) {
+    for (const [hr, hc] of activeHint.highlightCells) {
+      hintGroupSet.add(`${hr},${hc}`);
+    }
+    hintTargetKey = `${activeHint.target[0]},${activeHint.target[1]}`;
   }
 
-  boardEl.appendChild(createRegionBordersSvg(puzzle.regionGrid));
+  if (renderedPuzzleRef !== puzzle) {
+    rebuildBoardDom(puzzle);
+  } else if (renderedThemeRef !== colorTheme) {
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const reg = puzzle.regionGrid[r][c];
+        cellEls[r][c].style.backgroundColor = getRegionMeta(reg)?.color || "#e0e0e0";
+      }
+    }
+    const nextBorderSvg = createRegionBordersSvg(puzzle.regionGrid);
+    if (borderSvgEl) {
+      borderSvgEl.replaceWith(nextBorderSvg);
+    } else {
+      boardEl.appendChild(nextBorderSvg);
+    }
+    borderSvgEl = nextBorderSvg;
+    renderedThemeRef = colorTheme;
+  }
+
+  const canTapNext = isCleared && !isSweepingClear;
+  boardEl.classList.toggle("cleared-board", canTapNext);
+  boardCardEl.classList.toggle("cleared-board", canTapNext);
+  boardEl.classList.toggle("has-hint", Boolean(activeHint));
+  boardEl.classList.toggle("theme-cud", colorTheme === "cud");
+  boardEl.classList.toggle("pattern-mode", patternMode);
+
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const cell = cellEls[r][c];
+      const key = `${r},${c}`;
+      const val = stateGrid[r][c];
+      const isRevealed = gameOver && puzzle.solutionCols[r] === c && val !== PLACED;
+
+      cell.classList.toggle("ended-cell", gameOver || isCleared);
+      cell.classList.toggle("wrong-flash", wrongFlashGrid[r][c]);
+      cell.classList.toggle(
+        "last-mistake",
+        Boolean(gameOver && lastMistakeCell && lastMistakeCell.r === r && lastMistakeCell.c === c),
+      );
+      cell.classList.toggle("hint-group", hintGroupSet.has(key));
+      cell.classList.toggle("hint-target", hintTargetKey === key);
+      cell.classList.toggle("revealed-pekora", isRevealed);
+      cell.classList.toggle("mark-x", val === EXCLUDED);
+
+      const desiredMark =
+        val === PLACED ? "placed" : isRevealed ? "revealed" : val === EXCLUDED ? "x" : "empty";
+
+      if (cell.dataset.mark !== desiredMark) {
+        cell.dataset.mark = desiredMark;
+        cell.classList.remove("sweep-flash");
+        if (desiredMark === "placed") {
+          cell.replaceChildren(
+            createPekoraSvg(popCellKey === key ? "pekora-icon pop" : "pekora-icon"),
+          );
+        } else if (desiredMark === "revealed") {
+          cell.replaceChildren(createPekoraSvg("pekora-icon"));
+        } else if (desiredMark === "x") {
+          cell.replaceChildren(createXOverlay());
+        } else {
+          cell.replaceChildren();
+        }
+      }
+    }
+  }
 
   popCellKey = null;
 
