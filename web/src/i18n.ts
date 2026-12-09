@@ -121,7 +121,6 @@ export interface UiStrings {
   aboutP1: string;
   aboutP2Html: string;
   aboutP3: string;
-  proofBadge: (steps: number, maxLv: number) => string;
   statsCleared: string;
   statsStreak: string;
   statsBestStreak: string;
@@ -236,7 +235,6 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       'カバー株式会社の <a href="https://hololivepro.com/terms/" target="_blank" rel="noopener noreferrer">ホロライブプロダクション 二次創作ガイドライン</a> に沿って制作しています。イラストはすべてベクター SVG です。先行するファンパズル作品に敬意を込めて。',
     aboutP3:
       "問題を解くエンジンは Lean 4 で証明し、leanfran で TypeScript にしてそのままブラウザで動かしています。だから、どの問題も論理だけで必ず解けて、答えは1つだけです。",
-    proofBadge: (steps, maxLv) => `この問題：全 ${steps} ステップ / 最大 Lv${maxLv}`,
     statsCleared: "クリア数",
     statsStreak: "連続クリア",
     statsBestStreak: "最高連続",
@@ -374,7 +372,6 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       'Created in accordance with Cover Corp.\'s <a href="https://hololivepro.com/en/terms/" target="_blank" rel="noopener noreferrer">hololive production Derivative Works Guidelines</a>. All icons are vector SVGs. Made with respect for prior fan-made puzzle games.',
     aboutP3:
       "The deduction engine is formally proved in Lean 4 and compiled to browser TypeScript via leanfran, guaranteeing every board has a unique solution with zero guessing.",
-    proofBadge: (steps, maxLv) => `This puzzle: ${steps} steps / max Lv${maxLv}`,
     statsCleared: "Cleared",
     statsStreak: "Streak",
     statsBestStreak: "Best",

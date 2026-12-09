@@ -1377,20 +1377,6 @@ button {
   text-decoration: underline;
 }
 
-.about-badge {
-  align-self: center;
-  background: #eef6fe;
-  color: var(--accent-blue-deep);
-  border-radius: 999px;
-  padding: 4px 12px;
-  font-size: 0.74rem;
-  font-weight: 800;
-}
-
-.about-badge:empty {
-  display: none;
-}
-
 .about-links {
   display: grid;
   grid-template-columns: 1fr 1fr;

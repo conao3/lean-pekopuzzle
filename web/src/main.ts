@@ -93,7 +93,6 @@ const boardEl = document.getElementById("board") as HTMLDivElement;
 const statusEl = document.getElementById("status") as HTMLDivElement;
 const countDisplayEl = document.getElementById("pekoraCountDisplay") as HTMLSpanElement;
 const livesListEl = document.getElementById("livesList") as HTMLSpanElement;
-const proofBadgeEl = document.getElementById("proofBadge") as HTMLDivElement;
 const clearOverlayEl = document.getElementById("clearStampOverlay") as HTMLDivElement;
 const clearStampBadgeEl = document.getElementById("clearStampBadge") as HTMLDivElement;
 const hintCardEl = document.getElementById("hintCard") as HTMLDivElement;
@@ -275,11 +274,7 @@ function applyLanguageUI(): void {
   setAttr("aboutBlogLink", "href", s.blogUrl);
   setText("aboutBlogLabel", s.footerBlog);
   setText("aboutGithubLabel", s.footerGithub);
-  setText("aboutProofBtn", s.menuProofBtn);
   setText("aboutCloseBtn", s.closeBtn);
-  if (puzzle) {
-    proofBadgeEl.textContent = s.proofBadge(puzzle.trace.length, puzzle.maxLevelUsed);
-  }
 
   // Stats modal
   setText("statsClearedLabel", s.statsCleared);
@@ -479,7 +474,6 @@ async function startNewPuzzle(diff: Difficulty = currentDifficulty): Promise<voi
   loadingOverlayEl.classList.remove("active");
   puzzle = nextPuzzle;
   retryCurrentPuzzle();
-  proofBadgeEl.textContent = ui().proofBadge(puzzle.trace.length, puzzle.maxLevelUsed);
   puzzlePool.warmAll(diff);
 }
 
@@ -1339,10 +1333,6 @@ document.getElementById("menuLangBtn")!.onclick = () => {
   setLanguage(currentLang === "ja" ? "en" : "ja");
 };
 document.getElementById("aboutCloseBtn")!.onclick = () => aboutModal.classList.remove("open");
-document.getElementById("aboutProofBtn")!.onclick = () => {
-  aboutModal.classList.remove("open");
-  openProofModal();
-};
 document.getElementById("closeTutorialBtn")!.onclick = () => tutorialModal.classList.remove("open");
 document.getElementById("proofCloseBtn")!.onclick = () => proofModal.classList.remove("open");
 
