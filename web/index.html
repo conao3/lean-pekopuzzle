@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ぺこらを探せ — Lean 4 証明付きロジックパズル</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 9 C14 4, 10 3, 11 7 C11.5 8.5, 13.5 9.5, 16 10 Z' fill='%234caf50'/%3E%3Cpath d='M16 10 C19 5, 23 5, 21.5 8.5 C20.5 10, 18 10.5, 16 10 Z' fill='%2343a047'/%3E%3Cpath d='M10.5 11.5 C10.5 9.5, 21.5 9.5, 21.5 11.5 C21.5 16.5, 18.5 27.5, 16 29.5 C13.5 27.5, 10.5 16.5, 10.5 11.5 Z' fill='%23ff8a2b' stroke='%23c85a08' stroke-width='1.6'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="header-bar">
+      <div class="header-actions">
+        <button id="retryBtn" class="circle-icon-btn" title="やり直し" aria-label="やり直し">↺</button>
+        <button id="undoBtn" class="circle-icon-btn" title="1手戻す (Z)" aria-label="1手戻す" disabled>↶</button>
+      </div>
+      <div class="header-title-wrap">
+        <div class="header-title">ぺこらを探せ</div>
+        <div id="proofBadge" class="header-badge">Lean 4 検証済み・運ゲーなし</div>
+      </div>
+      <div class="header-actions">
+        <button id="helpBtn" class="circle-icon-btn" title="遊び方" aria-label="遊び方">?</button>
+        <button id="menuBtn" class="circle-icon-btn" title="盤面メニュー" aria-label="盤面メニュー">⚙</button>
+      </div>
+    </header>
+
+    <div class="sub-status-row">
+      <div class="pill-box">
+        <span class="status-label">残りぺこら</span>
+        <span id="pillPekoraIcon" class="pill-pekora-icon"></span>
+        <span id="pekoraCountDisplay">8人</span>
+      </div>
+      <div class="pill-box" id="livesPill">
+        <span class="status-label">残りライフ</span>
+        <span id="livesList" class="lives-list"></span>
+      </div>
+    </div>
+
+    <div class="difficulty-tabs" role="tablist" aria-label="難易度">
+      <button class="diff-tab" data-diff="easy" role="tab">かんたん (Lv1-2)</button>
+      <button class="diff-tab active" data-diff="normal" role="tab">ふつう (Lv1-3)</button>
+      <button class="diff-tab" data-diff="hard" role="tab">むずかしい (Lv1-4)</button>
+    </div>
+
+    <section class="rules-strip" aria-label="ゲームルール">
+      <div class="rule-item">
+        <div class="mini-grid-icon">
+          <span class="hi"></span><span class="hi"></span><span></span>
+          <span class="hi star">★</span><span></span><span></span>
+          <span></span><span></span><span></span>
+        </div>
+        <span>1色に1人</span>
+      </div>
+      <div class="rule-item">
+        <div class="mini-grid-icon">
+          <span class="star">★</span><span>✕</span><span>✕</span>
+          <span>✕</span><span></span><span></span>
+          <span>✕</span><span></span><span></span>
+        </div>
+        <span>行と列に1人ずつ</span>
+      </div>
+      <div class="rule-item">
+        <div class="mini-grid-icon">
+          <span>✕</span><span>✕</span><span>✕</span>
+          <span>✕</span><span class="star">★</span><span>✕</span>
+          <span>✕</span><span>✕</span><span>✕</span>
+        </div>
+        <span>ぺこら同士は隣接不可</span>
+      </div>
+    </section>
+
+    <main class="board-card">
+      <div id="board" class="board" aria-label="パズル盤面"></div>
+      <div id="clearStampOverlay" class="clear-stamp-overlay" aria-hidden="true">
+        <div id="clearStampBadge" class="clear-stamp-badge"></div>
+      </div>
+    </main>
+
+    <div class="action-toolbar">
+      <button id="hintBtn" class="tool-btn hint-btn">💡 論理ヒント</button>
+      <button id="newPuzzleBtn" class="tool-btn">🎲 新しい盤面</button>
+      <button id="proofLogBtn" class="tool-btn" title="この盤面の証明ログを見る">📜 証明</button>
+    </div>
+
+    <div id="hintCard" class="hint-card" role="status" aria-live="polite">
+      <p id="hintText" class="hint-text"></p>
+      <div class="hint-actions">
+        <button id="hintApplyBtn" class="hint-mini-btn apply">この1手を反映</button>
+        <button id="hintCloseBtn" class="hint-mini-btn close">閉じる</button>
+      </div>
+    </div>
+
+    <div id="status" class="message-banner">Lean 4 検証済み盤面を生成中...</div>
+
+    <footer class="footer-credit">
+      本ゲームはカバー株式会社
+      <a href="https://hololivepro.com/terms/" target="_blank" rel="noopener noreferrer">ホロライブプロダクション 二次創作ガイドライン</a>
+      に基づく非公式・無償・広告なしのファンメイドパズルです（自作 SVG アイコン使用）。<br />
+      先行ファンパズル作品への敬意を込めて、Lean 4 で推論規則の健全性と唯一解を形式検証したエンジンで構築しています。
+    </footer>
+  </div>
+
+  <div id="tutorialModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-title">遊び方</div>
+      <p class="tutorial-text">
+        ・ぺこらがいるマスを <strong>ダブルタップ</strong>（PC は右クリックでも可）で配置します。<br />
+        ・いないマスは <strong>シングルタップ</strong> または <strong>ドラッグでなぞって × で除外</strong> できます。<br />
+        ・3回間違えるとにんじんライフが尽きてゲームオーバーです。<br />
+        ・すべての盤面が <strong>仮定法ゼロの論理推論だけで必ず解ける</strong> ことを保証しています。迷ったら「💡 論理ヒント」で次の1手の根拠を見られます。
+      </p>
+      <button id="closeTutorialBtn" class="modal-btn primary">はじめる</button>
+    </div>
+  </div>
+
+  <div id="menuModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-title">盤面メニュー</div>
+      <button id="menuNewBtn" class="modal-btn primary">🎲 新しい盤面を生成</button>
+      <button id="menuRetryBtn" class="modal-btn">↺ 現在の盤面をやり直す</button>
+      <button id="menuProofBtn" class="modal-btn">📜 この盤面の推論証明ログを見る</button>
+      <button id="menuTutorialBtn" class="modal-btn">📖 遊び方を見る</button>
+      <button id="menuCloseBtn" class="modal-btn">閉じる</button>
+    </div>
+  </div>
+
+  <div id="proofModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-title">Lean 4 互換 推論証明ログ</div>
+      <div id="proofSummary" class="proof-summary"></div>
+      <ol id="proofList" class="proof-list"></ol>
+      <button id="proofCloseBtn" class="modal-btn primary">閉じる</button>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
