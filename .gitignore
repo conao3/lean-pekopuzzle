@@ -2,3 +2,9 @@
 /lake-manifest.json
 .DS_Store
 .claude-dev/
+/web/node_modules/
+/web/dist/
+/.wrangler/
+/.cloudflare/
+/web/.cloudflare/
+

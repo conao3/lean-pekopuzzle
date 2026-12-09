@@ -8,3 +8,4 @@ import Pekopuzzle
 #print axioms Pekopuzzle.buggy_common_neighbor_unsound
 #print axioms Pekopuzzle.checkActionB_sound
 #print axioms Pekopuzzle.solveBoard_unique
+#print axioms Pekopuzzle.solveFlat_unique
