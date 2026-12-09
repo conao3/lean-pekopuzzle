@@ -1,4 +1,4 @@
-# lean-pekopuzzle — ぺこらを探せ
+# lean-pekopuzzle | ぺこらを探せ
 
 **Live Demo: https://pekopuzzle.conao3.com**
 

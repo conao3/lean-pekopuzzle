@@ -5,7 +5,7 @@ import { getRegionMeta, formatShogiCoord, rowToDan, colToSuji, type HumanHint } 
 import type { Pekopuzzle_ApiAction, Pekopuzzle_ApiGroup } from "./_lean/Pekopuzzle/Api.ts";
 
 export interface HintView {
-  /** Short technique name shown in the pill, e.g. "しぼりこみ" */
+  /** Short technique name shown in the pill, e.g. "絞り込み" */
   tag: string;
   /** Deduction level (1-4), or null for a non-deduction nudge */
   level: number | null;
@@ -25,7 +25,7 @@ function groupLabel(g: Pekopuzzle_ApiGroup, n: number): string {
 
 function relationLabel(regionGrid: number[][], fr: number, fc: number, r: number, c: number): string {
   if (Math.abs(fr - r) <= 1 && Math.abs(fc - c) <= 1) {
-    return fr !== r && fc !== c ? "のナナメとなり" : "のすぐとなり";
+    return fr !== r && fc !== c ? "の斜め隣" : "のすぐ隣";
   }
   if (fr === r) return "と同じ段";
   if (fc === c) return "と同じ筋";
@@ -39,9 +39,9 @@ export function describeHint(hint: HumanHint, regionGrid: number[][]): HintView 
 
   if (hint.kind === "mistakeX" || !hint.action) {
     return {
-      tag: "みなおし",
+      tag: "見直し",
       level: null,
-      message: `${here}の × を外してみましょう。ここにはぺこらがいます。`,
+      message: `${here}の × を外してください。ここにはぺこらがいます。`,
       applyLabel: "× を外す",
     };
   }
@@ -66,9 +66,9 @@ export function describeAction(
 
   if (rule === 0) {
     return {
-      tag: "ここで決まり",
+      tag: "ここで確定",
       level,
-      message: `${g1 ? groupName(g1) : "このエリア"}で空いているのは、${here}だけ。ここにぺこらがいます！`,
+      message: `${g1 ? groupName(g1) : "このエリア"}で空いているのは、${here}だけです。ここにぺこらがいます。`,
       applyLabel: "ぺこらを置く",
     };
   }
@@ -77,10 +77,10 @@ export function describeAction(
     const fr = Number(act.fromRow);
     const fc = Number(act.fromCol);
     return {
-      tag: "ぺこらのまわり",
+      tag: "ぺこらの周囲",
       level,
       message: `${formatShogiCoord(fr, fc, n)} のぺこら${relationLabel(regionGrid, fr, fc, r, c)}なので、${here}には置けません。`,
-      applyLabel: "× をつける",
+      applyLabel: "× を付ける",
     };
   }
 
@@ -88,28 +88,28 @@ export function describeAction(
     const a = g1 ? groupName(g1) : "";
     const b = g2 ? groupName(g2) : "";
     return {
-      tag: "しぼりこみ",
+      tag: "絞り込み",
       level,
-      message: `${a}のぺこらは、必ず${b}のどこかに入ります。だから${b}のほかのマス、${here}には置けません。`,
-      applyLabel: "× をつける",
+      message: `${a}のぺこらは、必ず${b}のどこかに入ります。そのため${b}の他のマスである${here}には置けません。`,
+      applyLabel: "× を付ける",
     };
   }
 
   if (rule === 3) {
     return {
-      tag: "となり合い",
+      tag: "隣り合い",
       level,
-      message: `${here}に置くと、${g1 ? groupName(g1) : "あるエリア"}で置けるマスがなくなってしまいます。だからここには置けません。`,
-      applyLabel: "× をつける",
+      message: `${here}に置くと、${g1 ? groupName(g1) : "あるエリア"}で置けるマスがなくなります。そのためここには置けません。`,
+      applyLabel: "× を付ける",
     };
   }
 
-  const s1 = act.groups1.map(groupName).join("・");
-  const s2 = act.groups2.map(groupName).join("・");
+  const s1 = act.groups1.map(groupName).join("、");
+  const s2 = act.groups2.map(groupName).join("、");
   return {
     tag: "組み合わせ",
     level,
-    message: `${s1}のぺこら${act.groups1.length}人は、みんな${s2}の中に入ります。それで満員になるので、${here}には置けません。`,
-    applyLabel: "× をつける",
+    message: `${s1}のぺこら${act.groups1.length}人は、すべて${s2}の中に入ります。それで満員になるため、${here}には置けません。`,
+    applyLabel: "× を付ける",
   };
 }

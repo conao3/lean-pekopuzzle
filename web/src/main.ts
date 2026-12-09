@@ -171,7 +171,7 @@ function setPatternMode(on: boolean): void {
   boardEl.classList.toggle("pattern-mode", on);
   const btn = document.getElementById("menuPatternBtn");
   if (btn) {
-    btn.textContent = `もよう表示：${on ? "オン" : "オフ"}`;
+    btn.textContent = `模様表示：${on ? "オン" : "オフ"}`;
   }
 }
 
@@ -280,7 +280,7 @@ async function startNewPuzzle(diff: Difficulty = currentDifficulty): Promise<voi
   loadingOverlayEl.classList.remove("active");
   puzzle = nextPuzzle;
   retryCurrentPuzzle();
-  proofBadgeEl.textContent = `いまの問題：全 ${puzzle.trace.length} ステップ · 最大 Lv${puzzle.maxLevelUsed}`;
+  proofBadgeEl.textContent = `この問題：全 ${puzzle.trace.length} ステップ / 最大 Lv${puzzle.maxLevelUsed}`;
   puzzlePool.warmAll(diff);
 }
 
@@ -402,7 +402,7 @@ function triggerPuzzleClear(): void {
   saveProgress(progress);
 
   const bonusParts = sweepPoints > 0 ? [`残りマス +${sweepPoints}`, ...bonus.parts] : bonus.parts;
-  lastClearBonusText = `合計 +${puzzlePointsEarned}pt（${bonusParts.join(" · ")}）`;
+  lastClearBonusText = `合計 +${puzzlePointsEarned}pt（${bonusParts.join("、")}）`;
 
   if (sweepCells.length === 0) {
     clearedAt = performance.now();
@@ -682,7 +682,7 @@ function requestNewPuzzleWithConfirm(diff: Difficulty = currentDifficulty): void
   const titleEl = document.getElementById("confirmTitle")!;
   const textEl = document.getElementById("confirmText")!;
   const okBtn = document.getElementById("confirmOkBtn")!;
-  textEl.textContent = "とちゅうの盤面はリセットされます。累計ポイントはそのまま残ります。";
+  textEl.textContent = "途中の盤面はリセットされます。累計ポイントはそのまま残ります。";
   if (diff !== currentDifficulty) {
     titleEl.textContent = `「${DIFFICULTY_CONFIG[diff].label}」に変えますか？`;
     okBtn.textContent = "変える";
@@ -706,7 +706,7 @@ function requestRetryWithConfirm(): void {
   const textEl = document.getElementById("confirmText")!;
   const okBtn = document.getElementById("confirmOkBtn")!;
   titleEl.textContent = "最初からやり直しますか？";
-  textEl.textContent = "いま置いた × やぺこらはリセットされます。累計ポイントはそのまま残ります。";
+  textEl.textContent = "今置いた × やぺこらはリセットされます。累計ポイントはそのまま残ります。";
   okBtn.textContent = "やり直す";
   pendingConfirmAction = () => {
     retryCurrentPuzzle();
@@ -731,7 +731,7 @@ function openProofModal(): void {
   }
   summaryEl.innerHTML = "";
   const summaryText = document.createElement("div");
-  summaryText.textContent = `${DIFFICULTY_CONFIG[currentDifficulty].label} · 全 ${puzzle.trace.length} ステップ。Lean 4 で検証した、あてずっぽうなしの解き筋です。`;
+  summaryText.textContent = `${DIFFICULTY_CONFIG[currentDifficulty].label}（全 ${puzzle.trace.length} ステップ）。Lean 4 で検証した、当てずっぽうなしの解き筋です。`;
   summaryEl.appendChild(summaryText);
 
   const chipRow = document.createElement("div");
@@ -872,7 +872,7 @@ function render(): void {
     statusEl.classList.add("clear");
     const msgWrap = document.createElement("div");
     const msg = document.createElement("span");
-    msg.textContent = "🎉 クリア！ぺこら全員みーつけた！";
+    msg.textContent = "🎉 クリア！ぺこらを全員見つけました！";
     msgWrap.appendChild(msg);
     if (lastClearBonusText) {
       const sub = document.createElement("span");
@@ -889,7 +889,7 @@ function render(): void {
   } else if (gameOver) {
     statusEl.classList.add("gameover");
     const msg = document.createElement("span");
-    msg.textContent = "おしい！点線のマスにぺこらがいました";
+    msg.textContent = "惜しい！点線のマスにぺこらがいました";
     const actions = document.createElement("span");
     actions.className = "banner-actions";
     const retryBtn = document.createElement("button");
@@ -906,7 +906,7 @@ function render(): void {
     statusEl.appendChild(actions);
   } else {
     statusEl.classList.add("playing");
-    statusEl.textContent = "タップで ×　·　ダブルタップでぺこら";
+    statusEl.textContent = "タップで ×、ダブルタップでぺこら";
   }
 }
 

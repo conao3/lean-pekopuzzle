@@ -29,12 +29,12 @@ export type ColorTheme = "pastel" | "cud";
 export const PASTEL_REGIONS: readonly RegionMeta[] = [
   { id: 0, code: "R", name: "赤", color: "#f7b2ad" },
   { id: 1, code: "O", name: "オレンジ", color: "#fcd1a1" },
-  { id: 2, code: "Y", name: "きいろ", color: "#faeaa0" },
-  { id: 3, code: "L", name: "きみどり", color: "#cde9a8" },
-  { id: 4, code: "G", name: "みどり", color: "#a6e3d3" },
-  { id: 5, code: "C", name: "みずいろ", color: "#b0defa" },
-  { id: 6, code: "B", name: "あおむらさき", color: "#bfc9fa" },
-  { id: 7, code: "V", name: "むらさき", color: "#e1bcf7" },
+  { id: 2, code: "Y", name: "黄色", color: "#faeaa0" },
+  { id: 3, code: "L", name: "黄緑", color: "#cde9a8" },
+  { id: 4, code: "G", name: "緑", color: "#a6e3d3" },
+  { id: 5, code: "C", name: "水色", color: "#b0defa" },
+  { id: 6, code: "B", name: "青紫", color: "#bfc9fa" },
+  { id: 7, code: "V", name: "紫", color: "#e1bcf7" },
   { id: 8, code: "P", name: "ピンク", color: "#fbcbe0" },
 ];
 
@@ -43,11 +43,11 @@ export const PASTEL_REGIONS: readonly RegionMeta[] = [
 export const CUD_REGIONS: readonly RegionMeta[] = [
   { id: 0, code: "R", name: "赤", color: "#d8534c" },
   { id: 1, code: "O", name: "オレンジ", color: "#f58d42" },
-  { id: 2, code: "Y", name: "きいろ", color: "#f1e67a" },
-  { id: 3, code: "G", name: "みどり", color: "#49c987" },
-  { id: 4, code: "C", name: "みずいろ", color: "#a4dff8" },
-  { id: 5, code: "B", name: "あお", color: "#6799e5" },
-  { id: 6, code: "V", name: "むらさき", color: "#8b5bc2" },
+  { id: 2, code: "Y", name: "黄色", color: "#f1e67a" },
+  { id: 3, code: "G", name: "緑", color: "#49c987" },
+  { id: 4, code: "C", name: "水色", color: "#a4dff8" },
+  { id: 5, code: "B", name: "青", color: "#6799e5" },
+  { id: 6, code: "V", name: "紫", color: "#8b5bc2" },
   { id: 7, code: "P", name: "ピンク", color: "#ecabbe" },
   { id: 8, code: "W", name: "クリーム", color: "#f7f5ec" },
 ];
@@ -77,9 +77,9 @@ export const DIFFICULTY_CONFIG: Record<
   Difficulty,
   { label: string; targetLevel: number; maxLevel: number }
 > = {
-  easy: { label: "かんたん", targetLevel: 2, maxLevel: 2 },
-  normal: { label: "ふつう", targetLevel: 3, maxLevel: 3 },
-  hard: { label: "むずかしい", targetLevel: 4, maxLevel: 4 },
+  easy: { label: "簡単", targetLevel: 2, maxLevel: 2 },
+  normal: { label: "普通", targetLevel: 3, maxLevel: 3 },
+  hard: { label: "難しい", targetLevel: 4, maxLevel: 4 },
 };
 
 export interface VerifiedPuzzle {
@@ -159,8 +159,8 @@ export function describeActionJa(act: Pekopuzzle_ApiAction, regionGrid?: number[
     const g = act.groups1[0];
     return `${g ? groupLabelJa(g, n) : ""}の残り候補すべてと隣接しているため、${pos} に × を付けられます。`;
   }
-  const s1 = act.groups1.map((g) => groupLabelJa(g, n)).join("・");
-  const s2 = act.groups2.map((g) => groupLabelJa(g, n)).join("・");
+  const s1 = act.groups1.map((g) => groupLabelJa(g, n)).join("、");
+  const s2 = act.groups2.map((g) => groupLabelJa(g, n)).join("、");
   return `${act.groups1.length}個（${s1}）の候補がすべて ${act.groups2.length}個（${s2}）に収まっているため、${pos} に × を付けられます。`;
 }
 
@@ -582,8 +582,8 @@ export function classifyPlayerMove(
   const lv = Number(Pekopuzzle.classifyMoveFlat(SIZE, flatRegions, prevFlat, r, c, mark));
   if (mark === 2) {
     if (lv === 1) return { level: 1, points: 1, label: "" };
-    if (lv === 2) return { level: 2, points: 5, label: "しぼりこみ" };
-    if (lv === 3) return { level: 3, points: 15, label: "となり合い!" };
+    if (lv === 2) return { level: 2, points: 5, label: "絞り込み" };
+    if (lv === 3) return { level: 3, points: 15, label: "隣り合い!" };
     if (lv === 4) return { level: 4, points: 40, label: "Hall 理論!!" };
     return { level: 0, points: 0, label: "" };
   }
