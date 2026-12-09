@@ -46,10 +46,10 @@ cd web && npm install && npm run dev
 
 主な機能:
 
-- **軽快な操作**: シングルタップで × 除外、ドラッグなぞりで連続 × 塗り／連続解除、ダブルタップ（PC は右クリックでも可）でぺこら配置、1 手戻す (`Z`)
+- **軽快な操作**: シングルタップで × 除外、ドラッグなぞりで連続 × 塗り／連続解除、ダブルタップ（PC は右クリックでも可）でぺこら配置、1 手もどす (`Z`)
+- **将棋記法の盤面座標とヒント**: 上辺 `8〜1` 筋・右辺 `一〜八` 段で位置を直感表示。Lean 4 (`findHintAction_sound`) が実盤面から飛躍ゼロの 1 手を導き、やさしい日本語で解説 (`H`)
+- **論理レベル別のリアルタイム採点＆ランク**: Lean 4 (`classifyMoveFlat` / `classifyExclude_sound`) が自力の 1 手ごとに使用した論理レベル（Lv1〜Lv4）を採点し、累計ポイント・フローティング加点演出・クリアボーナス・ランク称号を保存
 - **難易度 3 段階**: かんたん（Lv1–2）、ふつう（Lv1–3）、むずかしい（Lv1–4 Hall 集合除外必須）
-- **証明付き 1 手ヒント (`H`)**: Lean 4 から `leanfran` で生成した `Pekopuzzle.findHintFlat` をブラウザで直接実行し、仮定法ゼロで次に導ける 1 手を根拠ハイライト＋日本語理由付きで提示
-- **推論証明ログ**: 各盤面が何手・どの規則で唯一解へ到達するかを全ステップ閲覧可能
 - **完全無料・スクリプトなし静的配信**: Cloudflare へ `web/cloudflare.config.ts`（`main` なし・assets-only、`Total Upload: 0.00 KiB`）でデプロイし、アクセスごとの Worker 実行ゼロで配信
 
 ## Lean 4 で証明した全称定理
@@ -66,6 +66,8 @@ Mathlib なしの純粋 Lean 4 (`v4.35.0`) で、任意の盤面サイズ `n : N
 | `checkActionB_sound` | `Pekopuzzle/Solver.lean` | 実行可能 Boolean 検証器 `checkActionB` の通過が `Step` 命題を含意する |
 | `solveBoard_unique` | `Pekopuzzle/Solver.lean` | `Array CellMark` ベースの O(1) 実行可能ソルバー `solveBoard` が `some cand` を返せば、`HasUniqueSolution b cand` が成り立つ |
 | `solveFlat_unique` | `Pekopuzzle/Api.lean` | `leanfran` がブラウザ向けに公開する `solveFlat` が `solved = true` を返せば、その盤面に唯一解が存在する |
+| `findHintAction_sound` | `Pekopuzzle/Api.lean` | ヒント関数 `findHintAction` が返す 1 手は、実盤面 `st` からの飛躍ない厳密な健全ステップ `Step` である |
+| `classifyExclude_sound` | `Pekopuzzle/Api.lean` | プレイヤーの × 採点関数 `classifyExclude` が正のレベル（Lv1〜4）を付与したとき、その × は厳密な健全ステップ `Step` である |
 
 ### 証明外で信頼する要素
 

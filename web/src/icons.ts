@@ -1,92 +1,236 @@
 // Original hand-crafted SVG icons (Pekora motif & carrots)
 // Created from scratch in code in compliance with Hololive Derivative Works Guidelines.
+// Every gradient id is suffixed with a per-instance counter so icons never collide.
 
 let svgCounter = 0;
 
+const OUTLINE = "#35629a";
+
+const EAR = "M17 27 C10.5 15 11 3.2 17.5 2.6 C24 2 27.2 13 27 25 Z";
+const EAR_INNER = "M18.7 22 C15.4 14.5 15.5 8 18.2 7.4 C21.3 6.9 22.9 14 23 21 Z";
+const BACK_HAIR = "M11.5 40 C11 50 12.5 55.5 17.5 58 Q32 60.5 46.5 58 C51.5 55.5 53 50 52.5 40 Z";
+const BANGS =
+  "M11.5 45 C9.5 28 20 19.5 32 19.5 C44 19.5 54.5 28 52.5 45 " +
+  "C52.3 50 50.5 54 48.5 56.5 C48.8 49 47.5 42 45.5 36.5 " +
+  "Q44 39.8 40 40 Q41 37 39.5 33.5 Q37 39.4 31 40.4 Q32.5 37 31 33 " +
+  "Q28 38.8 23 40 Q24.5 37.2 24 34 Q22 37.8 18.5 36.5 " +
+  "C16.5 42 15.2 49 15.5 56.5 C13.5 54 11.7 50 11.5 45 Z";
+const BOW_WING = "M32 60.4 L25.2 57.2 Q24 60.4 25.2 63.6 Z";
+const BRAID_CARROT = "M12 37.2 Q15.8 37.8 15.8 41.4 L4.4 48.2 Q6.2 40.4 12 37.2 Z";
+const LEFT_EAR_TF = "rotate(-5 21 26)";
+const RIGHT_EAR_TF = "rotate(15 44 26) translate(64 0) scale(-1 1)";
+const CARROT_TF = "translate(8.2 44.8) scale(0.7) translate(-12 -40)";
+const MIRROR = "translate(64 0) scale(-1 1)";
+
+function braidSilhouette(): string {
+  return (
+    `<circle cx="8.8" cy="59" r="3.8" />` +
+    `<circle cx="8" cy="53" r="5.3" />` +
+    `<circle cx="9" cy="45.5" r="6.3" />`
+  );
+}
+
+function braid(): string {
+  return (
+    `<g stroke="${OUTLINE}" stroke-width="1.5">` +
+    `<circle cx="8.8" cy="59" r="3.8" fill="#a5d5f8" />` +
+    `<circle cx="8" cy="53" r="5.3" fill="#e4f3ff" />` +
+    `<circle cx="9" cy="45.5" r="6.3" fill="#a5d5f8" />` +
+    `</g>` +
+    `<path d="M5.6 43.6 Q7.4 41.2 10.4 41" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" opacity="0.85" />`
+  );
+}
+
+function braidCarrot(): string {
+  return (
+    `<path d="M14.2 38.6 Q13.4 34.6 16.4 33.6 Q18 36.2 15.8 39.2 Z" fill="#5cc05f" stroke="#2e7d32" stroke-width="0.9" stroke-linejoin="round" />` +
+    `<path d="M15.6 39.6 Q18.2 36.6 20.2 38.2 Q19.2 41 16 40.6 Z" fill="#48a84c" stroke="#2e7d32" stroke-width="0.9" stroke-linejoin="round" />` +
+    `<path d="${BRAID_CARROT}" fill="#ff8a2b" stroke="#c85a08" stroke-width="1.2" stroke-linejoin="round" />` +
+    `<path d="M11.4 40 Q9 41.6 7.6 44" fill="none" stroke="#ffd0a0" stroke-width="1.2" stroke-linecap="round" />`
+  );
+}
+
+function ear(): string {
+  return (
+    `<path d="${EAR}" fill="#ffffff" stroke="${OUTLINE}" stroke-width="1.8" stroke-linejoin="round" />` +
+    `<path d="${EAR_INNER}" fill="#ffc4d3" />`
+  );
+}
+
+function eye(cx: number, irisId: string, outerDir: -1 | 1): string {
+  const l = cx - 4.8;
+  const r = cx + 4.8;
+  const outerX = outerDir < 0 ? l : r;
+  return (
+    `<ellipse cx="${cx}" cy="46.4" rx="4" ry="5" fill="url(#${irisId})" stroke="#7a1524" stroke-width="0.8" />` +
+    `<ellipse cx="${cx}" cy="46.2" rx="1.7" ry="2.4" fill="#6d0f22" />` +
+    `<path d="M${l} 44.8 Q${cx} 38.6 ${r} 44.8" fill="none" stroke="#4a1420" stroke-width="2.1" stroke-linecap="round" />` +
+    `<path d="M${outerX} 44.6 l${outerDir * 2} -1.7" fill="none" stroke="#4a1420" stroke-width="1.5" stroke-linecap="round" />` +
+    `<circle cx="${cx - 1.5}" cy="44.2" r="1.7" fill="#ffffff" />` +
+    `<circle cx="${cx + 1.8}" cy="48.9" r="0.9" fill="#ffffff" opacity="0.95" />`
+  );
+}
+
+/** Inner markup of the Pekora icon, drawn on a 64x64 canvas (needs ~3 units of padding for the sticker outline). */
+function pekoraMarkup(): string {
+  const uid = ++svgCounter;
+  const hairId = `peko-hair-${uid}`;
+  const irisId = `peko-iris-${uid}`;
+  const skinId = `peko-skin-${uid}`;
+
+  return `
+    <defs>
+      <linearGradient id="${hairId}" x1="0" y1="19" x2="0" y2="57" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#93ccf6" />
+        <stop offset="0.5" stop-color="#bfe2fc" />
+        <stop offset="1" stop-color="#f6fbff" />
+      </linearGradient>
+      <linearGradient id="${irisId}" x1="0" y1="41" x2="0" y2="52" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#b3122f" />
+        <stop offset="0.55" stop-color="#e8354a" />
+        <stop offset="1" stop-color="#ff8f73" />
+      </linearGradient>
+      <linearGradient id="${skinId}" x1="0" y1="31" x2="0" y2="59" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#ffe9dc" />
+        <stop offset="0.45" stop-color="#fff5ee" />
+        <stop offset="1" stop-color="#fff1e6" />
+      </linearGradient>
+    </defs>
+    <!-- White sticker outline: keeps the silhouette readable on every region colour -->
+    <g fill="#ffffff" stroke="#ffffff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+      ${braidSilhouette()}
+      <g transform="${MIRROR}">${braidSilhouette()}</g>
+      <path d="${EAR}" transform="${LEFT_EAR_TF}" />
+      <path d="${EAR}" transform="${RIGHT_EAR_TF}" />
+      <path d="${BACK_HAIR}" />
+      <path d="${BANGS}" />
+      <ellipse cx="32" cy="45" rx="16" ry="14" />
+      <path d="${BRAID_CARROT}" transform="${CARROT_TF}" />
+      <g transform="${MIRROR}"><path d="${BRAID_CARROT}" transform="${CARROT_TF}" /></g>
+      <path d="${BOW_WING}" />
+      <path d="${BOW_WING}" transform="${MIRROR}" />
+    </g>
+    <!-- Twin braids -->
+    ${braid()}
+    <g transform="${MIRROR}">${braid()}</g>
+    <!-- Bunny ears (the right one tilts playfully) -->
+    <g transform="${LEFT_EAR_TF}">${ear()}</g>
+    <g transform="${RIGHT_EAR_TF}">${ear()}</g>
+    <!-- Back hair + face -->
+    <path d="${BACK_HAIR}" fill="#7db9e8" stroke="${OUTLINE}" stroke-width="1.8" stroke-linejoin="round" />
+    <ellipse cx="32" cy="45" rx="16" ry="14" fill="url(#${skinId})" stroke="#e0a892" stroke-width="1" />
+    <!-- Blush -->
+    <ellipse cx="19.6" cy="51.6" rx="3.5" ry="2.1" fill="#ff8fa8" opacity="0.7" />
+    <ellipse cx="44.4" cy="51.6" rx="3.5" ry="2.1" fill="#ff8fa8" opacity="0.7" />
+    <!-- Eyes -->
+    ${eye(24.6, irisId, -1)}
+    ${eye(39.4, irisId, 1)}
+    <!-- Happy open smile -->
+    <path d="M28.4 52.2 Q32 51.2 35.6 52.2 Q35 57.4 32 57.4 Q29 57.4 28.4 52.2 Z" fill="#c22f45" stroke="#7a1e2c" stroke-width="1" stroke-linejoin="round" />
+    <ellipse cx="32" cy="56" rx="1.9" ry="1.1" fill="#ff9fae" />
+    <!-- Fluffy bangs + side locks -->
+    <path d="${BANGS}" fill="url(#${hairId})" stroke="${OUTLINE}" stroke-width="1.8" stroke-linejoin="round" />
+    <path d="M17.4 31 Q23 24.6 32.5 24 Q25 27 20.2 33 Z" fill="#ffffff" opacity="0.85" />
+    <path d="M37 24.2 Q41.4 25 44 28 Q40.6 26.6 37 26 Z" fill="#ffffff" opacity="0.75" />
+    <path d="M14 44 Q13.4 49 14.6 53" fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" opacity="0.8" />
+    <path d="M50 44 Q50.6 49 49.4 53" fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" opacity="0.8" />
+    <!-- Tiny carrots tucked into the hair -->
+    <g transform="${CARROT_TF}">${braidCarrot()}</g>
+    <g transform="${MIRROR}"><g transform="${CARROT_TF}">${braidCarrot()}</g></g>
+    <!-- Little blue ribbon -->
+    <g fill="#3f8fe0" stroke="#24558f" stroke-width="1.2" stroke-linejoin="round">
+      <path d="${BOW_WING}" />
+      <path d="${BOW_WING}" transform="${MIRROR}" />
+    </g>
+    <circle cx="32" cy="60.4" r="2" fill="#2a6dc0" stroke="#24558f" stroke-width="1" />
+  `;
+}
+
 export function createPekoraSvg(className = "pekora-icon") {
-  const clipId = `peko-clip-${++svgCounter}`;
   const wrap = document.createElement("span");
   wrap.className = className;
   wrap.setAttribute("role", "img");
   wrap.setAttribute("aria-label", "ぺこら");
   wrap.innerHTML = `
-    <svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <clipPath id="${clipId}">
-          <circle cx="32" cy="32" r="30" />
-        </clipPath>
-      </defs>
-      <!-- Soft circular badge -->
-      <circle cx="32" cy="32" r="30" fill="#eef7ff" stroke="#5b9bd5" stroke-width="2.5" />
-      <g clip-path="url(#${clipId})">
-        <!-- Back light-blue twin braids -->
-        <ellipse cx="13" cy="48" rx="9" ry="13" fill="#a8d5f7" stroke="#4d7ea8" stroke-width="1.8" />
-        <ellipse cx="51" cy="48" rx="9" ry="13" fill="#a8d5f7" stroke="#4d7ea8" stroke-width="1.8" />
-        <!-- Tiny braid carrot ornaments -->
-        <path d="M10 42 L15 47 L11 49 Z" fill="#ff8426" stroke="#c85a08" stroke-width="1.1" stroke-linejoin="round" />
-        <path d="M54 42 L49 47 L53 49 Z" fill="#ff8426" stroke="#c85a08" stroke-width="1.1" stroke-linejoin="round" />
-        <circle cx="10.5" cy="41.5" r="1.6" fill="#4caf50" />
-        <circle cx="53.5" cy="41.5" r="1.6" fill="#4caf50" />
-      </g>
-      <!-- Long white bunny ears -->
-      <path d="M22 25 C17 11, 18 3, 23 3 C28 3, 29 12, 28 24 Z" fill="#ffffff" stroke="#4d7ea8" stroke-width="2" stroke-linejoin="round" />
-      <path d="M23 22 C20 12, 21 7, 23.5 7 C26 7, 26.5 13, 26 21 Z" fill="#ffd2dc" />
-      <path d="M42 25 C47 11, 46 3, 41 3 C36 3, 35 12, 36 24 Z" fill="#ffffff" stroke="#4d7ea8" stroke-width="2" stroke-linejoin="round" />
-      <path d="M41 22 C44 12, 43 7, 40.5 7 C38 7, 37.5 13, 38 21 Z" fill="#ffd2dc" />
-      <!-- Blue ribbon accent at ear base -->
-      <path d="M25 22 L32 25 L39 22 L36 18 L32 21 L28 18 Z" fill="#4a90d9" stroke="#2d5f94" stroke-width="1.3" stroke-linejoin="round" />
-      <!-- Hair crown -->
-      <ellipse cx="32" cy="36" rx="18" ry="17" fill="#c7e4fb" stroke="#4d7ea8" stroke-width="2" />
-      <!-- Face -->
-      <ellipse cx="32" cy="40" rx="14.5" ry="13.5" fill="#fff5ee" stroke="#c99c87" stroke-width="1.4" />
-      <!-- Bangs (light blue / white split) -->
-      <path d="M17 36 C19 25, 27 22, 32 24 C37 22, 45 25, 47 36 C43 32, 40 30, 38 35 C35 30, 32 29, 32 35 C29 29, 26 30, 24 35 C22 31, 19 32, 17 36 Z" fill="#d8eeff" stroke="#4d7ea8" stroke-width="1.6" stroke-linejoin="round" />
-      <!-- Red cheerful eyes -->
-      <ellipse cx="26.2" cy="40.5" rx="2.7" ry="3.3" fill="#d9384a" />
-      <ellipse cx="37.8" cy="40.5" rx="2.7" ry="3.3" fill="#d9384a" />
-      <circle cx="25.4" cy="39.3" r="1.1" fill="#ffffff" />
-      <circle cx="37.0" cy="39.3" r="1.1" fill="#ffffff" />
-      <!-- Rosy cheeks -->
-      <ellipse cx="21.5" cy="44" rx="2.4" ry="1.4" fill="#ffb3c1" opacity="0.8" />
-      <ellipse cx="42.5" cy="44" rx="2.4" ry="1.4" fill="#ffb3c1" opacity="0.8" />
-      <!-- Playful smile -->
-      <path d="M28.5 46 Q32 50 35.5 46" fill="none" stroke="#9e5b4e" stroke-width="1.8" stroke-linecap="round" />
+    <svg viewBox="-3 -3 70 70" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+      ${pekoraMarkup()}
     </svg>
   `;
   return wrap;
 }
 
 export function createCarrotSvg(className = "carrot-icon") {
+  const bodyId = `carrot-body-${++svgCounter}`;
   const wrap = document.createElement("span");
   wrap.className = className;
   wrap.setAttribute("aria-hidden", "true");
   wrap.innerHTML = `
     <svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
-      <!-- Green leafy top -->
-      <path d="M16 9 C14 4, 10 3, 11 7 C11.5 8.5, 13.5 9.5, 16 10 Z" fill="#4caf50" stroke="#2e7d32" stroke-width="1.2" stroke-linejoin="round" />
-      <path d="M16 9 C16 3, 17.5 2, 18.5 5.5 C19 7.5, 17.5 9, 16 10 Z" fill="#66bb6a" stroke="#2e7d32" stroke-width="1.2" stroke-linejoin="round" />
-      <path d="M16 10 C19 5, 23 5, 21.5 8.5 C20.5 10, 18 10.5, 16 10 Z" fill="#43a047" stroke="#2e7d32" stroke-width="1.2" stroke-linejoin="round" />
-      <!-- Carrot body -->
-      <path d="M10.5 11.5 C10.5 9.5, 21.5 9.5, 21.5 11.5 C21.5 16.5, 18.5 27.5, 16 29.5 C13.5 27.5, 10.5 16.5, 10.5 11.5 Z" fill="#ff8a2b" stroke="#c85a08" stroke-width="1.6" stroke-linejoin="round" />
-      <!-- Carrot ridges -->
-      <path d="M12.5 15.5 H16.5" stroke="#d96b10" stroke-width="1.4" stroke-linecap="round" />
-      <path d="M15.5 20 H19" stroke="#d96b10" stroke-width="1.4" stroke-linecap="round" />
-      <path d="M13.5 24 H16.5" stroke="#d96b10" stroke-width="1.4" stroke-linecap="round" />
+      <defs>
+        <linearGradient id="${bodyId}" x1="9" y1="10" x2="23" y2="28" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#ffb055" />
+          <stop offset="1" stop-color="#ff741a" />
+        </linearGradient>
+      </defs>
+      <g transform="rotate(12 16 16)">
+        <!-- Leafy top -->
+        <path d="M15.6 11.4 C11.4 10.8 8 7.6 8.4 5.2 C11.2 4.4 14.8 7.4 15.6 11.4 Z" fill="#48a84c" stroke="#2e7d32" stroke-width="1.1" stroke-linejoin="round" />
+        <path d="M16.4 11.4 C20.6 10.8 24 7.6 23.6 5.2 C20.8 4.4 17.2 7.4 16.4 11.4 Z" fill="#48a84c" stroke="#2e7d32" stroke-width="1.1" stroke-linejoin="round" />
+        <path d="M16 11.6 C13.6 7.4 14.4 2.8 16 2 C17.6 2.8 18.4 7.4 16 11.6 Z" fill="#6bcb6e" stroke="#2e7d32" stroke-width="1.1" stroke-linejoin="round" />
+        <!-- Chubby body -->
+        <path d="M9.4 12.8 C9.4 9.4 22.6 9.4 22.6 12.8 C22.6 18.6 19 27.6 16 30 C13 27.6 9.4 18.6 9.4 12.8 Z" fill="url(#${bodyId})" stroke="#c85a08" stroke-width="1.6" stroke-linejoin="round" />
+        <!-- Shine + ridges -->
+        <path d="M12.2 13.6 Q11.8 17.4 13.4 21" fill="none" stroke="#fff2df" stroke-width="1.7" stroke-linecap="round" opacity="0.85" />
+        <path d="M16.6 16.4 H20" stroke="#d2610c" stroke-width="1.4" stroke-linecap="round" />
+        <path d="M15.2 21.6 H18" stroke="#d2610c" stroke-width="1.4" stroke-linecap="round" />
+      </g>
     </svg>
   `;
   return wrap;
 }
 
+function sparkle(cx: number, cy: number, s: number, fill: string): string {
+  const k = s * 0.26;
+  return `<path d="M${cx} ${cy - s} Q${cx + k} ${cy - k} ${cx + s} ${cy} Q${cx + k} ${cy + k} ${cx} ${cy + s} Q${cx - k} ${cy + k} ${cx - s} ${cy} Q${cx - k} ${cy - k} ${cx} ${cy - s} Z" fill="${fill}" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round" />`;
+}
+
 export function createClearStampSvg() {
+  const uid = ++svgCounter;
+  const ringId = `stamp-ring-${uid}`;
+  const ribbonId = `stamp-ribbon-${uid}`;
+  const scallops = Array.from({ length: 18 }, (_, i) => {
+    const a = (i / 18) * Math.PI * 2;
+    return `<circle cx="${(60 + Math.cos(a) * 49).toFixed(2)}" cy="${(58 + Math.sin(a) * 49).toFixed(2)}" r="8.6" />`;
+  }).join("");
+
   return `
-    <svg viewBox="0 0 110 110" width="84" height="84" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <circle cx="55" cy="55" r="50" fill="#fffaf4" stroke="#e86a24" stroke-width="4" stroke-dasharray="6 4" />
-      <circle cx="55" cy="55" r="42" fill="#fff1e3" stroke="#e86a24" stroke-width="2.5" />
-      <!-- Mini bunny ears + carrot emblem -->
-      <path d="M46 41 C42 29, 43 22, 47 22 C51 22, 51 30, 50 40 Z" fill="#ffffff" stroke="#4d7ea8" stroke-width="2" />
-      <path d="M64 41 C68 29, 67 22, 63 22 C59 22, 59 30, 60 40 Z" fill="#ffffff" stroke="#4d7ea8" stroke-width="2" />
-      <path d="M44 45 C44 42, 66 42, 66 45 C66 53, 59 69, 55 72 C51 69, 44 53, 44 45 Z" fill="#ff8a2b" stroke="#c85a08" stroke-width="2" />
-      <text x="55" y="88" text-anchor="middle" font-size="14" font-weight="900" fill="#c84b10" font-family="sans-serif">CLEAR!</text>
+    <svg viewBox="0 0 120 120" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="${ringId}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffb65c" />
+          <stop offset="1" stop-color="#ff7d1f" />
+        </linearGradient>
+        <linearGradient id="${ribbonId}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ff9a3d" />
+          <stop offset="1" stop-color="#f2670d" />
+        </linearGradient>
+      </defs>
+      <!-- Scalloped badge -->
+      <g fill="#ffffff" stroke="#ffffff" stroke-width="5">${scallops}<circle cx="60" cy="58" r="49" /></g>
+      <g fill="url(#${ringId})">${scallops}<circle cx="60" cy="58" r="49" /></g>
+      <circle cx="60" cy="58" r="44" fill="#fffaf1" />
+      <circle cx="60" cy="58" r="44" fill="none" stroke="#ffcf9a" stroke-width="2" stroke-dasharray="1 6" stroke-linecap="round" />
+      <!-- Cheering Pekora -->
+      <svg x="24" y="6" width="72" height="72" viewBox="-3 -3 70 70">${pekoraMarkup()}</svg>
+      <!-- Sparkles -->
+      ${sparkle(24, 40, 6, "#ffd84d")}
+      ${sparkle(98, 34, 7.5, "#ffd84d")}
+      ${sparkle(101, 62, 4.5, "#ffe98a")}
+      <!-- Ribbon banner -->
+      <path d="M4 84 L20 82 L20 102 L4 106 L10 95 Z" fill="#d9560a" />
+      <path d="M116 84 L100 82 L100 102 L116 106 L110 95 Z" fill="#d9560a" />
+      <path d="M12 80 Q60 70 108 80 L108 100 Q60 90 12 100 Z" fill="url(#${ribbonId})" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round" />
+      <text x="60" y="94.5" text-anchor="middle" font-size="17" font-weight="900" letter-spacing="2" fill="#ffffff" stroke="#c84b10" stroke-width="3" paint-order="stroke" stroke-linejoin="round" font-family="'Hiragino Maru Gothic ProN', 'Arial Rounded MT Bold', 'Nunito', system-ui, sans-serif">CLEAR!</text>
     </svg>
   `;
 }

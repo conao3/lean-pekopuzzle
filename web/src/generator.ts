@@ -60,42 +60,69 @@ export interface HumanHint {
   message: string;
 }
 
-export function groupLabelJa(g: Pekopuzzle_ApiGroup): string {
+const DAN_KANJI = ["一", "二", "三", "四", "五", "六", "七", "八"] as const;
+
+export function colToSuji(c: number, n = SIZE): number {
+  return n - c;
+}
+
+export function rowToDan(r: number): string {
+  return DAN_KANJI[r] ?? String(r + 1);
+}
+
+export function formatShogiCoord(r: number, c: number, n = SIZE): string {
+  return `${colToSuji(c, n)}${rowToDan(r)}`;
+}
+
+export function groupLabelJa(g: Pekopuzzle_ApiGroup, n = SIZE): string {
   const kind = Number(g.kind);
   const idx = Number(g.idx);
-  if (kind === 0) return `${idx + 1}行目`;
-  if (kind === 1) return `${idx + 1}列目`;
+  if (kind === 0) return `${rowToDan(idx)}段`;
+  if (kind === 1) return `${colToSuji(idx, n)}筋`;
   const meta = REGION_META[idx];
   return meta ? `${meta.name}の領域` : `色${idx + 1}`;
 }
 
-export function describeActionJa(act: Pekopuzzle_ApiAction): string {
+export function describeActionJa(act: Pekopuzzle_ApiAction, regionGrid?: number[][]): string {
+  const n = regionGrid?.length ?? SIZE;
   const r = Number(act.targetRow);
   const c = Number(act.targetCol);
   const rule = Number(act.rule);
-  const pos = `(${r + 1}行, ${c + 1}列)`;
+  const pos = formatShogiCoord(r, c, n);
 
   if (rule === 0) {
     const g = act.groups1[0];
-    return `【Lv1 単独確定】${g ? groupLabelJa(g) : "領域"}で残っている候補は ${pos} だけなので、ここにぺこらが確定します。`;
+    return `${g ? groupLabelJa(g, n) : "この領域"}で残っている候補は ${pos} だけなので、ここにぺこらが確定します。`;
   }
   if (rule === 1) {
     const fr = Number(act.fromRow);
     const fc = Number(act.fromCol);
-    return `【Lv1 干渉除外】(${fr + 1}行, ${fc + 1}列) のぺこらと同じ行・列・色または周囲8マスのため、${pos} は除外できます。`;
+    const fromPos = formatShogiCoord(fr, fc, n);
+    if (fc === c) {
+      return `${fromPos} のぺこらと同じ ${colToSuji(c, n)}筋 にあるため、${pos} に × を付けられます。`;
+    }
+    if (fr === r) {
+      return `${fromPos} のぺこらと同じ ${rowToDan(r)}段 にあるため、${pos} に × を付けられます。`;
+    }
+    if (regionGrid && regionGrid[fr]?.[fc] === regionGrid[r]?.[c]) {
+      const regIdx = regionGrid[r][c];
+      const regName = REGION_META[regIdx]?.name ?? `色${regIdx + 1}`;
+      return `${fromPos} のぺこらと同じ ${regName}の領域 にあるため、${pos} に × を付けられます。`;
+    }
+    return `${fromPos} のぺこらと隣接しているため、${pos} に × を付けられます。`;
   }
   if (rule === 2) {
     const g1 = act.groups1[0];
     const g2 = act.groups2[0];
-    return `【Lv2 領域絞り込み】${g1 ? groupLabelJa(g1) : ""}の候補はすべて${g2 ? groupLabelJa(g2) : ""}にあるため、${g2 ? groupLabelJa(g2) : ""}の他マス ${pos} は除外できます。`;
+    return `${g1 ? groupLabelJa(g1, n) : ""}の候補はすべて ${g2 ? groupLabelJa(g2, n) : ""} にあるため、${g2 ? groupLabelJa(g2, n) : ""}の他マス ${pos} に × を付けられます。`;
   }
   if (rule === 3) {
     const g = act.groups1[0];
-    return `【Lv3 共通隣接除外】${g ? groupLabelJa(g) : ""}の残り候補すべてと隣接しているため、${pos} には置けません。`;
+    return `${g ? groupLabelJa(g, n) : ""}の残り候補すべてと隣接しているため、${pos} に × を付けられます。`;
   }
-  const s1 = act.groups1.map(groupLabelJa).join("・");
-  const s2 = act.groups2.map(groupLabelJa).join("・");
-  return `【Lv4 集合除外 (Hall)】${act.groups1.length}個（${s1}）の候補がすべて${act.groups2.length}個（${s2}）に収まっているため、${pos} は除外できます。`;
+  const s1 = act.groups1.map((g) => groupLabelJa(g, n)).join("・");
+  const s2 = act.groups2.map((g) => groupLabelJa(g, n)).join("・");
+  return `${act.groups1.length}個（${s1}）の候補がすべて ${act.groups2.length}個（${s2}）に収まっているため、${pos} に × を付けられます。`;
 }
 
 function groupCells(regionGrid: number[][], g: Pekopuzzle_ApiGroup): [number, number][] {
@@ -127,11 +154,12 @@ export function findHumanHint(
   for (let r = 0; r < n; r++) {
     const sc = solutionCols[r];
     if (playerStateGrid[r][sc] === EXCLUDED) {
+      const pos = formatShogiCoord(r, sc, n);
       return {
         kind: "mistakeX",
         target: [r, sc],
         highlightCells: [[r, sc]],
-        message: `【確認】(${r + 1}行, ${sc + 1}列) に × が付いていますが、ここにはぺこらがいます。× を外してみてください。`,
+        message: `${pos} に × が付いていますが、ここにはぺこらがいます。× を外してみてください。`,
       };
     }
   }
@@ -165,7 +193,7 @@ export function findHumanHint(
     action: act,
     target: [Number(act.targetRow), Number(act.targetCol)],
     highlightCells,
-    message: describeActionJa(act),
+    message: describeActionJa(act, regionGrid),
   };
 }
 
@@ -423,6 +451,127 @@ function repairTowardUnique(regionGrid: number[][], solCols: number[]): boolean 
   }
 
   return findUpToTwoSolutions(regionGrid).length === 1;
+}
+
+export interface MoveAward {
+  level: number;
+  points: number;
+  label: string;
+}
+
+export interface PlayerProgress {
+  totalPoints: number;
+  clearedCount: number;
+  streak: number;
+  bestStreak: number;
+  levelCounts: [number, number, number, number]; // Lv1..Lv4 moves scored
+}
+
+export interface RankInfo {
+  title: string;
+  nextPoints: number | null;
+}
+
+const PROGRESS_STORAGE_KEY = "pekopuzzle_progress_v1";
+
+const RANKS: readonly { min: number; title: string }[] = [
+  { min: 0, title: "見習い野うさぎ" },
+  { min: 50, title: "論理うさぎ" },
+  { min: 150, title: "推理うさぎ" },
+  { min: 400, title: "領域マスター" },
+  { min: 800, title: "Hall の達人" },
+  { min: 1500, title: "証明王ぺこら" },
+];
+
+export function getRankInfo(totalPoints: number): RankInfo {
+  let idx = 0;
+  for (let i = 0; i < RANKS.length; i++) {
+    if (totalPoints >= RANKS[i].min) idx = i;
+  }
+  const next = idx + 1 < RANKS.length ? RANKS[idx + 1].min : null;
+  return { title: RANKS[idx].title, nextPoints: next };
+}
+
+export function loadProgress(): PlayerProgress {
+  const fallback: PlayerProgress = {
+    totalPoints: 0,
+    clearedCount: 0,
+    streak: 0,
+    bestStreak: 0,
+    levelCounts: [0, 0, 0, 0],
+  };
+  try {
+    const raw = localStorage.getItem(PROGRESS_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<PlayerProgress>;
+    return {
+      totalPoints: Number(parsed.totalPoints) || 0,
+      clearedCount: Number(parsed.clearedCount) || 0,
+      streak: Number(parsed.streak) || 0,
+      bestStreak: Number(parsed.bestStreak) || 0,
+      levelCounts:
+        Array.isArray(parsed.levelCounts) && parsed.levelCounts.length === 4
+          ? [
+              Number(parsed.levelCounts[0]) || 0,
+              Number(parsed.levelCounts[1]) || 0,
+              Number(parsed.levelCounts[2]) || 0,
+              Number(parsed.levelCounts[3]) || 0,
+            ]
+          : [0, 0, 0, 0],
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveProgress(prog: PlayerProgress): void {
+  try {
+    localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(prog));
+  } catch {
+    // Ignore storage quota or private mode errors
+  }
+}
+
+export function classifyPlayerMove(
+  flatRegions: number[],
+  prevStateGrid: number[][],
+  r: number,
+  c: number,
+  mark: 1 | 2,
+): MoveAward {
+  const prevFlat = prevStateGrid.flat();
+  const lv = Number(Pekopuzzle.classifyMoveFlat(SIZE, flatRegions, prevFlat, r, c, mark));
+  if (mark === 2) {
+    if (lv === 1) return { level: 1, points: 1, label: "" };
+    if (lv === 2) return { level: 2, points: 5, label: "領域絞り込み" };
+    if (lv === 3) return { level: 3, points: 15, label: "共通隣接!" };
+    if (lv === 4) return { level: 4, points: 40, label: "Hall 理論!!" };
+    return { level: 0, points: 0, label: "" };
+  }
+  if (lv === 1) return { level: 1, points: 5, label: "確定!" };
+  if (lv === 2) return { level: 2, points: 15, label: "Lv2 先読み!" };
+  if (lv === 3) return { level: 3, points: 30, label: "Lv3 先読み!!" };
+  if (lv === 4) return { level: 4, points: 60, label: "Hall 一撃!!" };
+  return { level: 1, points: 5, label: "確定!" };
+}
+
+export function computeClearBonus(
+  difficulty: Difficulty,
+  livesRemaining: number,
+  hintsUsed: number,
+): { total: number; parts: string[] } {
+  const base = difficulty === "hard" ? 50 : difficulty === "normal" ? 25 : 10;
+  let total = base;
+  const parts = [`クリア +${base}`];
+  if (livesRemaining === 3) {
+    total += 15;
+    parts.push("ノーミス +15");
+  }
+  if (hintsUsed === 0) {
+    total += 15;
+    parts.push("ノーヒント +15");
+  }
+  return { total, parts };
 }
 
 // Always verifies candidates with the Lean-proved `Pekopuzzle.solveFlat` generated via leanfran.
