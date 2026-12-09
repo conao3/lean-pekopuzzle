@@ -19,6 +19,7 @@ export interface HintView {
   level: number | null;
   message: string;
   applyLabel: string;
+  legend: string;
 }
 
 function localizedRegionName(idx: number, lang: Lang): string | undefined {
@@ -44,23 +45,25 @@ function relationKind(fr: number, fc: number, r: number, c: number): RelationKin
 
 export function describeHint(hint: HumanHint, regionGrid: number[][], lang: Lang = "en"): HintView {
   const [r, c] = hint.target;
+  const count = hint.targets.length;
   const coord = formatCoordForLang(r, c, regionGrid.length, lang);
   const h = UI_STRINGS[lang].hints;
-  const here = h.highlightedCell(coord);
+  const here = count > 1 ? h.highlightedCells(count) : h.highlightedCell(coord);
 
   if (hint.kind === "mistakeX" || !hint.action) {
-    return { level: null, ...h.mistake(here) };
+    return { level: null, legend: "", ...h.mistake(here) };
   }
 
-  return describeAction(hint.action, regionGrid, here, lang);
+  return describeAction(hint.action, regionGrid, here, lang, count);
 }
 
-/** Friendly wording for one deduction step. `here` is how the target cell is referred to. */
+/** Friendly wording for one deduction step (single or batched targets). */
 export function describeAction(
   act: Pekopuzzle_ApiAction,
   regionGrid: number[][],
   here?: string,
   lang: Lang = "en",
+  targetCount = 1,
 ): HintView {
   const n = regionGrid.length;
   const r = Number(act.targetRow);
@@ -74,7 +77,11 @@ export function describeAction(
   const h = UI_STRINGS[lang].hints;
 
   if (rule === 0) {
-    return { level, ...h.forced(g1 ? groupName(g1) : undefined, targetLabel) };
+    return {
+      level,
+      legend: h.legendPlace,
+      ...h.forced(g1 ? groupName(g1) : undefined, targetLabel),
+    };
   }
 
   if (rule === 1) {
@@ -82,21 +89,39 @@ export function describeAction(
     const fc = Number(act.fromCol);
     const fromCoord = formatCoordForLang(fr, fc, n, lang);
     const rel = h.relation(relationKind(fr, fc, r, c), localizedRegionName(regionGrid[r][c], lang));
-    return { level, ...h.conflict(fromCoord, rel, targetLabel) };
+    return {
+      level,
+      legend: h.legendExclude,
+      ...h.conflict(fromCoord, rel, targetLabel, targetCount),
+    };
   }
 
   if (rule === 2) {
     return {
       level,
-      ...h.lockedLine(g1 ? groupName(g1) : undefined, g2 ? groupName(g2) : undefined, targetLabel),
+      legend: h.legendExclude,
+      ...h.lockedLine(
+        g1 ? groupName(g1) : undefined,
+        g2 ? groupName(g2) : undefined,
+        targetLabel,
+        targetCount,
+      ),
     };
   }
 
   if (rule === 3) {
-    return { level, ...h.touching(g1 ? groupName(g1) : undefined, targetLabel) };
+    return {
+      level,
+      legend: h.legendExclude,
+      ...h.touching(g1 ? groupName(g1) : undefined, targetLabel, targetCount),
+    };
   }
 
   const s1 = h.joinList(act.groups1.map(groupName));
   const s2 = h.joinList(act.groups2.map(groupName));
-  return { level, ...h.hallGroup(s1, s2, act.groups1.length, targetLabel) };
+  return {
+    level,
+    legend: h.legendExclude,
+    ...h.hallGroup(s1, s2, act.groups1.length, targetLabel, targetCount),
+  };
 }

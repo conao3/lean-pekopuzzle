@@ -3,15 +3,18 @@ export type RelationKind = "diag" | "ortho" | "row" | "col" | "region";
 
 export interface HintStrings {
   highlightedCell: (coord: string) => string;
+  highlightedCells: (count: number) => string;
   regionGroup: (name: string | undefined, idx: number) => string;
   joinList: (items: string[]) => string;
+  legendExclude: string;
+  legendPlace: string;
   mistake: (here: string) => { tag: string; message: string; applyLabel: string };
   relation: (kind: RelationKind, regionName?: string) => string;
   forced: (group: string | undefined, target: string) => { tag: string; message: string; applyLabel: string };
-  conflict: (fromCoord: string, rel: string, target: string) => { tag: string; message: string; applyLabel: string };
-  lockedLine: (g1: string | undefined, g2: string | undefined, target: string) => { tag: string; message: string; applyLabel: string };
-  touching: (group: string | undefined, target: string) => { tag: string; message: string; applyLabel: string };
-  hallGroup: (s1: string, s2: string, count: number, target: string) => { tag: string; message: string; applyLabel: string };
+  conflict: (fromCoord: string, rel: string, target: string, count: number) => { tag: string; message: string; applyLabel: string };
+  lockedLine: (g1: string | undefined, g2: string | undefined, target: string, count: number) => { tag: string; message: string; applyLabel: string };
+  touching: (group: string | undefined, target: string, count: number) => { tag: string; message: string; applyLabel: string };
+  hallGroup: (s1: string, s2: string, groupCount: number, target: string, targetCount: number) => { tag: string; message: string; applyLabel: string };
 }
 
 function joinListEn(items: string[]): string {
@@ -362,9 +365,12 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       noHint: "ノーヒント +15",
     },
     hints: {
-      highlightedCell: (coord) => `光っているマス（${coord}）`,
+      highlightedCell: (coord) => `赤い枠のマス（${coord}）`,
+      highlightedCells: (count) => `赤い × の ${count}マス`,
       regionGroup: (name, idx) => (name ? `${name}エリア` : `エリア${idx + 1}`),
       joinList: (items) => items.join("、"),
+      legendExclude: "青枠: 根拠 / 赤×: 消せるマス",
+      legendPlace: "オレンジ枠: 確定マス",
       mistake: (here) => ({
         tag: "見直し",
         message: `${here}の × を外してください。ここにはぺこらがいます。`,
@@ -382,25 +388,28 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
         message: `${group ?? "このエリア"}で空いているのは、${target}だけです。ここにぺこらがいます。`,
         applyLabel: "ぺこらを置く",
       }),
-      conflict: (fromCoord, rel, target) => ({
+      conflict: (fromCoord, rel, target, count) => ({
         tag: "ぺこらの周囲",
-        message: `${fromCoord} のぺこら${rel}なので、${target}には置けません。`,
-        applyLabel: "× を付ける",
+        message:
+          count > 1
+            ? `${fromCoord} のぺこらと同じ段、筋、エリア、または周囲にある${target}には置けません。`
+            : `${fromCoord} のぺこら${rel}なので、${target}には置けません。`,
+        applyLabel: count > 1 ? `${count}マスに × を付ける` : "× を付ける",
       }),
-      lockedLine: (g1, g2, target) => ({
+      lockedLine: (g1, g2, target, count) => ({
         tag: "絞り込み",
-        message: `${g1 ?? ""}のぺこらは、必ず${g2 ?? ""}のどこかに入ります。そのため${g2 ?? ""}の他のマスである${target}には置けません。`,
-        applyLabel: "× を付ける",
+        message: `${g1 ?? ""}のぺこら（青枠）は必ず${g2 ?? ""}のどこかに入ります。そのため${g2 ?? ""}の他色である${target}には置けません。`,
+        applyLabel: count > 1 ? `${count}マスに × を付ける` : "× を付ける",
       }),
-      touching: (group, target) => ({
+      touching: (group, target, count) => ({
         tag: "隣り合い",
-        message: `${target}に置くと、${group ?? "あるエリア"}で置けるマスがなくなります。そのためここには置けません。`,
-        applyLabel: "× を付ける",
+        message: `${target}に置くと、${group ?? "あるエリア"}（青枠）で置けるマスがなくなります。そのためここには置けません。`,
+        applyLabel: count > 1 ? `${count}マスに × を付ける` : "× を付ける",
       }),
-      hallGroup: (s1, s2, count, target) => ({
+      hallGroup: (s1, s2, groupCount, target, targetCount) => ({
         tag: "組み合わせ",
-        message: `${s1}のぺこら${count}人は、すべて${s2}の中に入ります。それで満員になるため、${target}には置けません。`,
-        applyLabel: "× を付ける",
+        message: `${s1}のぺこら${groupCount}人（青枠）は、すべて${s2}の中に入ります。それで満員になるため、他色の${target}には置けません。`,
+        applyLabel: targetCount > 1 ? `${targetCount}マスに × を付ける` : "× を付ける",
       }),
     },
   },
@@ -572,8 +581,11 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     },
     hints: {
       highlightedCell: (coord) => `the highlighted cell (${coord})`,
+      highlightedCells: (count) => `the ${count} cells marked in red`,
       regionGroup: (name, idx) => (name ? `the ${name} region` : `region ${idx + 1}`),
       joinList: joinListEn,
+      legendExclude: "Blue: premise / Red ×: eliminate",
+      legendPlace: "Orange: forced spot",
       mistake: (here) => ({
         tag: "Double Check",
         message: `Remove × from ${here}. Pekora actually belongs there.`,
@@ -591,29 +603,35 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
         message: `${group ? capitalize(group) : "This group"} has only ${target} left open. Pekora must go there.`,
         applyLabel: "Place Pekora",
       }),
-      conflict: (fromCoord, rel, target) => ({
+      conflict: (fromCoord, rel, target, count) => ({
         tag: "Around Pekora",
-        message: `${capitalize(target)} is ${rel} the Pekora at ${fromCoord}, so it cannot have Pekora.`,
-        applyLabel: "Mark ×",
+        message:
+          count > 1
+            ? `${capitalize(target)} conflict with the Pekora at ${fromCoord} (same row, column, region, or neighbor), so they cannot have Pekora.`
+            : `${capitalize(target)} is ${rel} the Pekora at ${fromCoord}, so it cannot have Pekora.`,
+        applyLabel: count > 1 ? `Mark ${count} ×` : "Mark ×",
       }),
-      lockedLine: (g1, g2, target) => {
+      lockedLine: (g1, g2, target, count) => {
         const a = g1 ?? "this group";
         const b = g2 ?? "that line";
         return {
           tag: "Locked Line",
-          message: `Pekora in ${a} must be inside ${b}, so ${target} (outside ${a} in ${b}) can be marked ×.`,
-          applyLabel: "Mark ×",
+          message: `Pekora in ${a} (blue) must be inside ${b}, so ${target} (outside ${a} in ${b}) can be marked ×.`,
+          applyLabel: count > 1 ? `Mark ${count} ×` : "Mark ×",
         };
       },
-      touching: (group, target) => ({
+      touching: (group, target, count) => ({
         tag: "Touching",
-        message: `Placing Pekora at ${target} would touch every remaining cell in ${group ?? "a region"}, leaving it with zero spots.`,
-        applyLabel: "Mark ×",
+        message:
+          count > 1
+            ? `Placing Pekora in any of ${target} would touch every remaining cell in ${group ?? "a region"} (blue), leaving it with zero spots.`
+            : `Placing Pekora at ${target} would touch every remaining cell in ${group ?? "a region"} (blue), leaving it with zero spots.`,
+        applyLabel: count > 1 ? `Mark ${count} ×` : "Mark ×",
       }),
-      hallGroup: (s1, s2, count, target) => ({
+      hallGroup: (s1, s2, groupCount, target, targetCount) => ({
         tag: "Hall Group",
-        message: `All ${count} Pekoras from ${s1} must fit inside ${s2}, filling them completely so ${target} must be ×.`,
-        applyLabel: "Mark ×",
+        message: `All ${groupCount} Pekoras from ${s1} (blue) must fit inside ${s2}, filling them completely so ${target} must be ×.`,
+        applyLabel: targetCount > 1 ? `Mark ${targetCount} ×` : "Mark ×",
       }),
     },
   },

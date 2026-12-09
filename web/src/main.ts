@@ -98,6 +98,7 @@ const clearStampBadgeEl = document.getElementById("clearStampBadge") as HTMLDivE
 const hintCardEl = document.getElementById("hintCard") as HTMLDivElement;
 const hintTextEl = document.getElementById("hintText") as HTMLParagraphElement;
 const hintPillEl = document.getElementById("hintPill") as HTMLSpanElement;
+const hintLegendEl = document.getElementById("hintLegend") as HTMLSpanElement;
 const hintApplyBtnEl = document.getElementById("hintApplyBtn") as HTMLButtonElement;
 const undoBtnEl = document.getElementById("undoBtn") as HTMLButtonElement;
 const scorePillBtnEl = document.getElementById("scorePillBtn") as HTMLButtonElement;
@@ -843,11 +844,14 @@ function requestHint(): void {
 
 function applyActiveHint(): void {
   if (!activeHint || gameOver || isCleared) return;
-  const [r, c] = activeHint.target;
+  const targets = activeHint.targets.length > 0 ? activeHint.targets : [activeHint.target];
   pushUndoSnapshot();
   if (activeHint.kind === "mistakeX") {
-    stateGrid[r][c] = UNKNOWN;
+    for (const [r, c] of targets) {
+      stateGrid[r][c] = UNKNOWN;
+    }
   } else if (activeHint.action && Number(activeHint.action.rule) === 0) {
+    const [r, c] = targets[0];
     scoredCells.add(`1:${r},${c}`);
     stateGrid[r][c] = PLACED;
     popCellKey = `${r},${c}`;
@@ -857,8 +861,10 @@ function applyActiveHint(): void {
       return;
     }
   } else {
-    scoredCells.add(`2:${r},${c}`);
-    stateGrid[r][c] = EXCLUDED;
+    for (const [r, c] of targets) {
+      scoredCells.add(`2:${r},${c}`);
+      stateGrid[r][c] = EXCLUDED;
+    }
   }
   activeHint = null;
   render();
@@ -1009,13 +1015,27 @@ function rebuildBoardDom(p: VerifiedPuzzle): void {
 
 function render(): void {
   if (!puzzle) return;
-  const hintGroupSet = new Set<string>();
-  let hintTargetKey: string | null = null;
+  const hintPremiseSet = new Set<string>();
+  const hintScopeSet = new Set<string>();
+  const hintTargetSet = new Set<string>();
+  let hintTargetKind: "exclude" | "place" | "mistake" | null = null;
   if (activeHint) {
-    for (const [hr, hc] of activeHint.highlightCells) {
-      hintGroupSet.add(`${hr},${hc}`);
+    for (const [hr, hc] of activeHint.premiseCells) {
+      hintPremiseSet.add(`${hr},${hc}`);
     }
-    hintTargetKey = `${activeHint.target[0]},${activeHint.target[1]}`;
+    for (const [hr, hc] of activeHint.scopeCells) {
+      hintScopeSet.add(`${hr},${hc}`);
+    }
+    for (const [tr, tc] of activeHint.targets) {
+      hintTargetSet.add(`${tr},${tc}`);
+    }
+    if (activeHint.kind === "mistakeX") {
+      hintTargetKind = "mistake";
+    } else if (activeHint.action && Number(activeHint.action.rule) === 0) {
+      hintTargetKind = "place";
+    } else {
+      hintTargetKind = "exclude";
+    }
   }
 
   if (renderedPuzzleRef !== puzzle) {
@@ -1057,8 +1077,12 @@ function render(): void {
         "last-mistake",
         Boolean(gameOver && lastMistakeCell && lastMistakeCell.r === r && lastMistakeCell.c === c),
       );
-      cell.classList.toggle("hint-group", hintGroupSet.has(key));
-      cell.classList.toggle("hint-target", hintTargetKey === key);
+      const isHintTarget = hintTargetSet.has(key);
+      cell.classList.toggle("hint-premise", hintPremiseSet.has(key));
+      cell.classList.toggle("hint-scope", hintScopeSet.has(key));
+      cell.classList.toggle("hint-target", isHintTarget);
+      cell.classList.toggle("hint-target-exclude", isHintTarget && hintTargetKind === "exclude");
+      cell.classList.toggle("hint-target-place", isHintTarget && hintTargetKind === "place");
       cell.classList.toggle("revealed-pekora", isRevealed);
       cell.classList.toggle("mark-x", val === EXCLUDED);
 
@@ -1106,6 +1130,7 @@ function render(): void {
       lv.textContent = `Lv${view.level}`;
       hintPillEl.appendChild(lv);
     }
+    hintLegendEl.textContent = view.legend;
     hintApplyBtnEl.textContent = view.applyLabel;
     hintCardEl.classList.add("open");
   } else {

@@ -23,6 +23,19 @@ structure ApiAction where
   groups2 : List ApiGroup
   deriving Repr
 
+/-- Plain data representation of a grid coordinate for leanfran TypeScript export. -/
+structure ApiCoord where
+  row : Nat
+  col : Nat
+  deriving Repr
+
+/-- Plain data representation of a batched hint (one deduction rule firing and all
+    currently open target cells justified by it). -/
+structure ApiHintBatch where
+  action : ApiAction
+  targets : List ApiCoord
+  deriving Repr
+
 /-- Plain data representation of a solver result for leanfran TypeScript export. -/
 structure ApiSolveResult where
   solved : Bool
@@ -142,6 +155,93 @@ def findHintFlat (n : Nat) (maxLevel : Nat) (flatRegions : Array Nat) (flatState
       let b := boardOfFlat n hpos flatRegions
       let st := stateOfFlat n flatState
       (findHintAction maxLevel b st).map toApiAction
+    else none
+  else none
+
+/-- Collect all currently open (`unknown`) target cells justified by the same deduction
+    rule instance as `act` directly on the visible board state `st`. -/
+def collectBatchTargets {n : Nat} (b : Board n) (st : BoardState n) :
+    Action n → List (Coord n)
+  | .placeSingle _ p => [p]
+  | .excludeConflict p _ =>
+    (allCoords n).filter fun q =>
+      decide (st q.1 q.2 = .unknown) && checkActionB b st (.excludeConflict p q)
+  | .groupContainment G₁ G₂ _ =>
+    (allCoords n).filter fun q =>
+      decide (st q.1 q.2 = .unknown) && checkActionB b st (.groupContainment G₁ G₂ q)
+  | .commonNeighbor G _ =>
+    (allCoords n).filter fun q =>
+      decide (st q.1 q.2 = .unknown) && checkActionB b st (.commonNeighbor G q)
+  | .subsetExclusion Gs₁ Gs₂ _ _ =>
+    (allCoords n).filter fun q =>
+      decide (st q.1 q.2 = .unknown) &&
+      Gs₂.any fun H => checkActionB b st (.subsetExclusion Gs₁ Gs₂ H q)
+
+/-- Find the next verified deduction rule firing and every currently open target cell
+    justified by that single rule on the visible board state `st`. -/
+def findHintBatch {n : Nat} (maxLevel : Nat) (b : Board n) (st : BoardState n) :
+    Option (Action n × List (Coord n)) :=
+  match findHintAction maxLevel b st with
+  | none => none
+  | some act => some (act, collectBatchTargets b st act)
+
+/-- Soundness theorem for batched hints: the primary action and every target cell in the
+    returned batch are each justified by a sound single-step deduction on `st`. -/
+theorem findHintBatch_sound {n : Nat} {maxLevel : Nat} {b : Board n} {st : BoardState n}
+    {act : Action n} {targets : List (Coord n)}
+    (h : findHintBatch maxLevel b st = some (act, targets)) :
+    Step b st (applyAction st act) ∧
+    ∀ q ∈ targets,
+      match act with
+      | .placeSingle _ _ => Step b st (setMark st q .placed)
+      | _ => Step b st (setMark st q .excluded) := by
+  unfold findHintBatch at h
+  cases hfind : findHintAction maxLevel b st with
+  | none =>
+    rw [hfind] at h
+    cases h
+  | some a =>
+    rw [hfind] at h
+    injection h with hPair
+    injection hPair with hAct hTargets
+    subst hAct
+    subst hTargets
+    have hStep := findHintAction_sound hfind
+    refine ⟨hStep, ?_⟩
+    intro q hq
+    cases a with
+    | placeSingle G p =>
+      simp only [collectBatchTargets, List.mem_singleton] at hq
+      subst hq
+      exact hStep
+    | excludeConflict p r0 =>
+      simp only [collectBatchTargets, List.mem_filter, Bool.and_eq_true] at hq
+      exact checkActionB_sound hq.2.2
+    | groupContainment G₁ G₂ r0 =>
+      simp only [collectBatchTargets, List.mem_filter, Bool.and_eq_true] at hq
+      exact checkActionB_sound hq.2.2
+    | commonNeighbor G r0 =>
+      simp only [collectBatchTargets, List.mem_filter, Bool.and_eq_true] at hq
+      exact checkActionB_sound hq.2.2
+    | subsetExclusion Gs₁ Gs₂ H₀ r0 =>
+      simp only [collectBatchTargets, List.mem_filter, Bool.and_eq_true, List.any_eq_true] at hq
+      obtain ⟨H, _, hchk⟩ := hq.2.2
+      exact checkActionB_sound hchk
+
+/-- Find the next verified batched hint directly from the flat visible player state. -/
+def findHintBatchFlat (n : Nat) (maxLevel : Nat) (flatRegions : Array Nat) (flatState : Array Nat) :
+    Option ApiHintBatch :=
+  if hpos : 0 < n then
+    if flatRegions.size == n * n && flatState.size == n * n then
+      let b := boardOfFlat n hpos flatRegions
+      let st := stateOfFlat n flatState
+      match findHintBatch maxLevel b st with
+      | none => none
+      | some (act, targets) =>
+        some {
+          action := toApiAction act
+          targets := targets.map fun p => { row := p.1.val, col := p.2.val }
+        }
     else none
   else none
 

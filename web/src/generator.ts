@@ -96,7 +96,9 @@ export interface HumanHint {
   kind: "mistakeX" | "deduction";
   action?: Pekopuzzle_ApiAction;
   target: [number, number];
-  highlightCells: [number, number][];
+  targets: [number, number][];
+  premiseCells: [number, number][];
+  scopeCells: [number, number][];
 }
 
 function groupCells(regionGrid: number[][], g: Pekopuzzle_ApiGroup): [number, number][] {
@@ -131,40 +133,71 @@ export function findHumanHint(
       return {
         kind: "mistakeX",
         target: [r, sc],
-        highlightCells: [[r, sc]],
+        targets: [[r, sc]],
+        premiseCells: [],
+        scopeCells: [],
       };
     }
   }
 
-  // Call the Lean-verified hint finder compiled via leanfran
+  // Call the Lean-verified batched hint finder compiled via leanfran
   const flatState = playerStateGrid.flat();
-  const act = Pekopuzzle.findHintFlat(n, 4, flatRegions, flatState);
-  if (!act) return null;
+  const batch = Pekopuzzle.findHintBatchFlat(n, 4, flatRegions, flatState);
+  if (!batch) return null;
 
-  const highlightSet = new Set<string>();
-  const addGroup = (g: Pekopuzzle_ApiGroup) => {
+  const act = batch.action;
+  const primaryTarget: [number, number] = [Number(act.targetRow), Number(act.targetCol)];
+  const targets: [number, number][] =
+    batch.targets.length > 0
+      ? batch.targets.map((t) => [Number(t.row), Number(t.col)])
+      : [primaryTarget];
+
+  const rule = Number(act.rule);
+  const premiseSet = new Set<string>();
+  const scopeSet = new Set<string>();
+  const targetSet = new Set(targets.map(([r, c]) => `${r},${c}`));
+
+  const addCells = (
+    dest: Set<string>,
+    g: Pekopuzzle_ApiGroup,
+    onlyNonExcluded: boolean,
+  ) => {
     for (const [r, c] of groupCells(regionGrid, g)) {
-      highlightSet.add(`${r},${c}`);
+      if (onlyNonExcluded && playerStateGrid[r][c] === EXCLUDED) continue;
+      if (!targetSet.has(`${r},${c}`)) {
+        dest.add(`${r},${c}`);
+      }
     }
   };
 
-  if (Number(act.rule) === 1) {
-    highlightSet.add(`${Number(act.fromRow)},${Number(act.fromCol)}`);
-  } else {
-    for (const g of act.groups1) addGroup(g);
-    for (const g of act.groups2) addGroup(g);
+  if (rule === 0) {
+    // Forced single placement: frame the whole group so the single open cell stands out
+    for (const g of act.groups1) addCells(scopeSet, g, false);
+  } else if (rule === 1) {
+    // Conflict with a placed Pekora: premise is the placed Pekora itself
+    premiseSet.add(`${Number(act.fromRow)},${Number(act.fromCol)}`);
+  } else if (rule === 2 || rule === 4) {
+    // Group containment / Hall: open candidates of groups1 are premise; groups2 is scope
+    for (const g of act.groups1) addCells(premiseSet, g, true);
+    for (const g of act.groups2) addCells(scopeSet, g, false);
+  } else if (rule === 3) {
+    // Common 8-neighbor: open candidates of groups1 are premise
+    for (const g of act.groups1) addCells(premiseSet, g, true);
   }
 
-  const highlightCells: [number, number][] = [...highlightSet].map((k) => {
-    const [r, c] = k.split(",").map(Number);
-    return [r, c];
-  });
+  const toCoords = (set: Set<string>): [number, number][] =>
+    [...set].map((k) => {
+      const [r, c] = k.split(",").map(Number);
+      return [r, c];
+    });
 
   return {
     kind: "deduction",
     action: act,
-    target: [Number(act.targetRow), Number(act.targetCol)],
-    highlightCells,
+    target: primaryTarget,
+    targets,
+    premiseCells: toCoords(premiseSet),
+    scopeCells: toCoords(scopeSet),
   };
 }
 
