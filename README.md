@@ -8,14 +8,16 @@ A Mathlib-free Lean 4 deduction engine for 1-Star Star Battle (LinkedIn Queens) 
 
 ## Problem
 
-Naive 1-Star Star Battle puzzle generators produce guessing games for two distinct reasons:
+Building a 1-Star Star Battle generator that never hands the player an ambiguous endgame or a trial-and-error board runs into two separate challenges:
 
-1. **Unverified multiple solutions**: Randomly partitioning a grid into colored regions yields a low uniqueness rate. Falling back to an unchecked board after hitting a retry limit leaves multiple valid placements, forcing a coin flip at the end.
-2. **Subtle unsoundness in hand-written deduction rules**: Even a small bug in a logical solver breaks uniqueness checks. For example, omitting `q ≠ p` in the common-neighbor elimination rule (Level 3) causes a cell to count as adjacent to itself, eliminating valid solution cells and falsely rejecting solvable boards.
+1. **Generating playable unique-solution boards is hard**: Random colored partitions rarely have a unique solution, so skipping uniqueness checks leaves multiple valid placements and turns the endgame into a coin flip. Brute-force backtracking can test uniqueness, but it also accepts boards that require deep mental trial-and-error; ensuring a human-solvable board requires filtering with explicit human deduction rules.
+2. **Hand-written deduction solvers are easy to get wrong**: Implementing those deduction rules manually invites subtle bugs. For example, omitting `q ≠ p` in the common-neighbor elimination rule (Level 3) makes a cell count as adjacent to itself, eliminating valid solution cells and falsely rejecting solvable boards.
+
+By filtering boards with human deduction rules and formally proving those rules sound in Lean 4, `lean-pekopuzzle` eliminates ambiguous endgames, forced guessing, and solver bugs together.
 
 ## Quick Start
 
-Verify all Lean 4 proofs, audit axioms against `audit.expected`, build the Vite production bundle, and cross-check 30 puzzles (10 per difficulty) between the `leanfran`-generated TypeScript solver and the native Lean CLI:
+Verify all Lean 4 proofs, audit axioms against `audit.expected`, build the Vite production bundle, and cross-check 15 generated puzzles (5 per difficulty) between the `leanfran`-generated TypeScript solver and the native Lean CLI:
 
 ```bash
 nix develop -c make check
@@ -31,8 +33,8 @@ cd web && npm install && npm run dev
 
 | Metric | Naive random generator + self-adjacency bug | `lean-pekopuzzle` (Lean 4 proofs + `leanfran` TS) |
 |---|---|---|
-| Unique solution rate | ~90% (unchecked fallback admits multiple solutions) | **100% (30 / 30, guaranteed by `solveFlat_unique`)** |
-| Guess-free solvability | ~60% (false contradictions + bifurcation boards) | **100% (30 / 30; `hard` requires Lv4 Hall elimination on 10 / 10)** |
+| Unique solution rate | ~90% (unchecked fallback admits multiple solutions) | **100% (15 / 15, guaranteed by `solveFlat_unique`)** |
+| Guess-free solvability | ~60% (false contradictions + bifurcation boards) | **100% (15 / 15; `hard` requires Lv4 Hall elimination on 5 / 5)** |
 | Browser runtime code | Hand-written duplicate implementation | **Generated directly from Lean 4 via `leanfran` (Vite `index.js` 39.8 kB gzip)** |
 | Rule soundness guarantee | None (self-adjacency silently rejects valid boards) | **Universal Lean 4 theorems `step_sound` and `solveFlat_unique`** |
 
@@ -82,7 +84,7 @@ All proofs are written in pure Lean 4 (`v4.35.0`) without Mathlib and hold unive
 ### Trusted Computing Base
 
 - **Lean 4 kernel and standard axioms**: `[propext, Classical.choice, Quot.sound]` (pinned in `audit.expected`).
-- **`leanfran` transpiler and runtime (`leanfran@0.17.0`)**: Trusted for IR-to-TypeScript translation, cross-checked across 30 puzzles against the native Lean binary (`pekopuzzle-verify`) in `web/verify.ts`.
+- **`leanfran` transpiler and runtime (`leanfran@0.17.0`)**: Trusted for IR-to-TypeScript translation, cross-checked across 15 puzzles (5 per difficulty) against the native Lean binary (`pekopuzzle-verify`) in `web/verify.ts`.
 - **Board generation heuristics**: Region growth and local repair in `web/src/generator.ts` only propose candidates; uniqueness and guess-free solvability are enforced by the Lean-generated `Pekopuzzle.solveFlat`.
 
 ## Repository Structure
