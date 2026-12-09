@@ -1,0 +1,8 @@
+'Pekopuzzle.step_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Pekopuzzle.steps_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Pekopuzzle.deduction_forces_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Pekopuzzle.solved_implies_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Pekopuzzle.deduction_contradiction_unsat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Pekopuzzle.buggy_common_neighbor_unsound' depends on axioms: [propext, Quot.sound]
+'Pekopuzzle.checkActionB_sound' depends on axioms: [propext, Quot.sound]
+'Pekopuzzle.solveBoard_unique' depends on axioms: [propext, Classical.choice, Quot.sound]

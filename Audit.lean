@@ -1,0 +1,10 @@
+import Pekopuzzle
+
+#print axioms Pekopuzzle.step_sound
+#print axioms Pekopuzzle.steps_sound
+#print axioms Pekopuzzle.deduction_forces_unique
+#print axioms Pekopuzzle.solved_implies_unique
+#print axioms Pekopuzzle.deduction_contradiction_unsat
+#print axioms Pekopuzzle.buggy_common_neighbor_unsound
+#print axioms Pekopuzzle.checkActionB_sound
+#print axioms Pekopuzzle.solveBoard_unique

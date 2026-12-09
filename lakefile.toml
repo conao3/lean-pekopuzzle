@@ -1,0 +1,9 @@
+name = "pekopuzzle"
+defaultTargets = ["Pekopuzzle", "pekopuzzle-verify"]
+
+[[lean_lib]]
+name = "Pekopuzzle"
+
+[[lean_exe]]
+name = "pekopuzzle-verify"
+root = "VerifyCli"
