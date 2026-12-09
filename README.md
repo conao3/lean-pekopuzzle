@@ -1,27 +1,27 @@
-# lean-pekopuzzle | ぺこらを探せ
+# lean-pekopuzzle
 
-**Live Demo: https://pekopuzzle.conao3.com**
+[![Live Demo](https://img.shields.io/badge/demo-pekopuzzle.conao3.com-3f8fe0)](https://pekopuzzle.conao3.com)
+[![Lean 4](https://img.shields.io/badge/Lean-v4.35.0-5b6f86)](https://lean-lang.org/)
+[![License](https://img.shields.io/badge/license-Apache--2.0-4caf50)](LICENSE)
 
-1-Star Star Battle（LinkedIn Queens 互換）パズルにおいて、**複数解による運ゲーや、不健全な推論規則による誤判定を数学的に排除する** Lean 4 形式検証エンジンと、[leanfran](https://github.com/conao3/lean-leanfran) で TypeScript へ直接コンパイルして動かす 9×9 将棋盤サイズの Web デモ（『ぺこらを探せ』）です。
+A Mathlib-free Lean 4 deduction engine for 1-Star Star Battle (LinkedIn Queens) puzzles that formally eliminates ambiguous guessing boards and unsound solver rules, compiled directly to browser TypeScript with [leanfran](https://github.com/conao3/lean-leanfran) and deployed as a 9x9 web puzzle at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com).
 
-> 本リポジトリの Web デモは、カバー株式会社 [ホロライブプロダクション 二次創作ガイドライン](https://hololivepro.com/terms/) に基づく非公式・無償・広告なしのファンメイドパズルです（自作 SVG アイコンのみを使用）。先行するファンメイドパズル作品への敬意を込めて制作しています。
+## Problem
 
-## 消す痛点
+Naive 1-Star Star Battle puzzle generators produce guessing games for two distinct reasons:
 
-1-Star Star Battle パズルの生成器では、次の 2 つの問題が「理詰めで解けない運ゲー盤面」を生み出します。
+1. **Unverified multiple solutions**: Randomly partitioning a grid into colored regions yields a low uniqueness rate. Falling back to an unchecked board after hitting a retry limit leaves multiple valid placements, forcing a coin flip at the end.
+2. **Subtle unsoundness in hand-written deduction rules**: Even a small bug in a logical solver breaks uniqueness checks. For example, omitting `q ≠ p` in the common-neighbor elimination rule (Level 3) causes a cell to count as adjacent to itself, eliminating valid solution cells and falsely rejecting solvable boards.
 
-1. **ランダム生成の低唯一解率と無チェックフォールバック**: 8×8 盤面でランダムに 8 領域を塗るだけでは唯一解率が低く、試行上限に達して唯一解検証なしの盤面を出題すると複数解（当てずっぽう必須）が混入します。
-2. **推論規則のわずかな条件漏れによる不健全性**: たとえば「あるグループの残り候補すべてに 8 近傍隣接するマスを除外する」規則（Level 3）で `q ≠ p` を忘れると、隣接 2 マスに絞られた瞬間に候補自身を除外して偽の矛盾を起こします。
+## Quick Start
 
-## 1 コマンド実行
-
-Lean 4 の全定理検証、公理監査、Vite 本番ビルド、および `leanfran` コンパイル済み TypeScript ソルバーと Lean ネイティブ CLI 間の 30 盤面一致検証をまとめて実行します。
+Verify all Lean 4 proofs, audit axioms against `audit.expected`, build the Vite production bundle, and cross-check 30 puzzles (10 per difficulty) between the `leanfran`-generated TypeScript solver and the native Lean CLI:
 
 ```bash
 nix develop -c make check
 ```
 
-Web デモをローカルで確認するには次を実行します。
+Run the web demo locally:
 
 ```bash
 cd web && npm install && npm run dev
@@ -29,73 +29,85 @@ cd web && npm install && npm run dev
 
 ## Before / After
 
-| 指標 | 素朴なランダム生成 + 自己隣接バグあり | `lean-pekopuzzle`（局所修復 + Lean 4 & `leanfran` 証明済みエンジン） |
+| Metric | Naive random generator + self-adjacency bug | `lean-pekopuzzle` (Lean 4 proofs + `leanfran` TS) |
 |---|---|---|
-| 唯一解率 | 約 90%（試行上限時の無チェックフォールバックで複数解混入） | **100%（30 / 30、定理 `solveFlat_unique` で保証）** |
-| 仮定法ゼロ完全可解率 | 約 60%（自己隣接バグによる誤棄却＋背理法必須盤面の混入） | **100%（30 / 30、`hard` は 10 / 10 が Lv4 Hall 除外使用）** |
-| ブラウザ実行コード | 手書き二重実装 | **Lean 4 から `leanfran` で直接生成した TypeScript（Vite バンドル gzip 26.1 KB）** |
-| 推論規則の健全性保証 | なし（自己隣接バグが実行時に偽の矛盾を起こす） | **Lean 4 全称定理 `step_sound` / `solveFlat_unique` で保証** |
+| Unique solution rate | ~90% (unchecked fallback admits multiple solutions) | **100% (30 / 30, guaranteed by `solveFlat_unique`)** |
+| Guess-free solvability | ~60% (false contradictions + bifurcation boards) | **100% (30 / 30; `hard` requires Lv4 Hall elimination on 10 / 10)** |
+| Browser runtime code | Hand-written duplicate implementation | **Generated directly from Lean 4 via `leanfran` (Vite `index.js` 33.1 kB gzip)** |
+| Rule soundness guarantee | None (self-adjacency silently rejects valid boards) | **Universal Lean 4 theorems `step_sound` and `solveFlat_unique`** |
 
-## Web デモ『ぺこらを探せ』
+## Web Demo
 
-※ 以下は生成された仮盤面・自作 SVG テーマ（ぺこらモチーフ＆にんじんライフ）での実行画面です。
+Live at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com) (Japanese UI: *ぺこらを探せ*). The screenshots below show generated sample boards using the default SVG theme.
 
-### 初期盤面（9×9 将棋盤・9色領域）
+### Initial Board (9x9 Shogi Coordinates, 9 Regions)
 
-<img src="images/board-initial.png" width="600" alt="初期盤面" />
+<img src="images/board-initial.png" width="600" alt="Initial 9x9 puzzle board" />
 
-### 論理ヒント（飛躍ゼロ・将棋記法解説）
+### Zero-Leap Logical Hints
 
-<img src="images/board-playing-hint.png" width="600" alt="論理ヒント表示" />
+<img src="images/board-playing-hint.png" width="600" alt="Zero-leap logical hint highlighted on the board" />
 
-### クリア演出（CLEAR! スタンプ＋論理ポイント）
+### Clear Cascade & Logic Points
 
-<img src="images/board-cleared.png" width="600" alt="クリア画面" />
+<img src="images/board-cleared.png" width="600" alt="Puzzle cleared screen with score breakdown" />
 
-主な機能:
+### Key Features
 
-- **軽快な操作**: シングルタップで × 除外、ドラッグなぞりで連続 × 塗り／連続解除、ダブルタップ（PC は右クリックでも可）でぺこら配置、1 手戻す (`Z`)、未クリア途中盤面の破棄確認モーダル
-- **9×9 将棋記法の盤面座標と飛躍ゼロヒント**: 上辺 `9〜1` 筋・右辺 `一〜九` 段で位置を直感表示。Lean 4 (`findHintAction_sound`) が実盤面から飛躍ゼロの 1 手を導き、やさしい日本語で解説 (`H`)
-- **厳密な難易度 3 段階＋Web Worker 裏プリフェッチ**: 簡単（必ず Lv2 絞り込みを使用）、普通（必ず Lv3 隣り合いを使用）、難しい（必ず Lv4 組み合わせ / Hall 理論を使用）。Web Worker が裏で次問を先読み生成するため体感待ち時間ほぼゼロ
-- **論理レベル別のリアルタイム採点＆テクニック図鑑**: Lean 4 (`classifyMoveFlat` / `classifyExclude_sound`) が自力の 1 手ごとに論理レベル（Lv1〜Lv4）を採点し、累計ポイント・フローティング加点・ランク称号を保存。ポイント画面から Lv1〜Lv4 のミニ図解と Hall の結婚定理の解説を閲覧可能
-- **完全無料・スクリプトなし静的配信**: Cloudflare へ `web/cloudflare.config.ts`（`main` なし・assets-only、`Total Upload: 0.00 KiB`）でデプロイし、アクセスごとの Worker 実行ゼロで配信
+- **Fast, tactile controls**: Single tap to mark `×`, drag across cells to paint or clear `×`, double-tap or right-click to place a piece, undo (`Z`), and a confirmation modal before discarding in-progress boards.
+- **Shogi coordinates and zero-leap hints**: Hints use shogi file/rank notation (`9` to `1` across the top, `一` to `九` down the right) so positions read naturally without counting row/column indices, and the board is sized to 9x9 to match. The hint finder (`findHintAction_sound`) only returns deductions valid from the exact marks currently visible on screen (`H`).
+- **Three strict difficulty levels with Web Worker prefetch**: Every generated board is guaranteed to require its target maximum deduction level at least once (`easy`: Lv2, `normal`: Lv3, `hard`: Lv4 Hall elimination). A Web Worker pre-generates upcoming puzzles in the background for instant switching.
+- **Real-time logic scoring and technique guide**: Every player move is classified by `classifyMoveFlat` (Lv1 through Lv4) to award points and update ranks. On clearing the 9th piece, any remaining unopened cells cascade open from top-left to bottom-right for `+10pt` each. An in-game guide illustrates Lv1 through Lv4 including Hall's Marriage Theorem.
+- **Accessible visuals**: Modern pastel 9-color default theme rendered with a single SVG border overlay (no CSS border corner notches), plus a Color Universal Design (CUD) 9-color palette optimized to `min ΔE00 >= 12` under Machado-2009 Protan, Deutan, and Tritan simulations alongside toggleable geometric region patterns.
+- **Zero-cost static hosting**: Deployed to Cloudflare via `web/cloudflare.config.ts` in an assets-only configuration (`Total Upload: 0.00 KiB`), serving static files with zero Worker invocations.
 
-## Lean 4 で証明した全称定理
+## Formal Verification in Lean 4
 
-Mathlib なしの純粋 Lean 4 (`v4.35.0`) で、任意の盤面サイズ `n : Nat` と任意の領域分割 `b : Board n` に対して以下を証明しています（`Audit.lean` で `sorryAx`・`Lean.ofReduceBool` 不使用を機械検査済み）。
+All proofs are written in pure Lean 4 (`v4.35.0`) without Mathlib and hold universally for arbitrary board size `n : Nat` and arbitrary region partition `b : Board n`. `Audit.lean` verifies that all 11 audited theorems depend only on standard Lean axioms (`[propext, Classical.choice, Quot.sound]`), with neither `sorryAx` nor `Lean.ofReduceBool`.
 
-| 定理 | ファイル | 主張（全称 / 反例） |
+| Theorem | File | Statement |
 |---|---|---|
-| `step_sound` | `Pekopuzzle/Soundness.lean` | Level 1（単独確定・干渉除外）、Level 2（群包含）、Level 3（共通 8 近傍除外）、Level 4（任意 $k$ の Hall / 集合除外）の 1 ステップが、任意の有効解との整合性を保存する |
-| `steps_sound` | `Pekopuzzle/Soundness.lean` | 上記推論規則の任意の有限列が、任意の有効解との整合性を保存する |
-| `solved_implies_unique` | `Pekopuzzle/Soundness.lean` | 初期盤面から健全な推論列だけで配置 `cand` が確定し、`ValidSolution b cand` が成り立つならば、`cand` はその盤面の **唯一解** である |
-| `deduction_contradiction_unsat` | `Pekopuzzle/Soundness.lean` | 健全な推論列が矛盾（あるグループの全マス除外）に達した場合、その盤面に有効解は存在しない |
-| `buggy_common_neighbor_unsound` | `Pekopuzzle/Soundness.lean` | Level 3 で `q ≠ p` を欠落させたバグ版規則 (`isAdjacentBuggy`) が、正当な 4×4 盤面と解に対して整合性を破壊する反例を構成して証明 |
-| `checkActionB_sound` | `Pekopuzzle/Solver.lean` | 実行可能 Boolean 検証器 `checkActionB` の通過が `Step` 命題を含意する |
-| `solveBoard_unique` | `Pekopuzzle/Solver.lean` | `Array CellMark` ベースの O(1) 実行可能ソルバー `solveBoard` が `some cand` を返せば、`HasUniqueSolution b cand` が成り立つ |
-| `solveFlat_unique` | `Pekopuzzle/Api.lean` | `leanfran` がブラウザ向けに公開する `solveFlat` が `solved = true` を返せば、その盤面に唯一解が存在する |
-| `findHintAction_sound` | `Pekopuzzle/Api.lean` | ヒント関数 `findHintAction` が返す 1 手は、実盤面 `st` からの飛躍ない厳密な健全ステップ `Step` である |
-| `classifyExclude_sound` | `Pekopuzzle/Api.lean` | プレイヤーの × 採点関数 `classifyExclude` が正のレベル（Lv1〜4）を付与したとき、その × は厳密な健全ステップ `Step` である |
+| `step_sound` | `Pekopuzzle/Soundness.lean` | Any single Level 1 (forced cell / interference), Level 2 (group confinement), Level 3 (common 8-neighbor), or Level 4 (arbitrary-$k$ Hall) step preserves compatibility with every valid solution. |
+| `steps_sound` | `Pekopuzzle/Soundness.lean` | Any finite sequence of sound deduction steps preserves compatibility. |
+| `deduction_forces_unique` | `Pekopuzzle/Soundness.lean` | A sound deduction sequence that fixes a complete placement rules out all other valid solutions. |
+| `solved_implies_unique` | `Pekopuzzle/Soundness.lean` | If sound deductions from the initial board determine a valid solution `cand`, then `cand` is the **unique** solution. |
+| `deduction_contradiction_unsat` | `Pekopuzzle/Soundness.lean` | If sound deductions eliminate every cell in a group, no valid solution exists. |
+| `buggy_common_neighbor_unsound` | `Pekopuzzle/Soundness.lean` | Constructive 4x4 counterexample proving that omitting `q ≠ p` (`isAdjacentBuggy`) in Level 3 destroys soundness. |
+| `checkActionB_sound` | `Pekopuzzle/Solver.lean` | Passing the executable Boolean checker `checkActionB` implies the propositional `Step` relation. |
+| `solveBoard_unique` | `Pekopuzzle/Solver.lean` | If the `Array CellMark` solver `solveBoard` returns `some cand`, then `HasUniqueSolution b cand` holds. |
+| `solveFlat_unique` | `Pekopuzzle/Api.lean` | If the `leanfran`-exported `solveFlat` returns `solved = true`, the board has a unique solution. |
+| `findHintAction_sound` | `Pekopuzzle/Api.lean` | Every hint returned by `findHintAction` is a valid single-step deduction from the current visible board state. |
+| `classifyExclude_sound` | `Pekopuzzle/Api.lean` | Whenever `classifyExclude` assigns a positive logic level (Lv1 through Lv4) to a player's `×` mark, that elimination is a sound `Step`. |
 
-### 証明外で信頼する要素
+### Trusted Computing Base
 
-- **Lean 4 カーネルと標準公理**: `[propext, Classical.choice, Quot.sound]`（`audit.expected` で固定）。
-- **`leanfran` トランスパイラとランタイム (`leanfran@0.17.0`)**: Lean 4 IR から TypeScript への変換は TCB として信頼し、`web/verify.ts` で 30 盤面（easy / normal / hard 各 10 盤面）について `leanfran` 生成 TS と Lean ネイティブ C バイナリ (`pekopuzzle-verify`) の完全一致を検証しています。
-- **盤面生成ヒューリスティック**: `web/src/generator.ts` の領域成長と別解ガイド付き局所修復は高速探索用であり、最終的な唯一解・仮定法ゼロ可解性は `leanfran` 生成の `Pekopuzzle.solveFlat` 側で保証します。
+- **Lean 4 kernel and standard axioms**: `[propext, Classical.choice, Quot.sound]` (pinned in `audit.expected`).
+- **`leanfran` transpiler and runtime (`leanfran@0.17.0`)**: Trusted for IR-to-TypeScript translation, cross-checked across 30 puzzles against the native Lean binary (`pekopuzzle-verify`) in `web/verify.ts`.
+- **Board generation heuristics**: Region growth and local repair in `web/src/generator.ts` only propose candidates; uniqueness and guess-free solvability are enforced by the Lean-generated `Pekopuzzle.solveFlat`.
 
-## ディレクトリ構成
+## Repository Structure
 
-- `Pekopuzzle/Model.lean`: 盤面・解・厳密 8 近傍 (`isAdjacent`)・バグ版隣接 (`isAdjacentBuggy`)・グループ定義
-- `Pekopuzzle/State.lean`: 推論状態 (`CellMark`, `BoardState`) と解との整合性 (`Compatible`)
-- `Pekopuzzle/Rules.lean`: Level 1〜4 推論ステップ `Step` とバグ版 `BuggyCommonNeighborStep`
-- `Pekopuzzle/Soundness.lean`: 健全性定理・鳩の巣補題による Hall 除外証明・唯一解の系・反例定理
-- `Pekopuzzle/Solver.lean`: `Array CellMark` ベースの検証器付き実行可能ソルバー `solveBoard` と `solveBoard_unique`
-- `Pekopuzzle/Api.lean`: `leanfran` 公開 API (`solveFlat`, `findHintFlat`, `isValidSolutionFlat`) と `solveFlat_unique`
-- `leanfran.toml`: `Pekopuzzle.Api` → `web/src/_lean/Pekopuzzle/Api.ts` 生成設定
-- `VerifyCli.lean`: Lean ネイティブ検証 CLI (`pekopuzzle-verify`)
-- `Audit.lean` / `audit.expected`: 使用公理の機械監査
-- `web/`: Vite + TypeScript Web デモ（`src/_lean/Pekopuzzle/Api.ts`, `src/generator.ts`, `src/icons.ts`, `src/main.ts`, `src/styles.css`, `cloudflare.config.ts`, `verify.ts`）
+- `Pekopuzzle/Model.lean`: Board representation, valid solutions, strict 8-adjacency (`isAdjacent`), buggy adjacency (`isAdjacentBuggy`), and groups
+- `Pekopuzzle/State.lean`: Deduction board state (`CellMark`, `BoardState`) and solution compatibility (`Compatible`)
+- `Pekopuzzle/Rules.lean`: Level 1 through Level 4 deduction rules (`Step`) and buggy Level 3 rule (`BuggyCommonNeighborStep`)
+- `Pekopuzzle/Soundness.lean`: Soundness theorems, Pigeonhole/Hall elimination proofs, uniqueness corollaries, and the 4x4 counterexample
+- `Pekopuzzle/Solver.lean`: `Array CellMark` executable solver with verified action checker (`solveBoard`, `solveBoard_unique`)
+- `Pekopuzzle/Api.lean`: Flat array API exported via `leanfran` (`solveFlat`, `findHintFlat`, `classifyMoveFlat`, `isValidSolutionFlat`)
+- `leanfran.toml`: Code generation config (`Pekopuzzle.Api` -> `web/src/_lean/Pekopuzzle/Api.ts`)
+- `VerifyCli.lean`: Native Lean verification CLI (`pekopuzzle-verify`)
+- `Audit.lean` / `audit.expected`: Automated axiom audit
+- `web/`: Vite + TypeScript web application (`src/`, `public/`, `cloudflare.config.ts`, `verify.ts`)
 
-## ライセンス
+## Name
+
+`lean-pekopuzzle` combines `lean-` (the Lean 4 formal verification engine) with `pekopuzzle` (the Pekora-themed logic puzzle web demo).
+
+## Derivative Work Notice & Guidelines
+
+The web demo in this repository is an unofficial, free, ad-free fan-made puzzle created in accordance with Cover Corp.'s [hololive production Derivative Works Guidelines](https://hololivepro.com/en/terms/) ([日本語版](https://hololivepro.com/terms/)). All in-game icons and graphics are provided as SVG assets.
+
+This project was created with respect for and inspiration from [the prior fan-made puzzle by @kutudendosi](https://x.com/kutudendosi/status/2130149941792432480).
+
+## License
 
 Apache-2.0
