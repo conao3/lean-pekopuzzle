@@ -29,6 +29,23 @@ Run the web demo locally:
 cd web && npm install && npm run dev
 ```
 
+### Native Verification CLI (`VerifyCli.lean`)
+
+`VerifyCli.lean` builds the native Lean executable `.lake/build/bin/pekopuzzle-verify`, which `web/verify.ts` uses to differential-test the `leanfran`-generated TypeScript solver against Lean's native C backend.
+
+Build the binary and pass one puzzle per line on stdin as `<size> <maxLevel> <n*n space-separated region IDs (row-major, 0..n-1)>`:
+
+```bash
+lake build pekopuzzle-verify
+printf '4 2 2 0 1 1 2 3 1 1 2 3 3 3 2 3 3 3\n' | .lake/build/bin/pekopuzzle-verify
+```
+
+Each line outputs a JSON object containing `solved`, `maxLevelUsed`, `steps`, `solution` (column index per row, or `null`), and the full deduction `trace` (abbreviated below):
+
+```text
+{"solved":true,"maxLevelUsed":1,"steps":16,"solution":[1,3,0,2],"trace":[{"level":1,"rule":"placeSingle","group":"G0","target":[0,1]}, ...]}
+```
+
 ## Before / After
 
 | Metric | Naive random generator + self-adjacency bug | `lean-pekopuzzle` (Lean 4 proofs + `leanfran` TS) |
