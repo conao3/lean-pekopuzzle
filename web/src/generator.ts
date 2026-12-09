@@ -25,17 +25,17 @@ export interface RegionMeta {
 
 export type ColorTheme = "pastel" | "cud";
 
-// Default cute pastel 9-color palette
+// Default modern airy pastel 9-color palette
 export const PASTEL_REGIONS: readonly RegionMeta[] = [
-  { id: 0, code: "R", name: "赤", color: "#f28b82" },
-  { id: 1, code: "O", name: "オレンジ", color: "#fbbc74" },
-  { id: 2, code: "Y", name: "きいろ", color: "#fde277" },
-  { id: 3, code: "L", name: "きみどり", color: "#b6df85" },
-  { id: 4, code: "G", name: "みどり", color: "#7fd4c4" },
-  { id: 5, code: "C", name: "みずいろ", color: "#8ccdf8" },
-  { id: 6, code: "B", name: "あおむらさき", color: "#a5b0f5" },
-  { id: 7, code: "V", name: "むらさき", color: "#d7a4f2" },
-  { id: 8, code: "P", name: "ピンク", color: "#f7b2d1" },
+  { id: 0, code: "R", name: "赤", color: "#f7b2ad" },
+  { id: 1, code: "O", name: "オレンジ", color: "#fcd1a1" },
+  { id: 2, code: "Y", name: "きいろ", color: "#faeaa0" },
+  { id: 3, code: "L", name: "きみどり", color: "#cde9a8" },
+  { id: 4, code: "G", name: "みどり", color: "#a6e3d3" },
+  { id: 5, code: "C", name: "みずいろ", color: "#b0defa" },
+  { id: 6, code: "B", name: "あおむらさき", color: "#bfc9fa" },
+  { id: 7, code: "V", name: "むらさき", color: "#e1bcf7" },
+  { id: 8, code: "P", name: "ピンク", color: "#fbcbe0" },
 ];
 
 // Color Universal Design (CUD) 9-color palette optimized across Normal / P / D / T vision

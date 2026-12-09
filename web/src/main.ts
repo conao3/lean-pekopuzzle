@@ -709,23 +709,34 @@ function openProofModal(): void {
     const lv = Number(act.level);
     counts[lv] = (counts[lv] || 0) + 1;
   }
-  const breakdown = [1, 2, 3, 4]
-    .filter((lv) => counts[lv] > 0)
-    .map((lv) => `Lv${lv} × ${counts[lv]}`)
-    .join(" · ");
-  summaryEl.textContent = `${DIFFICULTY_CONFIG[currentDifficulty].label} · 全 ${puzzle.trace.length} ステップ（${breakdown}）。Lean 4 で検証した、あてずっぽうなしの解き筋です。`;
+  summaryEl.innerHTML = "";
+  const summaryText = document.createElement("div");
+  summaryText.textContent = `${DIFFICULTY_CONFIG[currentDifficulty].label} · 全 ${puzzle.trace.length} ステップ。Lean 4 で検証した、あてずっぽうなしの解き筋です。`;
+  summaryEl.appendChild(summaryText);
+
+  const chipRow = document.createElement("div");
+  chipRow.className = "proof-summary-chips";
+  for (const lv of [1, 2, 3, 4]) {
+    if (!counts[lv]) continue;
+    const chip = document.createElement("span");
+    chip.className = `proof-level lv${lv}`;
+    chip.textContent = `Lv${lv} × ${counts[lv]}`;
+    chipRow.appendChild(chip);
+  }
+  summaryEl.appendChild(chipRow);
 
   listEl.innerHTML = "";
   for (const act of puzzle.trace) {
     const li = document.createElement("li");
     const view = describeAction(act, puzzle.regionGrid);
     const lv = document.createElement("span");
-    lv.className = "proof-level";
+    lv.className = `proof-level lv${view.level ?? 1}`;
     lv.textContent = `Lv${view.level}`;
     li.appendChild(lv);
     li.appendChild(document.createTextNode(view.message));
     listEl.appendChild(li);
   }
+  listEl.scrollTop = 0;
   document.getElementById("proofModal")!.classList.add("open");
 }
 
@@ -816,6 +827,7 @@ function render(): void {
   if (activeHint) {
     const view = describeHint(activeHint, puzzle.regionGrid);
     hintTextEl.textContent = view.message;
+    hintPillEl.className = view.level !== null ? `hint-pill lv${view.level}` : "hint-pill";
     hintPillEl.textContent = view.tag;
     if (view.level !== null) {
       const lv = document.createElement("span");
