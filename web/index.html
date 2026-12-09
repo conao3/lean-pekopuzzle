@@ -33,7 +33,7 @@
       <div class="pill-box" aria-label="残りのぺこら">
         <span id="pillPekoraIcon" class="pill-pekora-icon"></span>
         <span class="status-label">あと</span>
-        <span id="pekoraCountDisplay" class="pill-count">8人</span>
+        <span id="pekoraCountDisplay" class="pill-count">9人</span>
       </div>
       <div class="pill-box" id="livesPill" aria-label="残りライフ">
         <span id="livesList" class="lives-list"></span>
@@ -53,7 +53,7 @@
     <main class="board-card">
       <div class="board-frame">
         <div class="coord-cols" aria-hidden="true">
-          <span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+          <span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
         </div>
         <div class="coord-corner" aria-hidden="true"></div>
         <div class="board-stage">
@@ -62,9 +62,12 @@
           <div id="clearStampOverlay" class="clear-stamp-overlay" aria-hidden="true">
             <div id="clearStampBadge" class="clear-stamp-badge"></div>
           </div>
+          <div id="loadingOverlay" class="loading-overlay" aria-live="polite">
+            <div class="loading-chip"><span class="loading-spinner" aria-hidden="true"></span>問題を用意しています…</div>
+          </div>
         </div>
         <div class="coord-rows" aria-hidden="true">
-          <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>七</span><span>八</span>
+          <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>七</span><span>八</span><span>九</span>
         </div>
       </div>
     </main>
@@ -188,15 +191,102 @@
         <div class="stats-kpi"><span class="stats-kpi-label">連続クリア</span><strong id="statsStreak">0</strong></div>
         <div class="stats-kpi"><span class="stats-kpi-label">最高連続</span><strong id="statsBestStreak">0</strong></div>
       </div>
-      <div class="stats-levels-title">使った論理のレベル</div>
+      <div class="stats-levels-title">使った論理のレベル（タップで解説）</div>
       <div class="stats-levels-grid">
-        <div class="stats-lv-chip"><span>Lv1 基本</span><strong id="statsLv1">0</strong></div>
-        <div class="stats-lv-chip"><span>Lv2 しぼりこみ</span><strong id="statsLv2">0</strong></div>
-        <div class="stats-lv-chip"><span>Lv3 となり合い</span><strong id="statsLv3">0</strong></div>
-        <div class="stats-lv-chip"><span>Lv4 組み合わせ</span><strong id="statsLv4">0</strong></div>
+        <button type="button" class="stats-lv-chip" data-guide-lv="1"><span>Lv1 基本</span><strong id="statsLv1">0</strong></button>
+        <button type="button" class="stats-lv-chip" data-guide-lv="2"><span>Lv2 しぼりこみ</span><strong id="statsLv2">0</strong></button>
+        <button type="button" class="stats-lv-chip" data-guide-lv="3"><span>Lv3 となり合い</span><strong id="statsLv3">0</strong></button>
+        <button type="button" class="stats-lv-chip" data-guide-lv="4"><span>Lv4 組み合わせ</span><strong id="statsLv4">0</strong></button>
       </div>
+      <button id="openLogicGuideBtn" class="modal-btn">論理の例と Hall 理論を見る</button>
       <p class="howto-note">高度な論理を使うほど高ポイント。ヒントを使わずに解くとボーナスがつきます。</p>
       <button id="statsCloseBtn" class="modal-btn primary">とじる</button>
+    </div>
+  </div>
+
+  <div id="logicGuideModal" class="modal-backdrop">
+    <div class="modal-card guide-modal-card">
+      <div class="modal-title">論理のテクニック図鑑</div>
+      <p class="guide-intro">各難易度では、その最大レベルの論理が必ず1回以上登場します。自力で使うとレベルに応じた論理ポイントが貯まります。</p>
+
+      <section class="guide-section" id="guideLv1">
+        <div class="guide-head">
+          <span class="guide-badge lv1">Lv1 基本</span>
+          <span class="guide-pts">× +1pt / 確定 +5pt</span>
+        </div>
+        <div class="guide-body">
+          <div class="guide-mini g3" aria-hidden="true">
+            <span class="gm-x">×</span><span class="gm-x">×</span><span class="gm-x">×</span>
+            <span class="gm-x">×</span><span class="gm-peko">★</span><span class="gm-x">×</span>
+            <span class="gm-x">×</span><span class="gm-x">×</span><span class="gm-x">×</span>
+          </div>
+          <p class="guide-desc">ぺこらを置いた段・筋・色エリア・周囲8マスに × をつけます。エリアや段・筋で空きが <strong>1マスだけ</strong> になったら確定です。</p>
+        </div>
+      </section>
+
+      <section class="guide-section" id="guideLv2">
+        <div class="guide-head">
+          <span class="guide-badge lv2">Lv2 しぼりこみ</span>
+          <span class="guide-pts">× +5pt / 先読み +15pt</span>
+        </div>
+        <div class="guide-body">
+          <div class="guide-mini g4" aria-hidden="true">
+            <span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span>
+            <span class="gm-c1"></span><span class="gm-c1"></span><span class="gm-cut">×</span><span class="gm-cut">×</span>
+            <span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span>
+            <span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span>
+          </div>
+          <p class="guide-desc">ある色エリアの空きマスがすべて <strong>同じ段（または筋）</strong> にあるとき、その段のぺこらは必ずその色に入ります。よって同じ段の他色は × にできます。</p>
+        </div>
+      </section>
+
+      <section class="guide-section" id="guideLv3">
+        <div class="guide-head">
+          <span class="guide-badge lv3">Lv3 となり合い</span>
+          <span class="guide-pts">× +15pt / 先読み +30pt</span>
+        </div>
+        <div class="guide-body">
+          <div class="guide-mini g4" aria-hidden="true">
+            <span class="gm-dim"></span><span class="gm-cut">×</span><span class="gm-dim"></span><span class="gm-dim"></span>
+            <span class="gm-c2">○</span><span class="gm-dim"></span><span class="gm-c2">○</span><span class="gm-dim"></span>
+            <span class="gm-dim"></span><span class="gm-cut">×</span><span class="gm-dim"></span><span class="gm-dim"></span>
+            <span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span>
+          </div>
+          <p class="guide-desc">ある色エリアの候補（○）の <strong>どれを選んでも隣り合うマス</strong> には置けません。そこに置くとそのエリアにぺこらが1人も置けなくなるため × です。</p>
+        </div>
+      </section>
+
+      <section class="guide-section" id="guideLv4">
+        <div class="guide-head">
+          <span class="guide-badge lv4">Lv4 組み合わせ（Hall 理論）</span>
+          <span class="guide-pts">× +40pt / 一撃 +60pt</span>
+        </div>
+        <div class="guide-body">
+          <div class="guide-mini g4" aria-hidden="true">
+            <span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span>
+            <span class="gm-c1"></span><span class="gm-c3"></span><span class="gm-cut">×</span><span class="gm-cut">×</span>
+            <span class="gm-c1"></span><span class="gm-c3"></span><span class="gm-cut">×</span><span class="gm-cut">×</span>
+            <span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span><span class="gm-dim"></span>
+          </div>
+          <p class="guide-desc"><strong>2つの色エリア</strong> の候補が <strong>2つの段</strong> だけに収まっているとき、その2人で2段が満員になります。よって同じ2段の他色はまとめて × にできます（3色×3段なども同様）。</p>
+        </div>
+        <div class="hall-box">
+          <div class="hall-title">Hall（ホール）って何？</div>
+          <p class="hall-text">数学の <strong>ホールの結婚定理（Hall's Marriage Theorem）</strong> に由来する考え方です。「k 個のグループに 1 人ずつ選ぶとき、もし全員の候補が k 個の枠に収まっていたら、その k 枠は完全に埋まり他のグループは入れない」という鳩の巣の原理の応用で、パズルで仮定法なしに難問を解く切り札になります。</p>
+        </div>
+      </section>
+
+      <button id="logicGuideBackBtn" class="modal-btn">論理ポイントへもどる</button>
+      <button id="logicGuideCloseBtn" class="modal-btn primary">とじる</button>
+    </div>
+  </div>
+
+  <div id="confirmModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div id="confirmTitle" class="modal-title">新しい問題にしますか？</div>
+      <p id="confirmText" class="howto-note">とちゅうの盤面はリセットされます。累計ポイントはそのまま残ります。</p>
+      <button id="confirmOkBtn" class="modal-btn primary">新しい問題へ</button>
+      <button id="confirmCancelBtn" class="modal-btn ghost">このまま続ける</button>
     </div>
   </div>
 

@@ -6,7 +6,6 @@ import {
   PLACED,
   EXCLUDED,
   DIFFICULTY_CONFIG,
-  generateVerifiedPuzzle,
   findHumanHint,
   classifyPlayerMove,
   computeClearBonus,
@@ -18,6 +17,7 @@ import {
   type HumanHint,
   type PlayerProgress,
 } from "./generator.ts";
+import { PuzzlePool } from "./puzzlePool.ts";
 import { createPekoraSvg, createCarrotSvg, createClearStampSvg } from "./icons.ts";
 import { describeHint, describeAction } from "./hints.ts";
 
@@ -25,7 +25,11 @@ const MAX_LIVES = 3;
 const DOUBLE_TAP_MS = 230;
 
 let currentDifficulty: Difficulty = "normal";
-let puzzle: VerifiedPuzzle;
+let puzzle: VerifiedPuzzle | null = null;
+const puzzlePool = new PuzzlePool();
+let loadSeq = 0;
+let isLoadingPuzzle = false;
+let pendingConfirmAction: (() => void) | null = null;
 let stateGrid: number[][] = [];
 let wrongFlashGrid: boolean[][] = [];
 let lives = MAX_LIVES;
@@ -68,6 +72,7 @@ const undoBtnEl = document.getElementById("undoBtn") as HTMLButtonElement;
 const scorePillBtnEl = document.getElementById("scorePillBtn") as HTMLButtonElement;
 const scoreDisplayEl = document.getElementById("scoreDisplay") as HTMLSpanElement;
 const floatLayerEl = document.getElementById("floatLayer") as HTMLDivElement;
+const loadingOverlayEl = document.getElementById("loadingOverlay") as HTMLDivElement;
 
 function initStaticIcons(): void {
   const pillIcon = document.getElementById("pillPekoraIcon") as HTMLSpanElement;
@@ -134,20 +139,39 @@ function countPlaced(): number {
 }
 
 function checkCleared(): boolean {
+  if (!puzzle) return false;
   for (let r = 0; r < SIZE; r++) {
     if (stateGrid[r][puzzle.solutionCols[r]] !== PLACED) return false;
   }
   return countPlaced() === SIZE;
 }
 
-function startNewPuzzle(diff: Difficulty = currentDifficulty): void {
+async function startNewPuzzle(diff: Difficulty = currentDifficulty): Promise<void> {
+  const seq = ++loadSeq;
   currentDifficulty = diff;
   updateDifficultyTabs();
   clearPendingTap();
   activeHint = null;
-  puzzle = generateVerifiedPuzzle(currentDifficulty);
+
+  const needsWait = !puzzlePool.hasCached(diff);
+  if (needsWait) {
+    isLoadingPuzzle = true;
+    loadingOverlayEl.classList.add("active");
+    if (!puzzle) {
+      statusEl.className = "message-banner playing";
+      statusEl.textContent = `${DIFFICULTY_CONFIG[diff].label}の問題を用意しています…`;
+    }
+  }
+
+  const nextPuzzle = await puzzlePool.take(diff);
+  if (seq !== loadSeq) return;
+
+  isLoadingPuzzle = false;
+  loadingOverlayEl.classList.remove("active");
+  puzzle = nextPuzzle;
   retryCurrentPuzzle();
   proofBadgeEl.textContent = `いまの問題：全 ${puzzle.trace.length} ステップ · 最大 Lv${puzzle.maxLevelUsed}`;
+  puzzlePool.warmAll(diff);
 }
 
 function updateScorePill(bump = false): void {
@@ -165,8 +189,10 @@ function showFloatingPoints(r: number, c: number, points: number, label: string,
   if (level === 3) el.classList.add("lv3");
   if (level >= 4) el.classList.add("lv4");
   el.textContent = label ? `+${points}pt ${label}` : `+${points}pt`;
-  el.style.left = `${((c + 0.5) / SIZE) * 100}%`;
-  el.style.top = `${((r + 0.5) / SIZE) * 100}%`;
+  const rawLeft = ((c + 0.5) / SIZE) * 100;
+  const rawTop = ((r + 0.5) / SIZE) * 100;
+  el.style.left = `${Math.min(80, Math.max(20, rawLeft))}%`;
+  el.style.top = `${Math.max(12, rawTop)}%`;
   floatLayerEl.appendChild(el);
   setTimeout(() => el.remove(), 1100);
 }
@@ -179,7 +205,7 @@ function awardMovePoints(
   showFloatForLv1 = false,
 ): void {
   const scoreKey = `${mark}:${r},${c}`;
-  if (scoredCells.has(scoreKey)) return;
+  if (!puzzle || scoredCells.has(scoreKey)) return;
   const award = classifyPlayerMove(puzzle.flatRegions, prevState, r, c, mark);
   if (award.points <= 0 || award.level < 1 || award.level > 4) return;
 
@@ -257,7 +283,7 @@ function retryCurrentPuzzle(): void {
 }
 
 function togglePekoraAt(r: number, c: number): void {
-  if (gameOver || isCleared) return;
+  if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
   activeHint = null;
 
   if (stateGrid[r][c] === PLACED) {
@@ -296,7 +322,7 @@ function togglePekoraAt(r: number, c: number): void {
 }
 
 function toggleExcludeAt(r: number, c: number): void {
-  if (gameOver || isCleared) return;
+  if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
   if (stateGrid[r][c] === PLACED) return;
   activeHint = null;
   const prevState = stateGrid.map((row) => row.slice());
@@ -376,7 +402,7 @@ function getCellFromPoint(clientX: number, clientY: number): { r: number; c: num
 }
 
 function requestHint(): void {
-  if (gameOver || isCleared) return;
+  if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
   const hint = findHumanHint(puzzle.regionGrid, puzzle.flatRegions, stateGrid, puzzle.solutionCols);
   if (!hint) return;
   hintsUsedInPuzzle += 1;
@@ -406,6 +432,38 @@ function applyActiveHint(): void {
   render();
 }
 
+function hasUnsavedProgress(): boolean {
+  if (!puzzle || isCleared || gameOver) return false;
+  if (lives < MAX_LIVES) return true;
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      if (stateGrid[r][c] !== UNKNOWN) return true;
+    }
+  }
+  return false;
+}
+
+function requestNewPuzzleWithConfirm(diff: Difficulty = currentDifficulty): void {
+  if (isLoadingPuzzle) return;
+  if (!hasUnsavedProgress()) {
+    void startNewPuzzle(diff);
+    return;
+  }
+  const titleEl = document.getElementById("confirmTitle")!;
+  const okBtn = document.getElementById("confirmOkBtn")!;
+  if (diff !== currentDifficulty) {
+    titleEl.textContent = `「${DIFFICULTY_CONFIG[diff].label}」に変えますか？`;
+    okBtn.textContent = "変える";
+  } else {
+    titleEl.textContent = "新しい問題にしますか？";
+    okBtn.textContent = "新しい問題へ";
+  }
+  pendingConfirmAction = () => {
+    void startNewPuzzle(diff);
+  };
+  confirmModal.classList.add("open");
+}
+
 function updateDifficultyTabs(): void {
   document.querySelectorAll<HTMLButtonElement>(".diff-tab").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.diff === currentDifficulty);
@@ -413,6 +471,7 @@ function updateDifficultyTabs(): void {
 }
 
 function openProofModal(): void {
+  if (!puzzle) return;
   const summaryEl = document.getElementById("proofSummary") as HTMLDivElement;
   const listEl = document.getElementById("proofList") as HTMLOListElement;
   const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
@@ -441,6 +500,7 @@ function openProofModal(): void {
 }
 
 function render(): void {
+  if (!puzzle) return;
   const hintGroupSet = new Set<string>();
   let hintTargetKey: string | null = null;
   if (activeHint) {
@@ -637,10 +697,14 @@ document.getElementById("hintCloseBtn")!.onclick = () => {
   activeHint = null;
   render();
 };
-document.getElementById("newPuzzleBtn")!.onclick = () => startNewPuzzle(currentDifficulty);
+document.getElementById("newPuzzleBtn")!.onclick = () => requestNewPuzzleWithConfirm(currentDifficulty);
 
 document.querySelectorAll<HTMLButtonElement>(".diff-tab").forEach((btn) => {
-  btn.onclick = () => startNewPuzzle((btn.dataset.diff as Difficulty) || "normal");
+  btn.onclick = () => {
+    const nextDiff = (btn.dataset.diff as Difficulty) || "normal";
+    if (nextDiff === currentDifficulty) return;
+    requestNewPuzzleWithConfirm(nextDiff);
+  };
 });
 
 const tutorialModal = document.getElementById("tutorialModal") as HTMLDivElement;
@@ -648,6 +712,40 @@ const menuModal = document.getElementById("menuModal") as HTMLDivElement;
 const proofModal = document.getElementById("proofModal") as HTMLDivElement;
 const aboutModal = document.getElementById("aboutModal") as HTMLDivElement;
 const statsModal = document.getElementById("statsModal") as HTMLDivElement;
+const confirmModal = document.getElementById("confirmModal") as HTMLDivElement;
+const logicGuideModal = document.getElementById("logicGuideModal") as HTMLDivElement;
+
+function openLogicGuide(focusLv?: number): void {
+  statsModal.classList.remove("open");
+  logicGuideModal.classList.add("open");
+  if (focusLv) {
+    const sec = document.getElementById(`guideLv${focusLv}`);
+    sec?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+}
+
+document.getElementById("openLogicGuideBtn")!.onclick = () => openLogicGuide();
+document.getElementById("logicGuideBackBtn")!.onclick = () => {
+  logicGuideModal.classList.remove("open");
+  openStatsModal();
+};
+document.getElementById("logicGuideCloseBtn")!.onclick = () =>
+  logicGuideModal.classList.remove("open");
+
+document.querySelectorAll<HTMLButtonElement>(".stats-lv-chip[data-guide-lv]").forEach((btn) => {
+  btn.onclick = () => openLogicGuide(Number(btn.dataset.guideLv));
+});
+
+document.getElementById("confirmOkBtn")!.onclick = () => {
+  confirmModal.classList.remove("open");
+  const action = pendingConfirmAction;
+  pendingConfirmAction = null;
+  if (action) action();
+};
+document.getElementById("confirmCancelBtn")!.onclick = () => {
+  pendingConfirmAction = null;
+  confirmModal.classList.remove("open");
+};
 
 scorePillBtnEl.onclick = () => openStatsModal();
 document.getElementById("menuStatsBtn")!.onclick = () => {
@@ -661,7 +759,7 @@ document.getElementById("menuBtn")!.onclick = () => menuModal.classList.add("ope
 document.getElementById("menuCloseBtn")!.onclick = () => menuModal.classList.remove("open");
 document.getElementById("menuNewBtn")!.onclick = () => {
   menuModal.classList.remove("open");
-  startNewPuzzle(currentDifficulty);
+  requestNewPuzzleWithConfirm(currentDifficulty);
 };
 document.getElementById("menuRetryBtn")!.onclick = () => {
   menuModal.classList.remove("open");
@@ -688,16 +786,27 @@ document.getElementById("aboutProofBtn")!.onclick = () => {
 document.getElementById("closeTutorialBtn")!.onclick = () => tutorialModal.classList.remove("open");
 document.getElementById("proofCloseBtn")!.onclick = () => proofModal.classList.remove("open");
 
-for (const modal of [tutorialModal, menuModal, proofModal, aboutModal, statsModal]) {
+for (const modal of [
+  tutorialModal,
+  menuModal,
+  proofModal,
+  aboutModal,
+  statsModal,
+  confirmModal,
+  logicGuideModal,
+]) {
   modal.addEventListener("click", (e) => {
-    if (e.target === modal) modal.classList.remove("open");
+    if (e.target === modal) {
+      modal.classList.remove("open");
+      if (modal === confirmModal) pendingConfirmAction = null;
+    }
   });
 }
 
 declare global {
   interface Window {
     __pekopuzzle: {
-      getPuzzle: () => VerifiedPuzzle;
+      getPuzzle: () => VerifiedPuzzle | null;
       getState: () => {
         difficulty: Difficulty;
         lives: number;
@@ -707,8 +816,9 @@ declare global {
         hasHint: boolean;
         totalPoints: number;
         rankTitle: string;
+        isLoading: boolean;
       };
-      startNewPuzzle: (diff?: Difficulty) => void;
+      startNewPuzzle: (diff?: Difficulty) => Promise<void>;
       requestHint: () => void;
       applyActiveHint: () => void;
     };
@@ -726,6 +836,7 @@ window.__pekopuzzle = {
     hasHint: Boolean(activeHint),
     totalPoints: progress.totalPoints,
     rankTitle: getRankInfo(progress.totalPoints).title,
+    isLoading: isLoadingPuzzle,
   }),
   startNewPuzzle,
   requestHint,
@@ -733,4 +844,5 @@ window.__pekopuzzle = {
 };
 
 initStaticIcons();
-startNewPuzzle("normal");
+updateScorePill(false);
+void startNewPuzzle("normal");

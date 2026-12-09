@@ -8,7 +8,7 @@ import {
   type Pekopuzzle_ApiGroup,
 } from "./_lean/Pekopuzzle/Api.ts";
 
-export const SIZE = 8;
+export const SIZE = 9;
 
 export const UNKNOWN = 0;
 export const PLACED = 1;
@@ -32,15 +32,16 @@ export const REGION_META: readonly RegionMeta[] = [
   { id: 5, code: "C", name: "みずいろ", color: "#8ccdf8" },
   { id: 6, code: "B", name: "あおむらさき", color: "#a5b0f5" },
   { id: 7, code: "V", name: "むらさき", color: "#d7a4f2" },
+  { id: 8, code: "P", name: "ピンク", color: "#f7b2d1" },
 ];
 
 export const DIFFICULTY_CONFIG: Record<
   Difficulty,
-  { label: string; maxLevel: number; minLevel: number }
+  { label: string; targetLevel: number; maxLevel: number }
 > = {
-  easy: { label: "かんたん", maxLevel: 2, minLevel: 1 },
-  normal: { label: "ふつう", maxLevel: 3, minLevel: 2 },
-  hard: { label: "むずかしい", maxLevel: 4, minLevel: 3 },
+  easy: { label: "かんたん", targetLevel: 2, maxLevel: 2 },
+  normal: { label: "ふつう", targetLevel: 3, maxLevel: 3 },
+  hard: { label: "むずかしい", targetLevel: 4, maxLevel: 4 },
 };
 
 export interface VerifiedPuzzle {
@@ -60,7 +61,7 @@ export interface HumanHint {
   message: string;
 }
 
-const DAN_KANJI = ["一", "二", "三", "四", "五", "六", "七", "八"] as const;
+const DAN_KANJI = ["一", "二", "三", "四", "五", "六", "七", "八", "九"] as const;
 
 export function colToSuji(c: number, n = SIZE): number {
   return n - c;
@@ -232,9 +233,9 @@ function generateValidSolution(n = SIZE): number[] {
 function generateConnectedRegions(n: number, solCols: number[]): number[][] {
   const grid = Array.from({ length: n }, () => Array<number>(n).fill(-1));
   const regOrder = shuffle([...Array(n).keys()]);
-  const caps = shuffle([2, 3, 4, 6, 8, 10, 13, 18]);
+  const caps = shuffle([2, 3, 4, 6, 8, 10, 12, 15, 21]);
   const counts = Array<number>(n).fill(1);
-  const targetCap = Array<number>(n).fill(8);
+  const targetCap = Array<number>(n).fill(9);
 
   for (let r = 0; r < n; r++) {
     const reg = regOrder[r];
@@ -390,7 +391,7 @@ function repairTowardUnique(regionGrid: number[][], solCols: number[]): boolean 
     [0, 1],
   ];
 
-  for (let step = 0; step < 24; step++) {
+  for (let step = 0; step < 28; step++) {
     const sols = findUpToTwoSolutions(regionGrid);
     if (sols.length === 1) return true;
     if (sols.length === 0) return false;
@@ -543,8 +544,8 @@ export function classifyPlayerMove(
   const lv = Number(Pekopuzzle.classifyMoveFlat(SIZE, flatRegions, prevFlat, r, c, mark));
   if (mark === 2) {
     if (lv === 1) return { level: 1, points: 1, label: "" };
-    if (lv === 2) return { level: 2, points: 5, label: "領域絞り込み" };
-    if (lv === 3) return { level: 3, points: 15, label: "共通隣接!" };
+    if (lv === 2) return { level: 2, points: 5, label: "しぼりこみ" };
+    if (lv === 3) return { level: 3, points: 15, label: "となり合い!" };
     if (lv === 4) return { level: 4, points: 40, label: "Hall 理論!!" };
     return { level: 0, points: 0, label: "" };
   }
@@ -574,23 +575,24 @@ export function computeClearBonus(
   return { total, parts };
 }
 
-// Always verifies candidates with the Lean-proved `Pekopuzzle.solveFlat` generated via leanfran.
+// Always returns a Lean-verified board whose maximum required deduction level
+// strictly equals the difficulty's targetLevel (easy=Lv2, normal=Lv3, hard=Lv4).
 export function generateVerifiedPuzzle(difficulty: Difficulty = "normal"): VerifiedPuzzle {
   const cfg = DIFFICULTY_CONFIG[difficulty] ?? DIFFICULTY_CONFIG.normal;
-  let fallbackVerified: VerifiedPuzzle | null = null;
 
-  for (let attempt = 0; attempt < 250; attempt++) {
+  while (true) {
     const solCols = generateValidSolution(SIZE);
     const regionGrid = generateConnectedRegions(SIZE, solCols);
     if (!repairTowardUnique(regionGrid, solCols)) continue;
 
     const flatRegions = regionGrid.flat();
-    // Run the Lean 4 verified solver compiled by leanfran directly in JS/TS
     const solved = Pekopuzzle.solveFlat(SIZE, cfg.maxLevel, flatRegions);
     if (!solved.solved) continue;
 
     const maxLevelUsed = Number(solved.maxLevelUsed);
-    const puzzleObj: VerifiedPuzzle = {
+    if (maxLevelUsed !== cfg.targetLevel) continue;
+
+    return {
       regionGrid,
       flatRegions,
       solutionCols: solved.solution.map(Number),
@@ -598,40 +600,5 @@ export function generateVerifiedPuzzle(difficulty: Difficulty = "normal"): Verif
       trace: solved.trace,
       difficulty,
     };
-
-    if (difficulty === "hard" && maxLevelUsed === 4) {
-      return puzzleObj;
-    }
-
-    if (maxLevelUsed >= cfg.minLevel && maxLevelUsed <= cfg.maxLevel) {
-      if (difficulty !== "hard" || attempt >= 80) {
-        return puzzleObj;
-      }
-      if (!fallbackVerified || maxLevelUsed > fallbackVerified.maxLevelUsed) {
-        fallbackVerified = puzzleObj;
-      }
-    } else if (!fallbackVerified) {
-      fallbackVerified = puzzleObj;
-    }
-  }
-
-  if (fallbackVerified) return fallbackVerified;
-
-  while (true) {
-    const solCols = generateValidSolution(SIZE);
-    const regionGrid = generateConnectedRegions(SIZE, solCols);
-    if (!repairTowardUnique(regionGrid, solCols)) continue;
-    const flatRegions = regionGrid.flat();
-    const solved = Pekopuzzle.solveFlat(SIZE, cfg.maxLevel, flatRegions);
-    if (solved.solved) {
-      return {
-        regionGrid,
-        flatRegions,
-        solutionCols: solved.solution.map(Number),
-        maxLevelUsed: Number(solved.maxLevelUsed),
-        trace: solved.trace,
-        difficulty,
-      };
-    }
   }
 }

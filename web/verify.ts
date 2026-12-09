@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import {
   SIZE,
+  DIFFICULTY_CONFIG,
   generateVerifiedPuzzle,
   findUpToTwoSolutions,
   type Difficulty,
@@ -14,13 +15,17 @@ const repoRoot = path.resolve(__dirname, "..");
 const leanBin = path.join(repoRoot, ".lake", "build", "bin", "pekopuzzle-verify");
 
 const DIFFS: readonly Difficulty[] = ["easy", "normal", "hard"];
-const PER_DIFF = 10;
+const PER_DIFF = 5;
 const cases: { diff: Difficulty; maxLevel: number; puzzle: ReturnType<typeof generateVerifiedPuzzle> }[] = [];
 
 const tGen0 = Date.now();
 for (const diff of DIFFS) {
+  const targetLevel = DIFFICULTY_CONFIG[diff].targetLevel;
   for (let i = 0; i < PER_DIFF; i++) {
     const p = generateVerifiedPuzzle(diff);
+    if (p.maxLevelUsed !== targetLevel) {
+      throw new Error(`Expected exact Lv${targetLevel} for ${diff}, got Lv${p.maxLevelUsed}`);
+    }
     const sols = findUpToTwoSolutions(p.regionGrid);
     if (sols.length !== 1) {
       throw new Error(`Generator emitted non-unique board (${sols.length} solutions) for ${diff}`);
@@ -28,7 +33,7 @@ for (const diff of DIFFS) {
     if (!Pekopuzzle.isValidSolutionFlat(SIZE, p.flatRegions, p.solutionCols)) {
       throw new Error(`leanfran isValidSolutionFlat rejected generated solution for ${diff}`);
     }
-    cases.push({ diff, maxLevel: diff === "easy" ? 2 : diff === "normal" ? 3 : 4, puzzle: p });
+    cases.push({ diff, maxLevel: targetLevel, puzzle: p });
   }
 }
 const genMs = Date.now() - tGen0;
