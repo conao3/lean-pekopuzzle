@@ -124,7 +124,11 @@
 
     <footer class="footer-credit">
       <button id="aboutBtn" class="footer-link">このゲームについて（非公式ファンメイド）</button>
-      <button id="langToggleBtn" class="footer-link footer-lang-btn" type="button">English</button>
+      <span class="footer-group">
+        <a id="footerBlogLink" class="footer-link" href="https://s.conao3.com/blog/2026/2ce74f" target="_blank" rel="noopener noreferrer">解説ブログ</a>
+        <a id="footerGithubLink" class="footer-link" href="https://github.com/conao3/lean-pekopuzzle" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <button id="langToggleBtn" class="footer-link footer-lang-btn" type="button">English</button>
+      </span>
     </footer>
   </div>
 
@@ -175,6 +179,16 @@
         問題を解くエンジンは Lean 4 で証明し、leanfran で TypeScript にしてそのままブラウザで動かしています。だから、どの問題も論理だけで必ず解けて、答えは1つだけです。
       </p>
       <div id="proofBadge" class="about-badge"></div>
+      <div class="about-links">
+        <a id="aboutBlogLink" class="about-link-btn" href="https://s.conao3.com/blog/2026/2ce74f" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5Z" /><path d="M7.5 9h9M7.5 12.5h9M7.5 16h5.5" /></svg>
+          <span id="aboutBlogLabel">解説ブログ</span>
+        </a>
+        <a id="aboutGithubLink" class="about-link-btn" href="https://github.com/conao3/lean-pekopuzzle" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.5 1.5-4.5-2.5-6-3m12 6v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V22" /></svg>
+          <span id="aboutGithubLabel">GitHub</span>
+        </a>
+      </div>
       <button id="aboutProofBtn" class="modal-btn">この問題の解き筋を見る</button>
       <button id="aboutCloseBtn" class="modal-btn primary">閉じる</button>
     </div>

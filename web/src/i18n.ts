@@ -99,6 +99,9 @@ export interface UiStrings {
   nextPuzzleBtn: string;
   retryBtn: string;
   footerAbout: string;
+  footerBlog: string;
+  footerGithub: string;
+  blogUrl: string;
   footerLangToggle: string;
   tutorialTitle: string;
   tutorialItems: { mark: string; cls: string; html: string }[];
@@ -188,6 +191,9 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     nextPuzzleBtn: "次の問題へ",
     retryBtn: "もう一度",
     footerAbout: "このゲームについて（非公式ファンメイド）",
+    footerBlog: "解説ブログ",
+    footerGithub: "GitHub",
+    blogUrl: "https://s.conao3.com/blog/2026/2ce74f",
     footerLangToggle: "English",
     tutorialTitle: "遊び方",
     tutorialItems: [
@@ -323,6 +329,9 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     nextPuzzleBtn: "Next Puzzle",
     retryBtn: "Try Again",
     footerAbout: "About (Unofficial Fan-Made)",
+    footerBlog: "Blog",
+    footerGithub: "GitHub",
+    blogUrl: "https://s.conao3.com/blog/2026/968559",
     footerLangToggle: "日本語",
     tutorialTitle: "How to Play",
     tutorialItems: [

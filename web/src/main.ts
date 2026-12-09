@@ -235,6 +235,9 @@ function applyLanguageUI(): void {
   setText("newPuzzleBtnLabel", s.newPuzzleBtn);
   setText("hintCloseBtn", s.hintCloseBtn);
   setText("aboutBtn", s.footerAbout);
+  setText("footerBlogLink", s.footerBlog);
+  setAttr("footerBlogLink", "href", s.blogUrl);
+  setText("footerGithubLink", s.footerGithub);
   setText("langToggleBtn", s.footerLangToggle);
 
   // Tutorial modal
@@ -269,6 +272,9 @@ function applyLanguageUI(): void {
   setText("aboutP1", s.aboutP1);
   setHtml("aboutP2", s.aboutP2Html);
   setText("aboutP3", s.aboutP3);
+  setAttr("aboutBlogLink", "href", s.blogUrl);
+  setText("aboutBlogLabel", s.footerBlog);
+  setText("aboutGithubLabel", s.footerGithub);
   setText("aboutProofBtn", s.menuProofBtn);
   setText("aboutCloseBtn", s.closeBtn);
   if (puzzle) {

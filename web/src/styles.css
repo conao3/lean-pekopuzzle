@@ -944,19 +944,28 @@ button {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 8px;
+  gap: 2px 8px;
   flex-wrap: wrap;
+}
+
+.footer-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .footer-link {
   border: none;
   background: none;
-  padding: 6px 10px;
+  padding: 5px 8px;
   font-size: 0.7rem;
   font-weight: 700;
   color: #93a4b5;
   cursor: pointer;
   border-radius: 999px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
 }
 
 .footer-lang-btn {
@@ -1380,6 +1389,47 @@ button {
 
 .about-badge:empty {
   display: none;
+}
+
+.about-links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.about-link-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: #f6faff;
+  color: var(--accent-blue-deep);
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-decoration: none;
+  transition: transform 0.08s ease, background 0.15s ease;
+}
+
+.about-link-btn:hover {
+  background: #eaf4fd;
+}
+
+.about-link-btn:active {
+  transform: scale(0.98);
+}
+
+.about-link-btn svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
 }
 
 .modal-btn {
