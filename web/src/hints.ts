@@ -15,7 +15,7 @@ import type { Pekopuzzle_ApiAction, Pekopuzzle_ApiGroup } from "./_lean/Pekopuzz
 export interface HintView {
   /** Short technique name shown in the pill, e.g. "Locked Line" */
   tag: string;
-  /** Deduction level (1-6), or null for a non-deduction nudge */
+  /** Deduction level (1-5), or null for a non-deduction nudge */
   level: number | null;
   message: string;
   applyLabel: string;
@@ -194,9 +194,9 @@ export function describeAction(
     };
   }
 
+  const s1 = h.joinList(act.groups1.map(groupName));
+  const s2 = h.joinList(act.groups2.map(groupName));
   if (rule === 4) {
-    const s1 = h.joinList(act.groups1.map(groupName));
-    const s2 = h.joinList(act.groups2.map(groupName));
     return {
       level,
       legend: h.legendExclude,
@@ -204,19 +204,9 @@ export function describeAction(
     };
   }
 
-  if (rule === 5) {
-    const s1 = h.joinList(act.groups1.map(groupName));
-    const s2 = h.joinList(act.groups2.map(groupName));
-    return {
-      level,
-      legend: h.legendExclude,
-      ...h.mixedHall(s1, s2, act.groups1.length, targetLabel, targetCount),
-    };
-  }
-
   return {
     level,
     legend: h.legendExclude,
-    ...h.forcingChain(g1 ? groupName(g1) : undefined, targetLabel, targetCount),
+    ...h.mixedHall(s1, s2, act.groups1.length, targetLabel, targetCount),
   };
 }

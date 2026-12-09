@@ -17,7 +17,6 @@ export interface HintStrings {
   touching: (group: string | undefined, target: string, count: number) => { tag: string; message: string; applyLabel: string };
   hallGroup: (s1: string, s2: string, groupCount: number, target: string, targetCount: number) => { tag: string; message: string; applyLabel: string };
   mixedHall: (s1: string, s2: string, groupCount: number, target: string, targetCount: number) => { tag: string; message: string; applyLabel: string };
-  forcingChain: (group: string | undefined, target: string, targetCount: number) => { tag: string; message: string; applyLabel: string };
 }
 
 function joinListEn(items: string[]): string {
@@ -173,7 +172,7 @@ export interface UiStrings {
   statsNextRank: (remain: number) => string;
   statsMaxRank: string;
   statsLevelsTitle: string;
-  statsLvLabels: [string, string, string, string, string, string];
+  statsLvLabels: [string, string, string, string, string];
   statsLvCount: (n: number) => string;
   openLogicGuideBtn: string;
   statsNote: string;
@@ -205,8 +204,8 @@ export interface UiStrings {
   regionNames: { pastel: readonly string[]; cud: readonly string[] };
   rankTitles: readonly string[];
   moveLabels: {
-    exclude: { 2: string; 3: string; 4: string; 5: string; 6: string };
-    place: { 1: string; 2: string; 3: string; 4: string; 5: string; 6: string };
+    exclude: { 2: string; 3: string; 4: string; 5: string };
+    place: { 1: string; 2: string; 3: string; 4: string; 5: string };
   };
   clearBonus: {
     base: (pts: number) => string;
@@ -310,7 +309,6 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       "Lv3 隣り合い",
       "Lv4 Hall",
       "Lv5 混合 Hall",
-      "Lv6 場合分け",
     ],
     statsLvCount: (n) => `${n}回`,
     openLogicGuideBtn: "論理の例と Hall 理論を見る",
@@ -346,15 +344,9 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       },
       {
         badge: "Lv5 混合 Hall（2×2 枠込み）",
-        pts: "× +65pt / 一撃 +90pt",
+        pts: "× +70pt / 一撃 +100pt",
         descHtml:
           "2×2 の4マスにもぺこらは <strong>最大1人</strong> しか入れません。2つの色エリアの候補が「1つの段 + 1つの2×2枠」など <strong>定員1の枠2つ</strong> に収まれば満員になり、枠内の他色をすべて × にできます。",
-      },
-      {
-        badge: "Lv6 場合分け連鎖",
-        pts: "× +90pt / 一撃 +120pt",
-        descHtml:
-          "候補が2〜3マスのグループについて <strong>どれに置いた場合でも</strong> 推論を進めると同じマスが必ず × になる（または矛盾する）とき、仮置きなしでそのマスを × にできます。",
       },
     ],
     hallTitle: "Hall（ホール）とは？",
@@ -398,14 +390,13 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       "証明王ぺこら",
     ],
     moveLabels: {
-      exclude: { 2: "絞り込み", 3: "隣り合い!", 4: "Hall 理論!!", 5: "混合 Hall!!", 6: "場合分け連鎖!!!" },
+      exclude: { 2: "絞り込み", 3: "隣り合い!", 4: "Hall 理論!!", 5: "混合 Hall!!!" },
       place: {
         1: "確定!",
         2: "Lv2 先読み!",
         3: "Lv3 先読み!!",
         4: "Hall 一撃!!",
-        5: "混合 Hall 一撃!!",
-        6: "連鎖一撃!!!",
+        5: "混合 Hall 一撃!!!",
       },
     },
     clearBonus: {
@@ -466,11 +457,6 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
         message: `${s1}のぺこら${groupCount}人（青枠）は、すべて${s2}（各定員1）の中に収まります。それで満員になるため、他色の${target}には置けません。`,
         applyLabel: targetCount > 1 ? `${targetCount}マスに × を付ける` : "× を付ける",
       }),
-      forcingChain: (group, target, targetCount) => ({
-        tag: "場合分け連鎖",
-        message: `${group ?? "このグループ"}の残り候補（青枠）のどれにぺこらを置いても、推論を進めると${target}は必ず × になる（または矛盾する）ため、ここには置けません。`,
-        applyLabel: targetCount > 1 ? `${targetCount}マスに × を付ける` : "× を付ける",
-      }),
     },
     explain: {
       markPlace: "ぺこら配置",
@@ -490,7 +476,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       }),
       undetermined: (coord, mark) => ({
         tag: "逆推論: 未確定",
-        message: `直前の ${coord}（${mark}）は、その時点で見えていた × とぺこらだけでは Lv1〜Lv6 の論理から直接導けませんでした。別の手がかりを先に埋めると根拠が見えてきます。`,
+        message: `直前の ${coord}（${mark}）は、その時点で見えていた × とぺこらだけでは Lv1〜Lv5 の論理から直接導けませんでした。別の手がかりを先に埋めると根拠が見えてきます。`,
       }),
     },
   },
@@ -586,7 +572,6 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       "Lv3 Touching",
       "Lv4 Hall Group",
       "Lv5 Mixed Hall",
-      "Lv6 Forcing Chain",
     ],
     statsLvCount: (n) => `${n}`,
     openLogicGuideBtn: "Logic Guide & Hall's Theorem",
@@ -622,15 +607,9 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       },
       {
         badge: "Lv5 Mixed Hall (with 2×2 Box)",
-        pts: "× +65pt / Strike +90pt",
+        pts: "× +70pt / Strike +100pt",
         descHtml:
           "Any 2×2 box holds <strong>at most 1 Pekora</strong>. When 2 color regions fit inside <strong>2 capacity-1 slots</strong> (such as 1 row + 1 2×2 box), both slots are saturated and every other color inside them is ×.",
-      },
-      {
-        badge: "Lv6 Forcing Chain",
-        pts: "× +90pt / Strike +120pt",
-        descHtml:
-          "When <strong>every remaining candidate</strong> of a 2- or 3-cell group leads via forced deductions to eliminating the same cell (or to a contradiction), that cell must be × without guessing.",
       },
     ],
     hallTitle: "What is Hall's Theorem?",
@@ -674,14 +653,13 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       "Grandmaster Pekora",
     ],
     moveLabels: {
-      exclude: { 2: "Locked!", 3: "Touching!", 4: "Hall's!!", 5: "Mixed Hall!!", 6: "Forcing Chain!!!" },
+      exclude: { 2: "Locked!", 3: "Touching!", 4: "Hall's!!", 5: "Mixed Hall!!!" },
       place: {
         1: "Forced!",
         2: "Lv2 Read!",
         3: "Lv3 Read!!",
         4: "Hall Strike!!",
-        5: "Mixed Hall Strike!!",
-        6: "Chain Strike!!!",
+        5: "Mixed Hall Strike!!!",
       },
     },
     clearBonus: {
@@ -749,11 +727,6 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
         message: `All ${groupCount} Pekoras from ${s1} (blue) fit inside ${s2} (each holds at most 1), saturating them so ${target} must be ×.`,
         applyLabel: targetCount > 1 ? `Mark ${targetCount} ×` : "Mark ×",
       }),
-      forcingChain: (group, target, targetCount) => ({
-        tag: "Forcing Chain",
-        message: `Whichever open candidate in ${group ?? "this group"} (blue) holds Pekora, following the forced steps eliminates ${target} (or hits a contradiction), so ${targetCount > 1 ? "they" : "it"} must be ×.`,
-        applyLabel: targetCount > 1 ? `Mark ${targetCount} ×` : "Mark ×",
-      }),
     },
     explain: {
       markPlace: "Pekora",
@@ -773,7 +746,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       }),
       undetermined: (coord, mark) => ({
         tag: "Why: Not Deducible Yet",
-        message: `Your last ${mark} at ${coord} could not yet be deduced by Lv1–Lv6 logic from the marks visible at that moment. Fill in another clue first to uncover the chain.`,
+        message: `Your last ${mark} at ${coord} could not yet be deduced by Lv1–Lv5 logic from the marks visible at that moment. Fill in another clue first to uncover the chain.`,
       }),
     },
   },

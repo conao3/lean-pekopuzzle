@@ -380,13 +380,6 @@ button {
   font-size: 0.82rem;
 }
 
-.float-pts.lv6 {
-  background: linear-gradient(135deg, #d81b60, #7b1fa2);
-  border-color: #ffffff;
-  color: #ffffff;
-  font-size: 0.84rem;
-}
-
 .float-pts.sweep-mini {
   padding: 1px 6px;
   font-size: 0.66rem;
@@ -897,7 +890,6 @@ button {
 .hint-pill.lv3 { background: #ffeed2; color: #a65200; }
 .hint-pill.lv4 { background: #ffe2dc; color: #b53418; }
 .hint-pill.lv5 { background: #efe5ff; color: #5e2ca5; }
-.hint-pill.lv6 { background: #fde2ef; color: #a61b5b; }
 
 .hint-pill .hint-level {
   font-weight: 800;
@@ -1385,6 +1377,10 @@ button {
   transition: background 0.12s ease, border-color 0.12s ease;
 }
 
+.stats-lv-chip.span-full {
+  grid-column: 1 / -1;
+}
+
 .stats-lv-chip:hover {
   background: #fff2dc;
   border-color: #f0be6a;
@@ -1440,7 +1436,6 @@ button {
 .guide-badge.lv3 { background: #ffeed2; color: #a65200; }
 .guide-badge.lv4 { background: #ffe2dc; color: #b53418; }
 .guide-badge.lv5 { background: #efe5ff; color: #5e2ca5; }
-.guide-badge.lv6 { background: #fde2ef; color: #a61b5b; }
 
 .guide-pts {
   font-size: 0.7rem;
@@ -1685,4 +1680,3 @@ button {
 .proof-level.lv3 { background: #ffeed2; color: #a65200; }
 .proof-level.lv4 { background: #ffe2dc; color: #b53418; }
 .proof-level.lv5 { background: #efe5ff; color: #5e2ca5; }
-.proof-level.lv6 { background: #fde2ef; color: #a61b5b; }

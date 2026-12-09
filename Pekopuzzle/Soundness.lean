@@ -73,9 +73,9 @@ private theorem list_nodup_map_of_injOn {α β : Type} {f : α → β} {xs : Lis
     · exact ih ht (fun a ha b hb =>
         hinj a (List.mem_cons_of_mem x ha) b (List.mem_cons_of_mem x hb))
 
-/-- Every direct deduction step (Levels 1-5) preserves compatibility with every valid solution. -/
-theorem baseStep_sound {n : Nat} {b : Board n} {st₁ st₂ : BoardState n}
-    (hstep : BaseStep b st₁ st₂) {sol : Solution n}
+/-- Every valid deduction step (Levels 1-5) preserves compatibility with every valid solution. -/
+theorem step_sound {n : Nat} {b : Board n} {st₁ st₂ : BoardState n}
+    (hstep : Step b st₁ st₂) {sol : Solution n}
     (hval : ValidSolution b sol) (hcomp : Compatible st₁ sol) :
     Compatible st₂ sol := by
   cases hstep with
@@ -200,33 +200,6 @@ theorem baseStep_sound {n : Nat} {b : Board n} {st₁ st₂ : BoardState n}
     have hlenAll : allCells.length = Gs₁.length + 1 := by
       simp [allCells, cells₁]
     omega
-
-/-- Any finite direct deduction chain (Levels 1-5) preserves compatibility with every valid solution. -/
-theorem baseSteps_sound {n : Nat} {b : Board n} {st₁ st₂ : BoardState n}
-    (hsteps : BaseSteps b st₁ st₂) {sol : Solution n}
-    (hval : ValidSolution b sol) (hcomp : Compatible st₁ sol) :
-    Compatible st₂ sol := by
-  induction hsteps with
-  | refl => exact hcomp
-  | tail _ hstep ih => exact baseStep_sound hstep hval ih
-
-/-- Every valid deduction step (Levels 1-6) preserves compatibility with every valid solution. -/
-theorem step_sound {n : Nat} {b : Board n} {st₁ st₂ : BoardState n}
-    (hstep : Step b st₁ st₂) {sol : Solution n}
-    (hval : ValidSolution b sol) (hcomp : Compatible st₁ sol) :
-    Compatible st₂ sol := by
-  cases hstep with
-  | base h => exact baseStep_sound h hval hcomp
-  | forcingChain G q hbranch =>
-    apply compatible_setMark_excluded hcomp
-    intro hqs
-    obtain ⟨p, hpG, hps⟩ := group_exists_placed b sol hval G
-    have hpNotExcl : st₁ p.1 p.2 ≠ .excluded := fun hex => hcomp.2 p.1 p.2 hex hps
-    obtain ⟨st', hsteps, hres⟩ := hbranch p hpG hpNotExcl
-    have hcomp' := baseSteps_sound hsteps hval (compatible_setMark_placed hcomp hps)
-    rcases hres with hcontra | hexcl
-    · exact contradiction_no_solution hval hcomp' hcontra
-    · exact hcomp'.2 q.1 q.2 hexcl hqs
 
 /-- Any finite deduction chain preserves compatibility with every valid solution. -/
 theorem steps_sound {n : Nat} {b : Board n} {st₁ st₂ : BoardState n}

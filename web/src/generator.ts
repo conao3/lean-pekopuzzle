@@ -81,7 +81,7 @@ export const DIFFICULTY_CONFIG: Record<
   easy: { minLevel: 2, maxLevel: 2 },
   normal: { minLevel: 3, maxLevel: 3 },
   hard: { minLevel: 4, maxLevel: 4 },
-  pekora: { minLevel: 5, maxLevel: 6 },
+  pekora: { minLevel: 5, maxLevel: 5 },
 };
 
 export interface VerifiedPuzzle {
@@ -178,8 +178,8 @@ function computeActionHighlights(
     // Group containment / Hall / Mixed Hall: open candidates of groups1 are premise; groups2 is scope
     for (const g of act.groups1) addCells(premiseSet, g, true);
     for (const g of act.groups2) addCells(scopeSet, g, false);
-  } else if (rule === 3 || rule === 6) {
-    // Common 8-neighbor / Forcing Chain: open candidates of groups1 are premise
+  } else if (rule === 3) {
+    // Common 8-neighbor: open candidates of groups1 are premise
     for (const g of act.groups1) addCells(premiseSet, g, true);
   }
 
@@ -215,9 +215,9 @@ export function findHumanHint(
     }
   }
 
-  // Call the Lean-verified batched hint finder compiled via leanfran (Levels 1-6)
+  // Call the Lean-verified batched hint finder compiled via leanfran (Levels 1-5)
   const flatState = playerStateGrid.flat();
-  const batch = Pekopuzzle.findHintBatchFlat(n, 6, flatRegions, flatState);
+  const batch = Pekopuzzle.findHintBatchFlat(n, 5, flatRegions, flatState);
   if (!batch) return null;
 
   const act = batch.action;
@@ -330,10 +330,16 @@ function generateValidSolution(n = SIZE): number[] {
   return posByRow;
 }
 
-function generateConnectedRegions(n: number, solCols: number[]): number[][] {
+function generateConnectedRegions(
+  n: number,
+  solCols: number[],
+  compact = false,
+): number[][] {
   const grid = Array.from({ length: n }, () => Array<number>(n).fill(-1));
   const regOrder = shuffle([...Array(n).keys()]);
-  const caps = shuffle([2, 3, 4, 6, 8, 10, 12, 15, 21]);
+  const caps = shuffle(
+    compact ? [4, 5, 6, 7, 9, 10, 12, 13, 15] : [2, 3, 4, 6, 8, 10, 12, 15, 21],
+  );
   const counts = Array<number>(n).fill(1);
   const targetCap = Array<number>(n).fill(9);
 
@@ -371,7 +377,8 @@ function generateConnectedRegions(n: number, solCols: number[]): number[][] {
                 const cc = nc + ac;
                 if (rr >= 0 && rr < n && cc >= 0 && cc < n && grid[rr][cc] === reg) sameAdj++;
               }
-              frontier.push({ r: nr, c: nc, penalty: sameAdj >= 2 ? 1 : 0 });
+              const penalty = compact ? (sameAdj >= 2 ? 0 : 1) : sameAdj >= 2 ? 1 : 0;
+              frontier.push({ r: nr, c: nc, penalty });
             }
           }
         }
@@ -565,7 +572,7 @@ export interface PlayerProgress {
   clearedCount: number;
   streak: number;
   bestStreak: number;
-  levelCounts: [number, number, number, number, number, number]; // Lv1..Lv6 moves scored
+  levelCounts: [number, number, number, number, number]; // Lv1..Lv5 moves scored
 }
 
 export interface RankInfo {
@@ -593,20 +600,19 @@ export function loadProgress(): PlayerProgress {
     clearedCount: 0,
     streak: 0,
     bestStreak: 0,
-    levelCounts: [0, 0, 0, 0, 0, 0],
+    levelCounts: [0, 0, 0, 0, 0],
   };
   try {
     const raw = localStorage.getItem(PROGRESS_STORAGE_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<PlayerProgress>;
     const rawCounts = Array.isArray(parsed.levelCounts) ? parsed.levelCounts : [];
-    const levelCounts: [number, number, number, number, number, number] = [
+    const levelCounts: [number, number, number, number, number] = [
       Number(rawCounts[0]) || 0,
       Number(rawCounts[1]) || 0,
       Number(rawCounts[2]) || 0,
       Number(rawCounts[3]) || 0,
       Number(rawCounts[4]) || 0,
-      Number(rawCounts[5]) || 0,
     ];
     return {
       totalPoints: Number(parsed.totalPoints) || 0,
@@ -628,6 +634,24 @@ export function saveProgress(prog: PlayerProgress): void {
   }
 }
 
+export function awardFromLevel(lv: number, mark: 1 | 2, lang: Lang = "en"): MoveAward {
+  const labels = UI_STRINGS[lang].moveLabels;
+  if (mark === 2) {
+    if (lv === 1) return { level: 1, points: 1, label: "" };
+    if (lv === 2) return { level: 2, points: 5, label: labels.exclude[2] };
+    if (lv === 3) return { level: 3, points: 15, label: labels.exclude[3] };
+    if (lv === 4) return { level: 4, points: 40, label: labels.exclude[4] };
+    if (lv === 5) return { level: 5, points: 70, label: labels.exclude[5] };
+    return { level: 0, points: 0, label: "" };
+  }
+  if (lv === 1) return { level: 1, points: 5, label: labels.place[1] };
+  if (lv === 2) return { level: 2, points: 15, label: labels.place[2] };
+  if (lv === 3) return { level: 3, points: 30, label: labels.place[3] };
+  if (lv === 4) return { level: 4, points: 60, label: labels.place[4] };
+  if (lv === 5) return { level: 5, points: 100, label: labels.place[5] };
+  return { level: 1, points: 5, label: labels.place[1] };
+}
+
 export function classifyPlayerMove(
   flatRegions: number[],
   prevStateGrid: number[][],
@@ -638,23 +662,7 @@ export function classifyPlayerMove(
 ): MoveAward {
   const prevFlat = prevStateGrid.flat();
   const lv = Number(Pekopuzzle.classifyMoveFlat(SIZE, flatRegions, prevFlat, r, c, mark));
-  const labels = UI_STRINGS[lang].moveLabels;
-  if (mark === 2) {
-    if (lv === 1) return { level: 1, points: 1, label: "" };
-    if (lv === 2) return { level: 2, points: 5, label: labels.exclude[2] };
-    if (lv === 3) return { level: 3, points: 15, label: labels.exclude[3] };
-    if (lv === 4) return { level: 4, points: 40, label: labels.exclude[4] };
-    if (lv === 5) return { level: 5, points: 65, label: labels.exclude[5] };
-    if (lv === 6) return { level: 6, points: 90, label: labels.exclude[6] };
-    return { level: 0, points: 0, label: "" };
-  }
-  if (lv === 1) return { level: 1, points: 5, label: labels.place[1] };
-  if (lv === 2) return { level: 2, points: 15, label: labels.place[2] };
-  if (lv === 3) return { level: 3, points: 30, label: labels.place[3] };
-  if (lv === 4) return { level: 4, points: 60, label: labels.place[4] };
-  if (lv === 5) return { level: 5, points: 90, label: labels.place[5] };
-  if (lv === 6) return { level: 6, points: 120, label: labels.place[6] };
-  return { level: 1, points: 5, label: labels.place[1] };
+  return awardFromLevel(lv, mark, lang);
 }
 
 export const UNMARKED_CLEAR_CELL_POINTS = 10;
@@ -681,15 +689,423 @@ export function computeClearBonus(
   return { total, parts };
 }
 
+// Fast sound subset of Lean's Lv1-Lv4 rules used purely as a candidate pre-filter
+// before calling Lean's `Pekopuzzle.solveFlat`. Never affects soundness because every
+// emitted puzzle is still strictly verified by `Pekopuzzle.solveFlat`.
+function fastSolvableUpTo(regionGrid: number[][], maxLevel: number): boolean {
+  const n = regionGrid.length;
+  const st = Array.from({ length: n }, () => new Uint8Array(n)); // 0=unk, 1=placed, 2=excl
+  const regCells: [number, number][][] = Array.from({ length: n }, () => []);
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      regCells[regionGrid[r][c]].push([r, c]);
+    }
+  }
+
+  const place = (r: number, c: number) => {
+    st[r][c] = 1;
+    const reg = regionGrid[r][c];
+    for (let i = 0; i < n; i++) {
+      if (i !== c && st[r][i] === 0) st[r][i] = 2;
+      if (i !== r && st[i][c] === 0) st[i][c] = 2;
+    }
+    for (const [rr, cc] of regCells[reg]) {
+      if ((rr !== r || cc !== c) && st[rr][cc] === 0) st[rr][cc] = 2;
+    }
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const nr = r + dr;
+        const nc = c + dc;
+        if (nr >= 0 && nr < n && nc >= 0 && nc < n && st[nr][nc] === 0) st[nr][nc] = 2;
+      }
+    }
+  };
+
+  let placedCount = 0;
+  while (placedCount < n) {
+    let progress = false;
+
+    // Lv1: forced single cell in row / col / region
+    for (let g = 0; g < n; g++) {
+      let unk = 0;
+      let lr = -1;
+      let lc = -1;
+      let hasP = false;
+      for (let c = 0; c < n; c++) {
+        if (st[g][c] === 1) {
+          hasP = true;
+          break;
+        }
+        if (st[g][c] === 0) {
+          unk++;
+          lr = g;
+          lc = c;
+        }
+      }
+      if (!hasP && unk === 1) {
+        place(lr, lc);
+        placedCount++;
+        progress = true;
+        break;
+      }
+
+      unk = 0;
+      hasP = false;
+      for (let r = 0; r < n; r++) {
+        if (st[r][g] === 1) {
+          hasP = true;
+          break;
+        }
+        if (st[r][g] === 0) {
+          unk++;
+          lr = r;
+          lc = g;
+        }
+      }
+      if (!hasP && unk === 1) {
+        place(lr, lc);
+        placedCount++;
+        progress = true;
+        break;
+      }
+
+      unk = 0;
+      hasP = false;
+      for (const [r, c] of regCells[g]) {
+        if (st[r][c] === 1) {
+          hasP = true;
+          break;
+        }
+        if (st[r][c] === 0) {
+          unk++;
+          lr = r;
+          lc = c;
+        }
+      }
+      if (!hasP && unk === 1) {
+        place(lr, lc);
+        placedCount++;
+        progress = true;
+        break;
+      }
+    }
+    if (progress) continue;
+    if (maxLevel < 2) break;
+
+    // Lv2: group containment (region -> row/col, row/col -> region)
+    for (let g = 0; g < n && !progress; g++) {
+      let r0 = -1;
+      let c0 = -1;
+      let sameR = true;
+      let sameC = true;
+      let cnt = 0;
+      let hasP = false;
+      for (const [r, c] of regCells[g]) {
+        if (st[r][c] === 1) {
+          hasP = true;
+          break;
+        }
+        if (st[r][c] === 0) {
+          if (cnt === 0) {
+            r0 = r;
+            c0 = c;
+          } else {
+            if (r !== r0) sameR = false;
+            if (c !== c0) sameC = false;
+          }
+          cnt++;
+        }
+      }
+      if (!hasP && cnt >= 2) {
+        if (sameR) {
+          for (let c = 0; c < n; c++) {
+            if (st[r0][c] === 0 && regionGrid[r0][c] !== g) {
+              st[r0][c] = 2;
+              progress = true;
+            }
+          }
+        }
+        if (sameC) {
+          for (let r = 0; r < n; r++) {
+            if (st[r][c0] === 0 && regionGrid[r][c0] !== g) {
+              st[r][c0] = 2;
+              progress = true;
+            }
+          }
+        }
+      }
+
+      let reg0 = -1;
+      let sameReg = true;
+      cnt = 0;
+      hasP = false;
+      for (let c = 0; c < n; c++) {
+        if (st[g][c] === 1) {
+          hasP = true;
+          break;
+        }
+        if (st[g][c] === 0) {
+          const rg = regionGrid[g][c];
+          if (cnt === 0) reg0 = rg;
+          else if (rg !== reg0) sameReg = false;
+          cnt++;
+        }
+      }
+      if (!hasP && cnt >= 2 && sameReg) {
+        for (const [r, c] of regCells[reg0]) {
+          if (r !== g && st[r][c] === 0) {
+            st[r][c] = 2;
+            progress = true;
+          }
+        }
+      }
+
+      reg0 = -1;
+      sameReg = true;
+      cnt = 0;
+      hasP = false;
+      for (let r = 0; r < n; r++) {
+        if (st[r][g] === 1) {
+          hasP = true;
+          break;
+        }
+        if (st[r][g] === 0) {
+          const rg = regionGrid[r][g];
+          if (cnt === 0) reg0 = rg;
+          else if (rg !== reg0) sameReg = false;
+          cnt++;
+        }
+      }
+      if (!hasP && cnt >= 2 && sameReg) {
+        for (const [r, c] of regCells[reg0]) {
+          if (c !== g && st[r][c] === 0) {
+            st[r][c] = 2;
+            progress = true;
+          }
+        }
+      }
+    }
+    if (progress) continue;
+    if (maxLevel < 3) break;
+
+    // Lv3: common 8-neighbor exclusion
+    const checkLv3 = (cells: [number, number][]): boolean => {
+      if (cells.length < 2) return false;
+      const [r0, c0] = cells[0];
+      let hit = false;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          const qr = r0 + dr;
+          const qc = c0 + dc;
+          if (qr < 0 || qr >= n || qc < 0 || qc >= n || st[qr][qc] !== 0) continue;
+          let allAdj = true;
+          for (let i = 0; i < cells.length; i++) {
+            const [pr, pc] = cells[i];
+            if ((pr === qr && pc === qc) || Math.abs(pr - qr) > 1 || Math.abs(pc - qc) > 1) {
+              allAdj = false;
+              break;
+            }
+          }
+          if (allAdj) {
+            st[qr][qc] = 2;
+            hit = true;
+          }
+        }
+      }
+      return hit;
+    };
+    for (let g = 0; g < n && !progress; g++) {
+      let hasP = false;
+      const rOpen: [number, number][] = [];
+      for (let c = 0; c < n; c++) {
+        if (st[g][c] === 1) hasP = true;
+        else if (st[g][c] === 0) rOpen.push([g, c]);
+      }
+      if (!hasP && checkLv3(rOpen)) {
+        progress = true;
+        break;
+      }
+
+      hasP = false;
+      const cOpen: [number, number][] = [];
+      for (let r = 0; r < n; r++) {
+        if (st[r][g] === 1) hasP = true;
+        else if (st[r][g] === 0) cOpen.push([r, g]);
+      }
+      if (!hasP && checkLv3(cOpen)) {
+        progress = true;
+        break;
+      }
+
+      hasP = false;
+      const gOpen: [number, number][] = [];
+      for (const [r, c] of regCells[g]) {
+        if (st[r][c] === 1) hasP = true;
+        else if (st[r][c] === 0) gOpen.push([r, c]);
+      }
+      if (!hasP && checkLv3(gOpen)) {
+        progress = true;
+        break;
+      }
+    }
+    if (progress) continue;
+    if (maxLevel < 4) break;
+
+    // Lv4: Hall subset exclusion (k = 2..4) using bitmasks
+    const popcnt = (x: number): number => {
+      let c = 0;
+      let v = x;
+      while (v) {
+        v &= v - 1;
+        c++;
+      }
+      return c;
+    };
+    const hallFamily = (
+      getOpenMask: (g: number) => number,
+      excludeMask: (srcM: number, tgtM: number) => boolean,
+    ): boolean => {
+      const items: [number, number][] = [];
+      for (let g = 0; g < n; g++) {
+        const mask = getOpenMask(g);
+        if (mask > 0) items.push([g, mask]);
+      }
+      const m = items.length;
+      const maxK = Math.min(4, m - 1);
+      for (let k = 2; k <= maxK; k++) {
+        const dfs = (start: number, depth: number, srcMask: number, tgtMask: number): boolean => {
+          if (depth === k) return popcnt(tgtMask) === k ? excludeMask(srcMask, tgtMask) : false;
+          for (let i = start; i <= m - (k - depth); i++) {
+            const nextTgt = tgtMask | items[i][1];
+            if (popcnt(nextTgt) > k) continue;
+            if (dfs(i + 1, depth + 1, srcMask | (1 << items[i][0]), nextTgt)) return true;
+          }
+          return false;
+        };
+        if (dfs(0, 0, 0, 0)) return true;
+      }
+      return false;
+    };
+
+    if (
+      hallFamily(
+        (g) => {
+          let m = 0;
+          for (const [r, c] of regCells[g]) {
+            if (st[r][c] === 1) return 0;
+            if (st[r][c] === 0) m |= 1 << r;
+          }
+          return m;
+        },
+        (srcM, tgtM) => {
+          let hit = false;
+          for (let r = 0; r < n; r++) {
+            if (!(tgtM & (1 << r))) continue;
+            for (let c = 0; c < n; c++) {
+              if (st[r][c] === 0 && !(srcM & (1 << regionGrid[r][c]))) {
+                st[r][c] = 2;
+                hit = true;
+              }
+            }
+          }
+          return hit;
+        },
+      ) ||
+      hallFamily(
+        (g) => {
+          let m = 0;
+          for (const [r, c] of regCells[g]) {
+            if (st[r][c] === 1) return 0;
+            if (st[r][c] === 0) m |= 1 << c;
+          }
+          return m;
+        },
+        (srcM, tgtM) => {
+          let hit = false;
+          for (let c = 0; c < n; c++) {
+            if (!(tgtM & (1 << c))) continue;
+            for (let r = 0; r < n; r++) {
+              if (st[r][c] === 0 && !(srcM & (1 << regionGrid[r][c]))) {
+                st[r][c] = 2;
+                hit = true;
+              }
+            }
+          }
+          return hit;
+        },
+      ) ||
+      hallFamily(
+        (r) => {
+          let m = 0;
+          for (let c = 0; c < n; c++) {
+            if (st[r][c] === 1) return 0;
+            if (st[r][c] === 0) m |= 1 << regionGrid[r][c];
+          }
+          return m;
+        },
+        (srcM, tgtM) => {
+          let hit = false;
+          for (let g = 0; g < n; g++) {
+            if (!(tgtM & (1 << g))) continue;
+            for (const [r, c] of regCells[g]) {
+              if (st[r][c] === 0 && !(srcM & (1 << r))) {
+                st[r][c] = 2;
+                hit = true;
+              }
+            }
+          }
+          return hit;
+        },
+      ) ||
+      hallFamily(
+        (c) => {
+          let m = 0;
+          for (let r = 0; r < n; r++) {
+            if (st[r][c] === 1) return 0;
+            if (st[r][c] === 0) m |= 1 << regionGrid[r][c];
+          }
+          return m;
+        },
+        (srcM, tgtM) => {
+          let hit = false;
+          for (let g = 0; g < n; g++) {
+            if (!(tgtM & (1 << g))) continue;
+            for (const [r, c] of regCells[g]) {
+              if (st[r][c] === 0 && !(srcM & (1 << c))) {
+                st[r][c] = 2;
+                hit = true;
+              }
+            }
+          }
+          return hit;
+        },
+      )
+    ) {
+      progress = true;
+      continue;
+    }
+
+    break;
+  }
+
+  return placedCount === n;
+}
+
 // Always returns a Lean-verified board whose maximum required deduction level
-// lies within the difficulty's range (easy=Lv2, normal=Lv3, hard=Lv4, pekora=Lv5-6).
+// strictly matches the difficulty tier (easy=Lv2, normal=Lv3, hard=Lv4, pekora=Lv5).
 export function generateVerifiedPuzzle(difficulty: Difficulty = "normal"): VerifiedPuzzle {
   const cfg = DIFFICULTY_CONFIG[difficulty] ?? DIFFICULTY_CONFIG.normal;
+  const preferCompact = difficulty === "hard" || difficulty === "pekora";
 
   while (true) {
     const solCols = generateValidSolution(SIZE);
-    const regionGrid = generateConnectedRegions(SIZE, solCols);
+    const regionGrid = generateConnectedRegions(SIZE, solCols, preferCompact);
     if (!repairTowardUnique(regionGrid, solCols)) continue;
+
+    if (cfg.minLevel > 1 && fastSolvableUpTo(regionGrid, cfg.minLevel - 1)) continue;
+    if (cfg.maxLevel <= 4 && !fastSolvableUpTo(regionGrid, cfg.maxLevel)) continue;
 
     const flatRegions = regionGrid.flat();
     const solved = Pekopuzzle.solveFlat(SIZE, cfg.maxLevel, flatRegions);

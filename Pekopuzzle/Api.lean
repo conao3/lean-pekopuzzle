@@ -12,7 +12,7 @@ structure ApiGroup where
 
 /-- Plain data representation of a deduction step for leanfran TypeScript export.
     rule: 0 = placeSingle, 1 = excludeConflict, 2 = groupContainment,
-          3 = commonNeighbor, 4 = subsetExclusion, 5 = mixedHall, 6 = forcingChain. -/
+          3 = commonNeighbor, 4 = subsetExclusion, 5 = mixedHall. -/
 structure ApiAction where
   level : Nat
   rule : Nat
@@ -85,9 +85,6 @@ private def toApiAction {n : Nat} : Action n → ApiAction
     { level := 5, rule := 5, targetRow := q.1.val, targetCol := q.2.val,
       fromRow := 0, fromCol := 0,
       groups1 := Gs₁.map toApiGroup, groups2 := Ss₂.map toApiSlot }
-  | .forcingChain G q =>
-    { level := 6, rule := 6, targetRow := q.1.val, targetCol := q.2.val,
-      fromRow := 0, fromCol := 0, groups1 := [toApiGroup G], groups2 := [] }
 
 def boardOfFlat (n : Nat) (hpos : 0 < n) (flatRegions : Array Nat) : Board n where
   region r c :=
@@ -202,10 +199,6 @@ def collectBatchTargets {n : Nat} (b : Board n) (st : BoardState n) :
     (allCoords n).filter fun q =>
       decide (st q.1 q.2 = .unknown) &&
       Ss₂.any fun S => checkActionB b st (.mixedHall Gs₁ Ss₂ S q)
-  | .forcingChain G _ =>
-    let results := branchResultsForGroup b st G
-    (allCoords n).filter fun q =>
-      decide (st q.1 q.2 = .unknown) && branchEliminatesB q results
 
 /-- Find the next verified deduction rule firing and every currently open target cell
     justified by that single rule on the visible board state `st`. -/
@@ -261,9 +254,6 @@ theorem findHintBatch_sound {n : Nat} {maxLevel : Nat} {b : Board n} {st : Board
       simp only [collectBatchTargets, List.mem_filter, Bool.and_eq_true, List.any_eq_true] at hq
       obtain ⟨S, _, hchk⟩ := hq.2.2
       exact checkActionB_sound hchk
-    | forcingChain G r0 =>
-      simp only [collectBatchTargets, List.mem_filter, Bool.and_eq_true] at hq
-      exact forcingChain_of_branchResults hq.2.2
 
 /-- Find the next verified batched hint directly from the flat visible player state. -/
 def findHintBatchFlat (n : Nat) (maxLevel : Nat) (flatRegions : Array Nat) (flatState : Array Nat) :
@@ -383,6 +373,7 @@ private def findExcludeLv4 {n : Nat} (b : Board n) (st : BoardState n) (q : Coor
 private def findExcludeLv5Family {n : Nat} (b : Board n) (st : BoardState n) (q : Coord n)
     (srcGroups : List (Group n)) (allowRow allowCol allowReg : Bool) (maxK : Nat) :
     Option (Action n) :=
+  let qSlots := slotsContainingCell b allowRow allowCol allowReg q
   let active := srcGroups.filterMap fun G =>
     if inGroupB b G q then none
     else
@@ -396,13 +387,15 @@ private def findExcludeLv5Family {n : Nat} (b : Board n) (st : BoardState n) (q 
     let k := idx + 2
     (subsetsOfSizeApi k active).findSome? fun pairs =>
       let unionOpens := pairs.flatMap Prod.snd
-      let Gs₁ := pairs.map Prod.fst
-      let onCover (Ss₂ : List (Slot n)) : Option (Action n) :=
-        Ss₂.findSome? fun S₀ =>
-          if checkActionB b st (.mixedHall Gs₁ Ss₂ S₀ q) then
-            some (Action.mixedHall Gs₁ Ss₂ S₀ q)
-          else none
-      searchSlotCover b allowRow allowCol allowReg onCover k unionOpens []
+      if !(unionOpens.any fun p => qSlots.any fun S => inSlotB b S p) then none
+      else
+        let Gs₁ := pairs.map Prod.fst
+        let onCover (Ss₂ : List (Slot n)) : Option (Action n) :=
+          Ss₂.findSome? fun S₀ =>
+            if inSlotB b S₀ q && checkActionB b st (.mixedHall Gs₁ Ss₂ S₀ q) then
+              some (Action.mixedHall Gs₁ Ss₂ S₀ q)
+            else none
+        searchSlotCover b allowRow allowCol allowReg onCover k unionOpens []
 
 private def findExcludeLv5 {n : Nat} (b : Board n) (st : BoardState n) (q : Coord n) :
     Option (Action n) :=
@@ -416,17 +409,7 @@ private def findExcludeLv5 {n : Nat} (b : Board n) (st : BoardState n) (q : Coor
     | some act => some act
     | none => findExcludeLv5Family b st q colGroups true false true 1
 
-private def findExcludeLv6 {n : Nat} (b : Board n) (st : BoardState n) (q : Coord n) :
-    Option (Action n) :=
-  (allGroups n).findSome? fun G =>
-    let opens := openCells b st G
-    if (opens.length == 2 || opens.length == 3) &&
-       !(opens.any fun p => decide (st p.1 p.2 = .placed)) &&
-       checkActionB b st (.forcingChain G q) then
-      some (.forcingChain G q)
-    else none
-
-/-- Reverse-infer the lowest-level direct deduction action (Levels 1-6) that justifies
+/-- Reverse-infer the lowest-level direct deduction action (Levels 1-5) that justifies
     excluding `q` from the visible board state `st`. -/
 def explainExclude {n : Nat} (b : Board n) (st : BoardState n) (q : Coord n) : Option (Action n) :=
   match findExcludeLv1 b st q with
@@ -440,13 +423,10 @@ def explainExclude {n : Nat} (b : Board n) (st : BoardState n) (q : Coord n) : O
       | none =>
         match findExcludeLv4 b st q with
         | some act => some act
-        | none =>
-          match findExcludeLv5 b st q with
-          | some act => some act
-          | none => findExcludeLv6 b st q
+        | none => findExcludeLv5 b st q
 
-/-- Classify the minimum deduction level (1-6) that justifies excluding `q` from `st`,
-    or 0 if `q` cannot be logically excluded at Levels 1-6 yet. -/
+/-- Classify the minimum deduction level (1-5) that justifies excluding `q` from `st`,
+    or 0 if `q` cannot be logically excluded at Levels 1-5 yet. -/
 def classifyExclude {n : Nat} (b : Board n) (st : BoardState n) (q : Coord n) : Nat :=
   match explainExclude b st q with
   | some act => act.level
@@ -504,20 +484,23 @@ private theorem findExcludeLv5Family_sound {n : Nat} {b : Board n} {st : BoardSt
   rw [List.findSome?_eq_some_iff] at hidx
   obtain ⟨_, pairs, _, _, hGs, _⟩ := hidx
   dsimp only at hGs
-  apply searchSlotCover_sound (onCover := fun Ss₂ =>
-    Ss₂.findSome? fun S₀ =>
-      if checkActionB b st (.mixedHall (pairs.map Prod.fst) Ss₂ S₀ q) then
-        some (Action.mixedHall (pairs.map Prod.fst) Ss₂ S₀ q)
-      else none) ?_ _ _ _ act hGs
-  intro Ss₂ a ha
-  rw [List.findSome?_eq_some_iff] at ha
-  obtain ⟨_, S₀, _, _, hS₀, _⟩ := ha
-  split at hS₀
-  · rename_i hchk
-    injection hS₀ with hEq
-    subst hEq
-    exact ⟨checkActionB_sound hchk, rfl⟩
-  · cases hS₀
+  split at hGs
+  · cases hGs
+  · apply searchSlotCover_sound (onCover := fun Ss₂ =>
+      Ss₂.findSome? fun S₀ =>
+        if inSlotB b S₀ q && checkActionB b st (.mixedHall (pairs.map Prod.fst) Ss₂ S₀ q) then
+          some (Action.mixedHall (pairs.map Prod.fst) Ss₂ S₀ q)
+        else none) ?_ _ _ _ act hGs
+    intro Ss₂ a ha
+    rw [List.findSome?_eq_some_iff] at ha
+    obtain ⟨_, S₀, _, _, hS₀, _⟩ := ha
+    split at hS₀
+    · rename_i hcond
+      simp only [Bool.and_eq_true] at hcond
+      injection hS₀ with hEq
+      subst hEq
+      exact ⟨checkActionB_sound hcond.2, rfl⟩
+    · cases hS₀
 
 /-- Soundness theorem for reverse-inferred move explanation: every action returned by
     `explainExclude` is a provably sound `Step` that excludes `q` from `st`. -/
@@ -596,33 +579,18 @@ theorem explainExclude_sound {n : Nat} {b : Board n} {st : BoardState n} {q : Co
               · exact findExcludeLv4Family_sound h4
         | none =>
           rw [h4] at h
-          cases h5 : findExcludeLv5 b st q with
-          | some a5 =>
-            rw [h5] at h; injection h with hEq; subst hEq
-            unfold findExcludeLv5 at h5
-            dsimp only at h5
-            split at h5
-            · rename_i a5' h5a; injection h5 with hEq; subst hEq
-              exact findExcludeLv5Family_sound h5a
-            · split at h5
-              · rename_i a5' h5b; injection h5 with hEq; subst hEq
-                exact findExcludeLv5Family_sound h5b
-              · exact findExcludeLv5Family_sound h5
-          | none =>
-            rw [h5] at h
-            unfold findExcludeLv6 at h
-            rw [List.findSome?_eq_some_iff] at h
-            obtain ⟨_, G, _, _, hG, _⟩ := h
-            dsimp only at hG
-            split at hG
-            · rename_i hcond
-              simp only [Bool.and_eq_true] at hcond
-              injection hG with hEq; subst hEq
-              exact ⟨checkActionB_sound hcond.2, rfl⟩
-            · cases hG
+          unfold findExcludeLv5 at h
+          dsimp only at h
+          split at h
+          · rename_i a5' h5a; injection h with hEq; subst hEq
+            exact findExcludeLv5Family_sound h5a
+          · split at h
+            · rename_i a5' h5b; injection h with hEq; subst hEq
+              exact findExcludeLv5Family_sound h5b
+            · exact findExcludeLv5Family_sound h
 
 /-- Soundness theorem for move scoring: whenever `classifyExclude` awards a positive
-    deduction level (1-6) for excluding `q`, that exclusion is a provably sound `Step`. -/
+    deduction level (1-5) for excluding `q`, that exclusion is a provably sound `Step`. -/
 theorem classifyExclude_sound {n : Nat} {b : Board n} {st : BoardState n} {q : Coord n}
     (hpos : 0 < classifyExclude b st q) :
     Step b st (setMark st q .excluded) := by
@@ -663,7 +631,7 @@ private def stateToFlatArray (n : Nat) (flatState : Array Nat) : Array CellMark 
     | 2 => .excluded
     | _ => .unknown
 
-/-- Classify the deduction level (1-6) of a player move at `(r, c)` with `mark`
+/-- Classify the deduction level (1-5) of a player move at `(r, c)` with `mark`
     (`1 = place`, `2 = exclude`) from `prevFlatState`. Returns `0` if not justified. -/
 def classifyMoveFlat (n : Nat) (flatRegions : Array Nat) (prevFlatState : Array Nat)
     (r c mark : Nat) : Nat :=
@@ -681,7 +649,7 @@ def classifyMoveFlat (n : Nat) (flatRegions : Array Nat) (prevFlatState : Array 
             -- Direct Lv1 single placement?
             if (allGroups n).any (fun G => checkActionB b st (.placeSingle G q)) then 1
             else
-              -- Otherwise check minimum deduction level (1..6) from `prevFlatState` needed to force `q`
+              -- Otherwise check minimum deduction level (1..5) from `prevFlatState` needed to force `q`
               let arr := stateToFlatArray n prevFlatState
               let fuel := 2 * n * n + 8
               match runUntilPlaced 1 b q fuel arr 0 with
@@ -698,10 +666,7 @@ def classifyMoveFlat (n : Nat) (flatRegions : Array Nat) (prevFlatState : Array 
                     | none =>
                       match runUntilPlaced 5 b q fuel arr 0 with
                       | some lv => lv
-                      | none =>
-                        match runUntilPlaced 6 b q fuel arr 0 with
-                        | some lv => lv
-                        | none => 1
+                      | none => 1
           else 0
         else 0
       else 0
@@ -715,7 +680,6 @@ private def actionTarget {n : Nat} : Action n → Coord n
   | .commonNeighbor _ q => q
   | .subsetExclusion _ _ _ q => q
   | .mixedHall _ _ _ q => q
-  | .forcingChain _ q => q
 
 private def actionDeps {n : Nat} (b : Board n) : Action n → List (Coord n)
   | .placeSingle G _ => groupCells b G
@@ -724,7 +688,6 @@ private def actionDeps {n : Nat} (b : Board n) : Action n → List (Coord n)
   | .commonNeighbor G _ => groupCells b G
   | .subsetExclusion Gs₁ _ _ _ => Gs₁.flatMap (groupCells b)
   | .mixedHall Gs₁ _ _ _ => Gs₁.flatMap (groupCells b)
-  | .forcingChain _ _ => allCoords n
 
 private def pruneTraceForTarget {n : Nat} (b : Board n) (target : Coord n)
     (trace : List (Action n)) : List (Action n) :=
@@ -763,7 +726,7 @@ private def runUntilMarkTrace {n : Nat} (maxLevel : Nat) (b : Board n)
 
 private def findMinimalTrace {n : Nat} (b : Board n) (target : Coord n) (desired : CellMark)
     (arr : Array CellMark) (fuel : Nat) : Option (List (Action n)) :=
-  ([1, 2, 3, 4, 5, 6] : List Nat).findSome? fun lv =>
+  ([1, 2, 3, 4, 5] : List Nat).findSome? fun lv =>
     runUntilMarkTrace lv b target desired fuel arr []
 
 /-- Reverse-infer why a player's move at `(r, c)` with `mark` (`1 = place`, `2 = exclude`)
