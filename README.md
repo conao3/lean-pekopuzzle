@@ -40,15 +40,23 @@ cd web && npm install && npm run dev
 
 ※ 以下は生成された仮盤面・自作 SVG テーマ（ぺこらモチーフ＆にんじんライフ）での実行画面です。
 
-| 初期盤面（9×9 将棋盤・9色領域） | 論理ヒント（飛躍ゼロ・将棋記法解説） | クリア演出（CLEAR! スタンプ＋論理ポイント） |
-|---|---|---|
-| <img src="images/board-initial.png" width="260" alt="初期盤面" /> | <img src="images/board-playing-hint.png" width="260" alt="論理ヒント表示" /> | <img src="images/board-cleared.png" width="260" alt="クリア画面" /> |
+### 初期盤面（9×9 将棋盤・9色領域）
+
+<img src="images/board-initial.png" width="600" alt="初期盤面" />
+
+### 論理ヒント（飛躍ゼロ・将棋記法解説）
+
+<img src="images/board-playing-hint.png" width="600" alt="論理ヒント表示" />
+
+### クリア演出（CLEAR! スタンプ＋論理ポイント）
+
+<img src="images/board-cleared.png" width="600" alt="クリア画面" />
 
 主な機能:
 
-- **軽快な操作**: シングルタップで × 除外、ドラッグなぞりで連続 × 塗り／連続解除、ダブルタップ（PC は右クリックでも可）でぺこら配置、1 手もどす (`Z`)、未クリア途中盤面の破棄確認モーダル
+- **軽快な操作**: シングルタップで × 除外、ドラッグなぞりで連続 × 塗り／連続解除、ダブルタップ（PC は右クリックでも可）でぺこら配置、1 手戻す (`Z`)、未クリア途中盤面の破棄確認モーダル
 - **9×9 将棋記法の盤面座標と飛躍ゼロヒント**: 上辺 `9〜1` 筋・右辺 `一〜九` 段で位置を直感表示。Lean 4 (`findHintAction_sound`) が実盤面から飛躍ゼロの 1 手を導き、やさしい日本語で解説 (`H`)
-- **厳密な難易度 3 段階＋Web Worker 裏プリフェッチ**: かんたん（必ず Lv2 しぼりこみを使用）、ふつう（必ず Lv3 となり合いを使用）、むずかしい（必ず Lv4 組み合わせ / Hall 理論を使用）。Web Worker が裏で次問を先読み生成するため体感待ち時間ほぼゼロ
+- **厳密な難易度 3 段階＋Web Worker 裏プリフェッチ**: 簡単（必ず Lv2 絞り込みを使用）、普通（必ず Lv3 隣り合いを使用）、難しい（必ず Lv4 組み合わせ / Hall 理論を使用）。Web Worker が裏で次問を先読み生成するため体感待ち時間ほぼゼロ
 - **論理レベル別のリアルタイム採点＆テクニック図鑑**: Lean 4 (`classifyMoveFlat` / `classifyExclude_sound`) が自力の 1 手ごとに論理レベル（Lv1〜Lv4）を採点し、累計ポイント・フローティング加点・ランク称号を保存。ポイント画面から Lv1〜Lv4 のミニ図解と Hall の結婚定理の解説を閲覧可能
 - **完全無料・スクリプトなし静的配信**: Cloudflare へ `web/cloudflare.config.ts`（`main` なし・assets-only、`Total Upload: 0.00 KiB`）でデプロイし、アクセスごとの Worker 実行ゼロで配信
 
