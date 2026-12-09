@@ -91,9 +91,10 @@ function initStaticIcons(): void {
   const pillIcon = document.getElementById("pillPekoraIcon") as HTMLSpanElement;
   pillIcon.innerHTML = "";
   pillIcon.appendChild(createPekoraSvg("pekora-icon"));
-  for (const id of ["tutorialIcon", "aboutIcon", "statsIcon"]) {
-    document.getElementById(id)?.appendChild(createPekoraSvg("pekora-icon"));
+  for (const id of ["tutorialIcon", "aboutIcon"]) {
+    document.getElementById(id)?.appendChild(createPekoraSvg("pekora-icon", "normal"));
   }
+  document.getElementById("statsIcon")?.appendChild(createPekoraSvg("pekora-icon", "clear"));
 
   livesListEl.innerHTML = "";
   for (let i = 0; i < MAX_LIVES; i++) {
