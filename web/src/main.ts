@@ -11,6 +11,7 @@ import {
   findHumanHint,
   classifyPlayerMove,
   computeClearBonus,
+  UNMARKED_CLEAR_CELL_POINTS,
   loadProgress,
   saveProgress,
   getRankInfo,
@@ -382,6 +383,7 @@ function triggerPuzzleClear(): void {
   // Collect all unmarked cells from top-left to bottom-right
   const sweepCells: { r: number; c: number; awardPoint: boolean }[] = [];
   let sweepPoints = 0;
+  let sweepAwardCount = 0;
   for (let r = 0; r < SIZE; r++) {
     for (let c = 0; c < SIZE; c++) {
       if (stateGrid[r][c] === UNKNOWN) {
@@ -389,7 +391,8 @@ function triggerPuzzleClear(): void {
         const awardPoint = !scoredCells.has(scoreKey);
         if (awardPoint) {
           scoredCells.add(scoreKey);
-          sweepPoints += 1;
+          sweepPoints += UNMARKED_CLEAR_CELL_POINTS;
+          sweepAwardCount += 1;
         }
         sweepCells.push({ r, c, awardPoint });
       }
@@ -402,8 +405,8 @@ function triggerPuzzleClear(): void {
   // Persist final total immediately so points are never lost on navigation/reload
   puzzlePointsEarned += sweepPoints + bonus.total;
   progress.totalPoints += sweepPoints + bonus.total;
-  if (sweepPoints > 0) {
-    progress.levelCounts[0] += sweepPoints;
+  if (sweepAwardCount > 0) {
+    progress.levelCounts[0] += sweepAwardCount;
   }
   progress.clearedCount += 1;
   progress.streak += 1;
@@ -463,9 +466,9 @@ function triggerPuzzleClear(): void {
       cellEl.replaceChildren(overlay);
     }
     if (item.awardPoint) {
-      shownPoints += 1;
+      shownPoints += UNMARKED_CLEAR_CELL_POINTS;
       updateScorePill(idx % 3 === 1 || idx === sweepCells.length, shownPoints);
-      showFloatingPoints(item.r, item.c, 1, "", 1, true);
+      showFloatingPoints(item.r, item.c, UNMARKED_CLEAR_CELL_POINTS, "", 1, true);
     }
 
     clearSweepTimer = setTimeout(tick, stepMs);

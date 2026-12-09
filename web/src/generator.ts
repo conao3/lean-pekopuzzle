@@ -594,6 +594,8 @@ export function classifyPlayerMove(
   return { level: 1, points: 5, label: "確定!" };
 }
 
+export const UNMARKED_CLEAR_CELL_POINTS = 10;
+
 export function computeClearBonus(
   difficulty: Difficulty,
   livesRemaining: number,
