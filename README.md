@@ -74,7 +74,7 @@ Live at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com/?lang=en) (support
 ### Key Features
 
 - **Fast, tactile controls**: Single tap to mark `×`, drag across cells to paint or clear `×`, double-tap or right-click to place a piece, undo (`Z`), and a confirmation modal before discarding in-progress boards.
-- **Localized coordinates and zero-leap hints**: Supports both English grid coordinates (`A` to `I`, `1` to `9`) and Japanese shogi file-and-rank coordinates on a 9x9 board, with a one-tap language switch in the footer and menu. The hint finder (`findHintAction_sound`) only returns deductions valid from the exact marks currently visible on screen (`H`).
+- **Localized coordinates, zero-leap hints, and last-move explanation**: Supports both English grid coordinates (`A` to `I`, `1` to `9`) and Japanese shogi file-and-rank coordinates on a 9x9 board, with a one-tap language switch in the footer and menu. The hint finder (`findHintBatch_sound`) returns all targets justified by a single rule from the exact marks visible on screen (`H`), and the reverse-inference button (`explainExclude_sound` / `explainMoveFlat`, shortcut `E`) explains why the player's most recent move is logically valid (single step or pruned multi-step lookahead chain).
 - **Four strict difficulty levels with Web Worker prefetch**: Every generated board is guaranteed to require its target deduction tier (`easy`: Lv2, `normal`: Lv3, `hard`: Lv4 Hall elimination, `pekora`: Lv5 Mixed Hall with 2x2 boxes or Lv6 Forcing Chain). A Web Worker pre-generates upcoming puzzles in the background for instant switching.
 - **Real-time logic scoring and technique guide**: Every player move is classified by `classifyMoveFlat` (Lv1 through Lv6) to award points and update ranks. On clearing the 9th piece, any remaining unopened cells cascade open from top-left to bottom-right for `+10pt` each. An in-game guide illustrates Lv1 through Lv6 including Hall's Marriage Theorem, Mixed Hall with 2x2 boxes, and Forcing Chains.
 - **Accessible visuals**: Modern pastel 9-color default theme rendered with a single SVG border overlay (no CSS border corner notches), plus a Color Universal Design (CUD) 9-color palette optimized to `min ΔE00 >= 12` under Machado-2009 Protan, Deutan, and Tritan simulations alongside toggleable geometric region patterns.
@@ -82,7 +82,7 @@ Live at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com/?lang=en) (support
 
 ## Formal Verification in Lean 4
 
-All proofs are written in pure Lean 4 (`v4.35.0`) without Mathlib and hold universally for arbitrary board size `n : Nat` and arbitrary region partition `b : Board n`. `Audit.lean` verifies that all 12 audited theorems depend only on standard Lean axioms (`[propext, Classical.choice, Quot.sound]`), with neither `sorryAx` nor `Lean.ofReduceBool`.
+All proofs are written in pure Lean 4 (`v4.35.0`) without Mathlib and hold universally for arbitrary board size `n : Nat` and arbitrary region partition `b : Board n`. `Audit.lean` verifies that all 13 audited theorems depend only on standard Lean axioms (`[propext, Classical.choice, Quot.sound]`), with neither `sorryAx` nor `Lean.ofReduceBool`.
 
 | Theorem | File | Statement |
 |---|---|---|
@@ -97,6 +97,7 @@ All proofs are written in pure Lean 4 (`v4.35.0`) without Mathlib and hold unive
 | `solveFlat_unique` | `Pekopuzzle/Api.lean` | If the `leanfran`-exported `solveFlat` returns `solved = true`, the board has a unique solution. |
 | `findHintAction_sound` | `Pekopuzzle/Api.lean` | Every hint returned by `findHintAction` is a valid single-step deduction from the current visible board state. |
 | `findHintBatch_sound` | `Pekopuzzle/Api.lean` | Every target cell in a batched hint returned by `findHintBatch` is justified by a sound single-step deduction on the visible board state. |
+| `explainExclude_sound` | `Pekopuzzle/Api.lean` | Every deduction action returned by `explainExclude` to justify a player's `×` mark is a provably sound `Step` excluding that cell. |
 | `classifyExclude_sound` | `Pekopuzzle/Api.lean` | Whenever `classifyExclude` assigns a positive logic level (Lv1 through Lv6) to a player's `×` mark, that elimination is a sound `Step`. |
 
 ### Trusted Computing Base
@@ -112,7 +113,7 @@ All proofs are written in pure Lean 4 (`v4.35.0`) without Mathlib and hold unive
 - `Pekopuzzle/Rules.lean`: Level 1 through Level 6 deduction rules (`BaseStep`, `Step`) and buggy Level 3 rule (`BuggyCommonNeighborStep`)
 - `Pekopuzzle/Soundness.lean`: Soundness theorems, Pigeonhole/Hall/Mixed-Hall elimination proofs, Forcing Chain soundness, uniqueness corollaries, and the 4x4 counterexample
 - `Pekopuzzle/Solver.lean`: `Array CellMark` executable solver with verified action checker (`solveBoard`, `solveBoard_unique`)
-- `Pekopuzzle/Api.lean`: Flat array API exported via `leanfran` (`solveFlat`, `findHintFlat`, `findHintBatchFlat`, `classifyMoveFlat`, `isValidSolutionFlat`)
+- `Pekopuzzle/Api.lean`: Flat array API exported via `leanfran` (`solveFlat`, `findHintFlat`, `findHintBatchFlat`, `explainMoveFlat`, `classifyMoveFlat`, `isValidSolutionFlat`)
 - `leanfran.toml`: Code generation config (`Pekopuzzle.Api` -> `web/src/_lean/Pekopuzzle/Api.ts`)
 - `VerifyCli.lean`: Native Lean verification CLI (`pekopuzzle-verify`)
 - `Audit.lean` / `audit.expected`: Automated axiom audit

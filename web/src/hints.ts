@@ -1,7 +1,7 @@
 // Player-facing hint formatting built on the Lean-verified deduction engine (see generator.ts).
 // All localized templates live in i18n.ts.
 
-import { getActiveColorTheme, type HumanHint } from "./generator.ts";
+import { getActiveColorTheme, type HumanHint, type MoveExplanation } from "./generator.ts";
 import {
   formatCoordForLang,
   formatColLabel,
@@ -47,6 +47,77 @@ function relationKind(fr: number, fc: number, r: number, c: number): RelationKin
   if (fr === r) return "row";
   if (fc === c) return "col";
   return "region";
+}
+
+export interface MoveExplanationView {
+  tag: string;
+  level: number | null;
+  legend: string;
+  message: string;
+  steps: { level: number; message: string }[];
+  canRemoveMistake: boolean;
+  removeLabel: string;
+}
+
+export function describeMoveExplanation(
+  exp: MoveExplanation,
+  regionGrid: number[][],
+  lang: Lang = "en",
+): MoveExplanationView {
+  const n = regionGrid.length;
+  const coord = formatCoordForLang(exp.move.r, exp.move.c, n, lang);
+  const ex = UI_STRINGS[lang].explain;
+  const markName = exp.move.mark === 1 ? ex.markPlace : ex.markExclude;
+
+  if (exp.kind === "mistakeX") {
+    return {
+      level: null,
+      legend: "",
+      steps: [],
+      canRemoveMistake: true,
+      ...ex.mistake(coord),
+    };
+  }
+
+  if (exp.kind === "undetermined" || exp.steps.length === 0) {
+    return {
+      level: null,
+      legend: "",
+      steps: [],
+      canRemoveMistake: false,
+      removeLabel: "",
+      ...ex.undetermined(coord, markName),
+    };
+  }
+
+  if (exp.kind === "direct" && exp.steps.length === 1) {
+    const step = exp.steps[0];
+    const stepView = describeAction(step.action, regionGrid, coord, lang, 1);
+    const isPlace = Number(step.action.rule) === 0;
+    return {
+      tag: ex.directTag(stepView.tag),
+      level: stepView.level,
+      legend: isPlace ? ex.legendPlace : ex.legendExclude,
+      message: ex.directMessage(coord, markName, stepView.message),
+      steps: [],
+      canRemoveMistake: false,
+      removeLabel: "",
+    };
+  }
+
+  const renderedSteps = exp.steps.map((s) => {
+    const stepView = describeAction(s.action, regionGrid, undefined, lang, 1);
+    return { level: stepView.level ?? 1, message: stepView.message };
+  });
+  return {
+    tag: ex.chainTag,
+    level: exp.level,
+    legend: ex.legendChain,
+    message: ex.chainMessage(coord, markName, renderedSteps.length),
+    steps: renderedSteps,
+    canRemoveMistake: false,
+    removeLabel: "",
+  };
 }
 
 export function describeHint(hint: HumanHint, regionGrid: number[][], lang: Lang = "en"): HintView {

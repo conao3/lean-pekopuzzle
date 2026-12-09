@@ -9,4 +9,5 @@
 'Pekopuzzle.solveFlat_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Pekopuzzle.findHintAction_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Pekopuzzle.findHintBatch_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Pekopuzzle.explainExclude_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Pekopuzzle.classifyExclude_sound' depends on axioms: [propext, Classical.choice, Quot.sound]

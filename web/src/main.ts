@@ -9,6 +9,7 @@ import {
   EXCLUDED,
   DIFFICULTY_CONFIG,
   findHumanHint,
+  explainPlayerMove,
   classifyPlayerMove,
   computeClearBonus,
   UNMARKED_CLEAR_CELL_POINTS,
@@ -19,11 +20,13 @@ import {
   type Difficulty,
   type VerifiedPuzzle,
   type HumanHint,
+  type LastPlayerMove,
+  type MoveExplanation,
   type PlayerProgress,
 } from "./generator.ts";
 import { PuzzlePool } from "./puzzlePool.ts";
 import { createPekoraSvg, createCarrotSvg, createClearStampSvg } from "./icons.ts";
-import { describeHint, describeAction } from "./hints.ts";
+import { describeHint, describeAction, describeMoveExplanation } from "./hints.ts";
 import {
   detectInitialLang,
   saveLang,
@@ -61,7 +64,10 @@ let colorTheme: ColorTheme = loadColorTheme();
 let patternMode = loadPatternMode();
 let currentLang: Lang = detectInitialLang();
 let lastMistakeCell: { r: number; c: number } | null = null;
+let lastMove: LastPlayerMove | null = null;
 let activeHint: HumanHint | null = null;
+let activeExplanation: MoveExplanation | null = null;
+let activeExplainStepIdx = 0;
 let undoStack: number[][][] = [];
 let popCellKey: string | null = null;
 let progress: PlayerProgress = loadProgress();
@@ -99,7 +105,9 @@ const hintCardEl = document.getElementById("hintCard") as HTMLDivElement;
 const hintTextEl = document.getElementById("hintText") as HTMLParagraphElement;
 const hintPillEl = document.getElementById("hintPill") as HTMLSpanElement;
 const hintLegendEl = document.getElementById("hintLegend") as HTMLSpanElement;
+const hintChainListEl = document.getElementById("hintChainList") as HTMLOListElement;
 const hintApplyBtnEl = document.getElementById("hintApplyBtn") as HTMLButtonElement;
+const explainLastBtnEl = document.getElementById("explainLastBtn") as HTMLButtonElement;
 const undoBtnEl = document.getElementById("undoBtn") as HTMLButtonElement;
 const scorePillBtnEl = document.getElementById("scorePillBtn") as HTMLButtonElement;
 const scoreDisplayEl = document.getElementById("scoreDisplay") as HTMLSpanElement;
@@ -150,7 +158,9 @@ function undoLastMove(): void {
   const prev = undoStack.pop();
   if (!prev) return;
   stateGrid = prev;
+  lastMove = null;
   activeHint = null;
+  activeExplanation = null;
   undoBtnEl.disabled = undoStack.length === 0;
   render();
 }
@@ -232,6 +242,9 @@ function applyLanguageUI(): void {
   setText("ruleLine", s.ruleLine);
   setText("ruleNoTouch", s.ruleNoTouch);
   setText("hintBtnLabel", s.hintBtn);
+  setText("explainLastBtnLabel", s.explainLastBtn);
+  setAttr("explainLastBtn", "title", s.explainLastTitle);
+  setAttr("explainLastBtn", "aria-label", s.explainLastTitle);
   setText("newPuzzleBtnLabel", s.newPuzzleBtn);
   setText("hintCloseBtn", s.hintCloseBtn);
   setText("aboutBtn", s.footerAbout);
@@ -458,7 +471,9 @@ async function startNewPuzzle(diff: Difficulty = currentDifficulty): Promise<voi
   updateDifficultyTabs();
   cancelClearSweep();
   clearPendingTap();
+  lastMove = null;
   activeHint = null;
+  activeExplanation = null;
 
   const needsWait = !puzzlePool.hasCached(diff);
   if (needsWait) {
@@ -706,7 +721,10 @@ function retryCurrentPuzzle(): void {
   isCleared = false;
   clearedAt = 0;
   lastMistakeCell = null;
+  lastMove = null;
   activeHint = null;
+  activeExplanation = null;
+  activeExplainStepIdx = 0;
   undoStack = [];
   scoredCells = new Set<string>();
   puzzlePointsEarned = 0;
@@ -723,10 +741,12 @@ function retryCurrentPuzzle(): void {
 function togglePekoraAt(r: number, c: number): void {
   if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
   activeHint = null;
+  activeExplanation = null;
 
   if (stateGrid[r][c] === PLACED) {
     pushUndoSnapshot();
     stateGrid[r][c] = UNKNOWN;
+    lastMove = null;
     render();
     return;
   }
@@ -735,6 +755,7 @@ function togglePekoraAt(r: number, c: number): void {
     const prevState = stateGrid.map((row) => row.slice());
     pushUndoSnapshot();
     stateGrid[r][c] = PLACED;
+    lastMove = { r, c, mark: PLACED, prevState };
     popCellKey = `${r},${c}`;
     wrongFlashGrid[r][c] = false;
     awardMovePoints(prevState, r, c, 1);
@@ -763,12 +784,16 @@ function toggleExcludeAt(r: number, c: number): void {
   if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
   if (stateGrid[r][c] === PLACED) return;
   activeHint = null;
+  activeExplanation = null;
   const prevState = stateGrid.map((row) => row.slice());
   pushUndoSnapshot();
   const nextVal = stateGrid[r][c] === EXCLUDED ? UNKNOWN : EXCLUDED;
   stateGrid[r][c] = nextVal;
   if (nextVal === EXCLUDED) {
+    lastMove = { r, c, mark: EXCLUDED, prevState };
     awardMovePoints(prevState, r, c, 2);
+  } else {
+    lastMove = null;
   }
   render();
 }
@@ -808,6 +833,7 @@ function beginMarkDrag(r: number, c: number, targetVal: number): void {
   if (gameOver || isCleared) return;
   if (stateGrid[r][c] === PLACED) return;
   activeHint = null;
+  activeExplanation = null;
   pushUndoSnapshot();
   isDraggingMark = true;
   draggedCells.clear();
@@ -825,7 +851,10 @@ function applyMarkDragCell(r: number, c: number): void {
     const prevState = stateGrid.map((row) => row.slice());
     stateGrid[r][c] = dragTargetValue;
     if (dragTargetValue === EXCLUDED) {
+      lastMove = { r, c, mark: EXCLUDED, prevState };
       awardMovePoints(prevState, r, c, 2);
+    } else {
+      lastMove = null;
     }
     render();
   }
@@ -844,12 +873,32 @@ function requestHint(): void {
   const hint = findHumanHint(puzzle.regionGrid, puzzle.flatRegions, stateGrid, puzzle.solutionCols);
   if (!hint) return;
   hintsUsedInPuzzle += 1;
+  activeExplanation = null;
   activeHint = hint;
   render();
 }
 
+function requestExplainLastMove(): void {
+  if (!puzzle || !lastMove || isLoadingPuzzle || gameOver || isCleared) return;
+  activeHint = null;
+  const exp = explainPlayerMove(puzzle.regionGrid, puzzle.flatRegions, puzzle.solutionCols, lastMove);
+  activeExplanation = exp;
+  activeExplainStepIdx = Math.max(0, exp.steps.length - 1);
+  render();
+}
+
 function applyActiveHint(): void {
-  if (!activeHint || gameOver || isCleared) return;
+  if (gameOver || isCleared) return;
+  if (activeExplanation && activeExplanation.kind === "mistakeX") {
+    const { r, c } = activeExplanation.move;
+    pushUndoSnapshot();
+    stateGrid[r][c] = UNKNOWN;
+    lastMove = null;
+    activeExplanation = null;
+    render();
+    return;
+  }
+  if (!activeHint) return;
   const targets = activeHint.targets.length > 0 ? activeHint.targets : [activeHint.target];
   pushUndoSnapshot();
   if (activeHint.kind === "mistakeX") {
@@ -872,6 +921,7 @@ function applyActiveHint(): void {
       stateGrid[r][c] = EXCLUDED;
     }
   }
+  lastMove = null;
   activeHint = null;
   render();
 }
@@ -1042,6 +1092,26 @@ function render(): void {
     } else {
       hintTargetKind = "exclude";
     }
+  } else if (activeExplanation) {
+    const step = activeExplanation.steps[activeExplainStepIdx];
+    if (step) {
+      for (const [hr, hc] of step.premiseCells) {
+        hintPremiseSet.add(`${hr},${hc}`);
+      }
+      for (const [hr, hc] of step.scopeCells) {
+        hintScopeSet.add(`${hr},${hc}`);
+      }
+      hintTargetSet.add(`${step.target[0]},${step.target[1]}`);
+      hintTargetKind = Number(step.action.rule) === 0 ? "place" : "exclude";
+    } else {
+      hintTargetSet.add(`${activeExplanation.move.r},${activeExplanation.move.c}`);
+      hintTargetKind =
+        activeExplanation.kind === "mistakeX"
+          ? "mistake"
+          : activeExplanation.move.mark === PLACED
+            ? "place"
+            : "exclude";
+    }
   }
 
   if (renderedPuzzleRef !== puzzle) {
@@ -1066,7 +1136,8 @@ function render(): void {
   const canTapNext = isCleared && !isSweepingClear;
   boardEl.classList.toggle("cleared-board", canTapNext);
   boardCardEl.classList.toggle("cleared-board", canTapNext);
-  boardEl.classList.toggle("has-hint", Boolean(activeHint));
+  boardEl.classList.toggle("has-hint", Boolean(activeHint || activeExplanation));
+  explainLastBtnEl.disabled = !lastMove || isLoadingPuzzle || gameOver || isCleared;
   boardEl.classList.toggle("theme-cud", colorTheme === "cud");
   boardEl.classList.toggle("pattern-mode", patternMode);
 
@@ -1087,7 +1158,10 @@ function render(): void {
       cell.classList.toggle("hint-premise", hintPremiseSet.has(key));
       cell.classList.toggle("hint-scope", hintScopeSet.has(key));
       cell.classList.toggle("hint-target", isHintTarget);
-      cell.classList.toggle("hint-target-exclude", isHintTarget && hintTargetKind === "exclude");
+      cell.classList.toggle(
+        "hint-target-exclude",
+        isHintTarget && hintTargetKind === "exclude" && val === UNKNOWN,
+      );
       cell.classList.toggle("hint-target-place", isHintTarget && hintTargetKind === "place");
       cell.classList.toggle("revealed-pekora", isRevealed);
       cell.classList.toggle("mark-x", val === EXCLUDED);
@@ -1127,6 +1201,24 @@ function render(): void {
 
   if (activeHint) {
     const view = describeHint(activeHint, puzzle.regionGrid, currentLang);
+    hintCardEl.classList.remove("explain-mode");
+    hintTextEl.textContent = view.message;
+    hintChainListEl.innerHTML = "";
+    hintPillEl.className = view.level !== null ? `hint-pill lv${view.level}` : "hint-pill";
+    hintPillEl.textContent = view.tag;
+    if (view.level !== null) {
+      const lv = document.createElement("span");
+      lv.className = "hint-level";
+      lv.textContent = `Lv${view.level}`;
+      hintPillEl.appendChild(lv);
+    }
+    hintLegendEl.textContent = view.legend;
+    hintApplyBtnEl.hidden = false;
+    hintApplyBtnEl.textContent = view.applyLabel;
+    hintCardEl.classList.add("open");
+  } else if (activeExplanation) {
+    const view = describeMoveExplanation(activeExplanation, puzzle.regionGrid, currentLang);
+    hintCardEl.classList.add("explain-mode");
     hintTextEl.textContent = view.message;
     hintPillEl.className = view.level !== null ? `hint-pill lv${view.level}` : "hint-pill";
     hintPillEl.textContent = view.tag;
@@ -1137,10 +1229,36 @@ function render(): void {
       hintPillEl.appendChild(lv);
     }
     hintLegendEl.textContent = view.legend;
-    hintApplyBtnEl.textContent = view.applyLabel;
+    hintChainListEl.innerHTML = "";
+    view.steps.forEach((stepItem, idx) => {
+      const li = document.createElement("li");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = idx === activeExplainStepIdx ? "hint-chain-btn active" : "hint-chain-btn";
+      const num = document.createElement("span");
+      num.className = "hint-chain-num";
+      num.textContent = `${idx + 1}.`;
+      const lv = document.createElement("span");
+      lv.className = `proof-level lv${stepItem.level}`;
+      lv.textContent = `Lv${stepItem.level}`;
+      const msg = document.createElement("span");
+      msg.textContent = stepItem.message;
+      btn.appendChild(num);
+      btn.appendChild(lv);
+      btn.appendChild(msg);
+      btn.onclick = () => {
+        activeExplainStepIdx = idx;
+        render();
+      };
+      li.appendChild(btn);
+      hintChainListEl.appendChild(li);
+    });
+    hintApplyBtnEl.hidden = !view.canRemoveMistake;
+    hintApplyBtnEl.textContent = view.removeLabel;
     hintCardEl.classList.add("open");
   } else {
-    hintCardEl.classList.remove("open");
+    hintCardEl.classList.remove("open", "explain-mode");
+    hintChainListEl.innerHTML = "";
   }
 
   statusEl.className = "message-banner";
@@ -1254,6 +1372,7 @@ document.addEventListener("pointercancel", finishPointerInteraction);
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "h" || e.key === "H") requestHint();
+  if (e.key === "e" || e.key === "E") requestExplainLastMove();
   if (e.key === "z" || e.key === "Z") undoLastMove();
   if (e.key === "Escape") {
     document.querySelectorAll(".modal-backdrop.open").forEach((el) => el.classList.remove("open"));
@@ -1263,9 +1382,11 @@ document.addEventListener("keydown", (e) => {
 document.getElementById("retryBtn")!.onclick = () => requestRetryWithConfirm();
 document.getElementById("undoBtn")!.onclick = () => undoLastMove();
 document.getElementById("hintBtn")!.onclick = () => requestHint();
+explainLastBtnEl.onclick = () => requestExplainLastMove();
 document.getElementById("hintApplyBtn")!.onclick = () => applyActiveHint();
 document.getElementById("hintCloseBtn")!.onclick = () => {
   activeHint = null;
+  activeExplanation = null;
   render();
 };
 document.getElementById("newPuzzleBtn")!.onclick = () => requestNewPuzzleWithConfirm(currentDifficulty);
@@ -1396,6 +1517,8 @@ declare global {
         isSweepingClear: boolean;
         placedCount: number;
         hasHint: boolean;
+        hasExplanation: boolean;
+        canExplainLast: boolean;
         totalPoints: number;
         rankTitle: string;
         isLoading: boolean;
@@ -1405,7 +1528,10 @@ declare global {
       };
       startNewPuzzle: (diff?: Difficulty) => Promise<void>;
       requestHint: () => void;
+      requestExplainLastMove: () => void;
       applyActiveHint: () => void;
+      toggleExcludeAt: (r: number, c: number) => void;
+      togglePekoraAt: (r: number, c: number) => void;
       setColorTheme: (theme: ColorTheme) => void;
       setPatternMode: (on: boolean) => void;
       setLanguage: (lang: Lang) => void;
@@ -1423,6 +1549,8 @@ window.__pekopuzzle = {
     isSweepingClear,
     placedCount: countPlaced(),
     hasHint: Boolean(activeHint),
+    hasExplanation: Boolean(activeExplanation),
+    canExplainLast: Boolean(lastMove),
     totalPoints: progress.totalPoints,
     rankTitle: getRankInfo(progress.totalPoints, currentLang).title,
     isLoading: isLoadingPuzzle,
@@ -1432,7 +1560,10 @@ window.__pekopuzzle = {
   }),
   startNewPuzzle,
   requestHint,
+  requestExplainLastMove,
   applyActiveHint,
+  toggleExcludeAt,
+  togglePekoraAt,
   setColorTheme,
   setPatternMode,
   setLanguage,

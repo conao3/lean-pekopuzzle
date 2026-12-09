@@ -106,6 +106,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.200a6 6 0 0 0-3.6 10.800c.6.5 1 1.2 1 2v.4h5.200V16c0-.8.4-1.5 1-2A6 6 0 0 0 12 3.200Z" /><path d="M9.8 19.600h4.4" /></svg>
         <span id="hintBtnLabel">Hint</span>
       </button>
+      <button id="explainLastBtn" class="tool-btn explain-btn" title="Reverse-infer why your last move works (E)" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.2 4.2" /><path d="M9.2 9.5a2 2 0 1 1 2.8 1.8c-.6.3-1 .7-1 1.4" /><path d="M11 15.2v.1" /></svg>
+        <span id="explainLastBtnLabel">Why Last</span>
+      </button>
       <button id="newPuzzleBtn" class="tool-btn">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h14" /><path d="M13 6.500l5.5 5.5-5.5 5.5" /></svg>
         <span id="newPuzzleBtnLabel">New Puzzle</span>
@@ -118,6 +122,7 @@
         <span id="hintLegend" class="hint-legend"></span>
       </div>
       <p id="hintText" class="hint-text"></p>
+      <ol id="hintChainList" class="hint-chain-list"></ol>
       <div class="hint-actions">
         <button id="hintCloseBtn" class="hint-mini-btn close">Close</button>
         <button id="hintApplyBtn" class="hint-mini-btn apply">Apply</button>

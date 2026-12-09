@@ -96,6 +96,20 @@ export function formatRowLabel(r: number, lang: Lang): string {
   return `${JA_ROW_LABELS[r] ?? String(r + 1)}段`;
 }
 
+export interface ExplainStrings {
+  markPlace: string;
+  markExclude: string;
+  legendExclude: string;
+  legendPlace: string;
+  legendChain: string;
+  directTag: (ruleTag: string) => string;
+  directMessage: (coord: string, mark: string, detail: string) => string;
+  chainTag: string;
+  chainMessage: (coord: string, mark: string, stepCount: number) => string;
+  mistake: (coord: string) => { tag: string; message: string; removeLabel: string };
+  undetermined: (coord: string, mark: string) => { tag: string; message: string };
+}
+
 export interface UiStrings {
   pageTitle: string;
   headerTitle: string;
@@ -119,6 +133,8 @@ export interface UiStrings {
   ruleLine: string;
   ruleNoTouch: string;
   hintBtn: string;
+  explainLastBtn: string;
+  explainLastTitle: string;
   newPuzzleBtn: string;
   hintCloseBtn: string;
   statusPreparing: string;
@@ -198,6 +214,7 @@ export interface UiStrings {
     noHint: string;
   };
   hints: HintStrings;
+  explain: ExplainStrings;
 }
 
 export const UI_STRINGS: Record<Lang, UiStrings> = {
@@ -224,6 +241,8 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     ruleLine: "縦と横に1人",
     ruleNoTouch: "隣り合わない",
     hintBtn: "ヒント",
+    explainLastBtn: "直前の根拠",
+    explainLastTitle: "直前に開けた1手の論理根拠を逆推論 (E)",
     newPuzzleBtn: "新しい問題",
     hintCloseBtn: "閉じる",
     statusPreparing: "問題を準備中…",
@@ -453,6 +472,27 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
         applyLabel: targetCount > 1 ? `${targetCount}マスに × を付ける` : "× を付ける",
       }),
     },
+    explain: {
+      markPlace: "ぺこら配置",
+      markExclude: "×",
+      legendExclude: "青枠: 根拠 / 赤枠: 対象マス",
+      legendPlace: "オレンジ枠: 対象マス",
+      legendChain: "青枠: 根拠 / 赤・橙枠: 各手順の対象",
+      directTag: (ruleTag) => `逆推論 · ${ruleTag}`,
+      directMessage: (coord, mark, detail) => `直前の ${coord}（${mark}）の根拠：${detail}`,
+      chainTag: "逆推論 · 先読み",
+      chainMessage: (coord, mark, stepCount) =>
+        `直前の ${coord}（${mark}）は、直前の盤面から次の ${stepCount} ステップで導けます（各手順をタップすると根拠マスを強調表示します）。`,
+      mistake: (coord) => ({
+        tag: "逆推論 · 見直し",
+        message: `直前の ${coord} には実はぺこらがいます。ここの × は外す必要があります。`,
+        removeLabel: "× を外す",
+      }),
+      undetermined: (coord, mark) => ({
+        tag: "逆推論 · 未確定",
+        message: `直前の ${coord}（${mark}）は、その時点で見えていた × とぺこらだけでは Lv1〜Lv6 の論理から直接導けませんでした。別の手がかりを先に埋めると根拠が見えてきます。`,
+      }),
+    },
   },
   en: {
     pageTitle: "Find Pekora | Guess-Free Logic Puzzle",
@@ -477,6 +517,8 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     ruleLine: "1 per row & col",
     ruleNoTouch: "No touching",
     hintBtn: "Hint",
+    explainLastBtn: "Why Last",
+    explainLastTitle: "Reverse-infer why your last move works (E)",
     newPuzzleBtn: "New Puzzle",
     hintCloseBtn: "Close",
     statusPreparing: "Preparing puzzle...",
@@ -711,6 +753,27 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
         tag: "Forcing Chain",
         message: `Whichever open candidate in ${group ?? "this group"} (blue) holds Pekora, following the forced steps eliminates ${target} (or hits a contradiction), so ${targetCount > 1 ? "they" : "it"} must be ×.`,
         applyLabel: targetCount > 1 ? `Mark ${targetCount} ×` : "Mark ×",
+      }),
+    },
+    explain: {
+      markPlace: "Pekora",
+      markExclude: "×",
+      legendExclude: "Blue: premise / Red: target cell",
+      legendPlace: "Orange: target cell",
+      legendChain: "Blue: premise / Highlighted: step target",
+      directTag: (ruleTag) => `Why · ${ruleTag}`,
+      directMessage: (coord, mark, detail) => `Why ${coord} (${mark}) works: ${detail}`,
+      chainTag: "Why · Lookahead",
+      chainMessage: (coord, mark, stepCount) =>
+        `Your last ${mark} at ${coord} follows in ${stepCount} steps from the previous board (tap a step to highlight its cells).`,
+      mistake: (coord) => ({
+        tag: "Why · Double Check",
+        message: `Pekora actually belongs at ${coord}. You should remove this ×.`,
+        removeLabel: "Remove ×",
+      }),
+      undetermined: (coord, mark) => ({
+        tag: "Why · Not Deducible Yet",
+        message: `Your last ${mark} at ${coord} could not yet be deduced by Lv1–Lv6 logic from the marks visible at that moment. Fill in another clue first to uncover the chain.`,
       }),
     },
   },

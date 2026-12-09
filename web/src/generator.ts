@@ -102,6 +102,27 @@ export interface HumanHint {
   scopeCells: [number, number][];
 }
 
+export interface LastPlayerMove {
+  r: number;
+  c: number;
+  mark: 1 | 2;
+  prevState: number[][];
+}
+
+export interface ExplanationStepHighlight {
+  action: Pekopuzzle_ApiAction;
+  target: [number, number];
+  premiseCells: [number, number][];
+  scopeCells: [number, number][];
+}
+
+export interface MoveExplanation {
+  kind: "mistakeX" | "direct" | "chain" | "undetermined";
+  move: LastPlayerMove;
+  level: number | null;
+  steps: ExplanationStepHighlight[];
+}
+
 function groupCells(regionGrid: number[][], g: Pekopuzzle_ApiGroup): [number, number][] {
   const n = regionGrid.length;
   const kind = Number(g.kind);
@@ -121,6 +142,57 @@ function groupCells(regionGrid: number[][], g: Pekopuzzle_ApiGroup): [number, nu
     }
   }
   return out;
+}
+
+function computeActionHighlights(
+  regionGrid: number[][],
+  boardState: number[][],
+  act: Pekopuzzle_ApiAction,
+  targets: [number, number][],
+): { premiseCells: [number, number][]; scopeCells: [number, number][] } {
+  const rule = Number(act.rule);
+  const premiseSet = new Set<string>();
+  const scopeSet = new Set<string>();
+  const targetSet = new Set(targets.map(([r, c]) => `${r},${c}`));
+
+  const addCells = (
+    dest: Set<string>,
+    g: Pekopuzzle_ApiGroup,
+    onlyNonExcluded: boolean,
+  ) => {
+    for (const [r, c] of groupCells(regionGrid, g)) {
+      if (onlyNonExcluded && boardState[r][c] === EXCLUDED) continue;
+      if (!targetSet.has(`${r},${c}`)) {
+        dest.add(`${r},${c}`);
+      }
+    }
+  };
+
+  if (rule === 0) {
+    // Forced single placement: frame the whole group so the single open cell stands out
+    for (const g of act.groups1) addCells(scopeSet, g, false);
+  } else if (rule === 1) {
+    // Conflict with a placed Pekora: premise is the placed Pekora itself
+    premiseSet.add(`${Number(act.fromRow)},${Number(act.fromCol)}`);
+  } else if (rule === 2 || rule === 4 || rule === 5) {
+    // Group containment / Hall / Mixed Hall: open candidates of groups1 are premise; groups2 is scope
+    for (const g of act.groups1) addCells(premiseSet, g, true);
+    for (const g of act.groups2) addCells(scopeSet, g, false);
+  } else if (rule === 3 || rule === 6) {
+    // Common 8-neighbor / Forcing Chain: open candidates of groups1 are premise
+    for (const g of act.groups1) addCells(premiseSet, g, true);
+  }
+
+  const toCoords = (set: Set<string>): [number, number][] =>
+    [...set].map((k) => {
+      const [r, c] = k.split(",").map(Number);
+      return [r, c];
+    });
+
+  return {
+    premiseCells: toCoords(premiseSet),
+    scopeCells: toCoords(scopeSet),
+  };
 }
 
 export function findHumanHint(
@@ -155,52 +227,74 @@ export function findHumanHint(
       ? batch.targets.map((t) => [Number(t.row), Number(t.col)])
       : [primaryTarget];
 
-  const rule = Number(act.rule);
-  const premiseSet = new Set<string>();
-  const scopeSet = new Set<string>();
-  const targetSet = new Set(targets.map(([r, c]) => `${r},${c}`));
-
-  const addCells = (
-    dest: Set<string>,
-    g: Pekopuzzle_ApiGroup,
-    onlyNonExcluded: boolean,
-  ) => {
-    for (const [r, c] of groupCells(regionGrid, g)) {
-      if (onlyNonExcluded && playerStateGrid[r][c] === EXCLUDED) continue;
-      if (!targetSet.has(`${r},${c}`)) {
-        dest.add(`${r},${c}`);
-      }
-    }
-  };
-
-  if (rule === 0) {
-    // Forced single placement: frame the whole group so the single open cell stands out
-    for (const g of act.groups1) addCells(scopeSet, g, false);
-  } else if (rule === 1) {
-    // Conflict with a placed Pekora: premise is the placed Pekora itself
-    premiseSet.add(`${Number(act.fromRow)},${Number(act.fromCol)}`);
-  } else if (rule === 2 || rule === 4 || rule === 5) {
-    // Group containment / Hall / Mixed Hall: open candidates of groups1 are premise; groups2 is scope
-    for (const g of act.groups1) addCells(premiseSet, g, true);
-    for (const g of act.groups2) addCells(scopeSet, g, false);
-  } else if (rule === 3 || rule === 6) {
-    // Common 8-neighbor / Forcing Chain: open candidates of groups1 are premise
-    for (const g of act.groups1) addCells(premiseSet, g, true);
-  }
-
-  const toCoords = (set: Set<string>): [number, number][] =>
-    [...set].map((k) => {
-      const [r, c] = k.split(",").map(Number);
-      return [r, c];
-    });
+  const { premiseCells, scopeCells } = computeActionHighlights(
+    regionGrid,
+    playerStateGrid,
+    act,
+    targets,
+  );
 
   return {
     kind: "deduction",
     action: act,
     target: primaryTarget,
     targets,
-    premiseCells: toCoords(premiseSet),
-    scopeCells: toCoords(scopeSet),
+    premiseCells,
+    scopeCells,
+  };
+}
+
+export function explainPlayerMove(
+  regionGrid: number[][],
+  flatRegions: number[],
+  solutionCols: number[],
+  move: LastPlayerMove,
+): MoveExplanation {
+  if (move.mark === EXCLUDED && solutionCols[move.r] === move.c) {
+    return {
+      kind: "mistakeX",
+      move,
+      level: null,
+      steps: [],
+    };
+  }
+
+  const n = regionGrid.length;
+  const res = Pekopuzzle.explainMoveFlat(
+    n,
+    flatRegions,
+    move.prevState.flat(),
+    move.r,
+    move.c,
+    move.mark,
+  );
+  const mode = Number(res.mode);
+  if (mode === 0 || res.steps.length === 0) {
+    return {
+      kind: "undetermined",
+      move,
+      level: null,
+      steps: [],
+    };
+  }
+
+  const simState = move.prevState.map((row) => row.slice());
+  simState[move.r][move.c] = UNKNOWN;
+  const steps: ExplanationStepHighlight[] = [];
+  for (const act of res.steps) {
+    const target: [number, number] = [Number(act.targetRow), Number(act.targetCol)];
+    const { premiseCells, scopeCells } = computeActionHighlights(regionGrid, simState, act, [
+      target,
+    ]);
+    steps.push({ action: act, target, premiseCells, scopeCells });
+    simState[target[0]][target[1]] = Number(act.rule) === 0 ? PLACED : EXCLUDED;
+  }
+
+  return {
+    kind: mode === 1 ? "direct" : "chain",
+    move,
+    level: Number(res.level),
+    steps,
   };
 }
 
