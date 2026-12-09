@@ -4,7 +4,7 @@
 
 let svgCounter = 0;
 
-const OUTLINE = "#35629a";
+const OUTLINE = "#4a73a8";
 
 const EAR = "M17 27 C10.5 15 11 3.2 17.5 2.6 C24 2 27.2 13 27 25 Z";
 const EAR_INNER = "M18.7 22 C15.4 14.5 15.5 8 18.2 7.4 C21.3 6.9 22.9 14 23 21 Z";
@@ -57,17 +57,15 @@ function ear(): string {
   );
 }
 
-function eye(cx: number, irisId: string, outerDir: -1 | 1): string {
-  const l = cx - 4.8;
-  const r = cx + 4.8;
-  const outerX = outerDir < 0 ? l : r;
+function eye(cx: number, irisId: string): string {
+  const l = cx - 3.8;
+  const r = cx + 3.8;
   return (
-    `<ellipse cx="${cx}" cy="46.4" rx="4" ry="5" fill="url(#${irisId})" stroke="#7a1524" stroke-width="0.8" />` +
-    `<ellipse cx="${cx}" cy="46.2" rx="1.7" ry="2.4" fill="#6d0f22" />` +
-    `<path d="M${l} 44.8 Q${cx} 38.6 ${r} 44.8" fill="none" stroke="#4a1420" stroke-width="2.1" stroke-linecap="round" />` +
-    `<path d="M${outerX} 44.6 l${outerDir * 2} -1.7" fill="none" stroke="#4a1420" stroke-width="1.5" stroke-linecap="round" />` +
-    `<circle cx="${cx - 1.5}" cy="44.2" r="1.7" fill="#ffffff" />` +
-    `<circle cx="${cx + 1.8}" cy="48.9" r="0.9" fill="#ffffff" opacity="0.95" />`
+    `<ellipse cx="${cx}" cy="46.8" rx="3.2" ry="3.8" fill="url(#${irisId})" />` +
+    `<ellipse cx="${cx}" cy="49.2" rx="1.9" ry="1.0" fill="#ffb8ca" opacity="0.6" />` +
+    `<path d="M${l} 45.4 Q${cx} 41.2 ${r} 45.4" fill="none" stroke="#593a4c" stroke-width="1.65" stroke-linecap="round" />` +
+    `<circle cx="${cx - 1.1}" cy="45.1" r="1.45" fill="#ffffff" />` +
+    `<circle cx="${cx + 1.3}" cy="48.5" r="0.7" fill="#ffffff" opacity="0.92" />`
   );
 }
 
@@ -85,10 +83,10 @@ function pekoraMarkup(): string {
         <stop offset="0.5" stop-color="#bfe2fc" />
         <stop offset="1" stop-color="#f6fbff" />
       </linearGradient>
-      <linearGradient id="${irisId}" x1="0" y1="41" x2="0" y2="52" gradientUnits="userSpaceOnUse">
-        <stop offset="0" stop-color="#b3122f" />
-        <stop offset="0.55" stop-color="#e8354a" />
-        <stop offset="1" stop-color="#ff8f73" />
+      <linearGradient id="${irisId}" x1="0" y1="43" x2="0" y2="51" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#8f2947" />
+        <stop offset="0.55" stop-color="#d45676" />
+        <stop offset="1" stop-color="#ff9ab3" />
       </linearGradient>
       <linearGradient id="${skinId}" x1="0" y1="31" x2="0" y2="59" gradientUnits="userSpaceOnUse">
         <stop offset="0" stop-color="#ffe9dc" />
@@ -120,14 +118,13 @@ function pekoraMarkup(): string {
     <path d="${BACK_HAIR}" fill="#7db9e8" stroke="${OUTLINE}" stroke-width="1.8" stroke-linejoin="round" />
     <ellipse cx="32" cy="45" rx="16" ry="14" fill="url(#${skinId})" stroke="#e0a892" stroke-width="1" />
     <!-- Blush -->
-    <ellipse cx="19.6" cy="51.6" rx="3.5" ry="2.1" fill="#ff8fa8" opacity="0.7" />
-    <ellipse cx="44.4" cy="51.6" rx="3.5" ry="2.1" fill="#ff8fa8" opacity="0.7" />
+    <ellipse cx="19.6" cy="51.2" rx="3.4" ry="1.9" fill="#ff9eb5" opacity="0.55" />
+    <ellipse cx="44.4" cy="51.2" rx="3.4" ry="1.9" fill="#ff9eb5" opacity="0.55" />
     <!-- Eyes -->
-    ${eye(24.6, irisId, -1)}
-    ${eye(39.4, irisId, 1)}
-    <!-- Happy open smile -->
-    <path d="M28.4 52.2 Q32 51.2 35.6 52.2 Q35 57.4 32 57.4 Q29 57.4 28.4 52.2 Z" fill="#c22f45" stroke="#7a1e2c" stroke-width="1" stroke-linejoin="round" />
-    <ellipse cx="32" cy="56" rx="1.9" ry="1.1" fill="#ff9fae" />
+    ${eye(24.4, irisId)}
+    ${eye(39.6, irisId)}
+    <!-- Gentle bunny smile -->
+    <path d="M28.8 52.6 Q30.4 54.9 32 53.0 Q33.6 54.9 35.2 52.6" fill="none" stroke="#8a4c5c" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" />
     <!-- Fluffy bangs + side locks -->
     <path d="${BANGS}" fill="url(#${hairId})" stroke="${OUTLINE}" stroke-width="1.8" stroke-linejoin="round" />
     <path d="M17.4 31 Q23 24.6 32.5 24 Q25 27 20.2 33 Z" fill="#ffffff" opacity="0.85" />
