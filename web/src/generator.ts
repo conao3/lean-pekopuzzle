@@ -23,16 +23,18 @@ export interface RegionMeta {
   color: string;
 }
 
+// Color Universal Design (CUD) 9-color palette optimized across Normal / P / D / T vision
+// (Machado 2009 simulation, CIEDE2000 min ΔE00 >= 12.0 for every CVD type, >= 20.6 normal)
 export const REGION_META: readonly RegionMeta[] = [
-  { id: 0, code: "R", name: "赤", color: "#f28b82" },
-  { id: 1, code: "O", name: "オレンジ", color: "#fbbc74" },
-  { id: 2, code: "Y", name: "黄色", color: "#fde277" },
-  { id: 3, code: "L", name: "きみどり", color: "#b6df85" },
-  { id: 4, code: "G", name: "みどり", color: "#7fd4c4" },
-  { id: 5, code: "C", name: "みずいろ", color: "#8ccdf8" },
-  { id: 6, code: "B", name: "あおむらさき", color: "#a5b0f5" },
-  { id: 7, code: "V", name: "むらさき", color: "#d7a4f2" },
-  { id: 8, code: "P", name: "ピンク", color: "#f7b2d1" },
+  { id: 0, code: "R", name: "赤", color: "#d8534c" },
+  { id: 1, code: "O", name: "オレンジ", color: "#f58d42" },
+  { id: 2, code: "Y", name: "きいろ", color: "#f1e67a" },
+  { id: 3, code: "G", name: "みどり", color: "#49c987" },
+  { id: 4, code: "C", name: "みずいろ", color: "#a4dff8" },
+  { id: 5, code: "B", name: "あお", color: "#6799e5" },
+  { id: 6, code: "V", name: "むらさき", color: "#8b5bc2" },
+  { id: 7, code: "P", name: "ピンク", color: "#ecabbe" },
+  { id: 8, code: "W", name: "クリーム", color: "#f7f5ec" },
 ];
 
 export const DIFFICULTY_CONFIG: Record<

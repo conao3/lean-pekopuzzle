@@ -23,6 +23,7 @@ import { describeHint, describeAction } from "./hints.ts";
 
 const MAX_LIVES = 3;
 const DOUBLE_TAP_MS = 230;
+const PATTERN_MODE_KEY = "lean-pekopuzzle-pattern-v1";
 
 let currentDifficulty: Difficulty = "normal";
 let puzzle: VerifiedPuzzle | null = null;
@@ -35,6 +36,8 @@ let wrongFlashGrid: boolean[][] = [];
 let lives = MAX_LIVES;
 let gameOver = false;
 let isCleared = false;
+let clearedAt = 0;
+let patternMode = loadPatternMode();
 let lastMistakeCell: { r: number; c: number } | null = null;
 let activeHint: HumanHint | null = null;
 let undoStack: number[][][] = [];
@@ -57,6 +60,7 @@ let pendingTapCell: { r: number; c: number } | null = null;
 let lastTapTime = 0;
 let lastTapCellKey = "";
 
+const boardCardEl = document.querySelector(".board-card") as HTMLElement;
 const boardEl = document.getElementById("board") as HTMLDivElement;
 const statusEl = document.getElementById("status") as HTMLDivElement;
 const countDisplayEl = document.getElementById("pekoraCountDisplay") as HTMLSpanElement;
@@ -116,13 +120,85 @@ function undoLastMove(): void {
   render();
 }
 
+function loadPatternMode(): boolean {
+  try {
+    return localStorage.getItem(PATTERN_MODE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function setPatternMode(on: boolean): void {
+  patternMode = on;
+  try {
+    localStorage.setItem(PATTERN_MODE_KEY, on ? "1" : "0");
+  } catch {
+    // ignore storage quota errors
+  }
+  boardEl.classList.toggle("pattern-mode", on);
+  const btn = document.getElementById("menuPatternBtn");
+  if (btn) {
+    btn.textContent = `色覚サポート（もよう表示）：${on ? "オン" : "オフ"}`;
+  }
+}
+
+function createRegionBordersSvg(regionGrid: number[][]): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "region-borders-svg");
+  svg.setAttribute("viewBox", `0 0 ${SIZE} ${SIZE}`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("aria-hidden", "true");
+
+  // Layer 1: crisp uniform interior cell grid lines
+  const gridParts: string[] = [];
+  for (let i = 1; i < SIZE; i++) {
+    gridParts.push(`M${i},0V${SIZE}`);
+    gridParts.push(`M0,${i}H${SIZE}`);
+  }
+  const gridPath = document.createElementNS(ns, "path");
+  gridPath.setAttribute("d", gridParts.join(""));
+  gridPath.setAttribute("fill", "none");
+  gridPath.setAttribute("stroke", "rgba(47, 66, 88, 0.16)");
+  gridPath.setAttribute("stroke-width", "1");
+  gridPath.setAttribute("vector-effect", "non-scaling-stroke");
+  svg.appendChild(gridPath);
+
+  // Layer 2: thick region boundary segments with clean rounded joints at every vertex
+  const borderParts: string[] = [];
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const reg = regionGrid[r][c];
+      if (r > 0 && regionGrid[r - 1][c] !== reg) {
+        borderParts.push(`M${c},${r}h1`);
+      }
+      if (c > 0 && regionGrid[r][c - 1] !== reg) {
+        borderParts.push(`M${c},${r}v1`);
+      }
+    }
+  }
+  const borderPath = document.createElementNS(ns, "path");
+  borderPath.setAttribute("d", borderParts.join(""));
+  borderPath.setAttribute("fill", "none");
+  borderPath.setAttribute("stroke", "#2f4258");
+  borderPath.setAttribute("stroke-width", "2.4");
+  borderPath.setAttribute("stroke-linecap", "round");
+  borderPath.setAttribute("stroke-linejoin", "round");
+  borderPath.setAttribute("vector-effect", "non-scaling-stroke");
+  svg.appendChild(borderPath);
+
+  return svg;
+}
+
 function createXOverlay(): HTMLSpanElement {
   const layer = document.createElement("span");
   layer.className = "x-layer";
   layer.innerHTML = `
     <svg class="x-svg" viewBox="0 0 24 24" aria-hidden="true">
-      <line x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" />
-      <line x1="19.5" y1="4.5" x2="4.5" y2="19.5" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" />
+      <line x1="4.8" y1="4.8" x2="19.2" y2="19.2" stroke="#2f4258" stroke-width="6.4" stroke-opacity="0.58" stroke-linecap="round" />
+      <line x1="19.2" y1="4.8" x2="4.8" y2="19.2" stroke="#2f4258" stroke-width="6.4" stroke-opacity="0.58" stroke-linecap="round" />
+      <line x1="4.8" y1="4.8" x2="19.2" y2="19.2" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" />
+      <line x1="19.2" y1="4.8" x2="4.8" y2="19.2" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" />
     </svg>
   `;
   return layer;
@@ -267,6 +343,7 @@ function retryCurrentPuzzle(): void {
   lives = MAX_LIVES;
   gameOver = false;
   isCleared = false;
+  clearedAt = 0;
   lastMistakeCell = null;
   activeHint = null;
   undoStack = [];
@@ -302,6 +379,7 @@ function togglePekoraAt(r: number, c: number): void {
     awardMovePoints(prevState, r, c, 1);
     if (checkCleared()) {
       isCleared = true;
+      clearedAt = performance.now();
       recordPuzzleClear();
     }
   } else {
@@ -422,6 +500,7 @@ function applyActiveHint(): void {
     popCellKey = `${r},${c}`;
     if (checkCleared()) {
       isCleared = true;
+      clearedAt = performance.now();
       recordPuzzleClear();
     }
   } else {
@@ -511,6 +590,9 @@ function render(): void {
   }
 
   boardEl.innerHTML = "";
+  boardEl.classList.toggle("cleared-board", isCleared);
+  boardCardEl.classList.toggle("cleared-board", isCleared);
+  boardEl.classList.toggle("pattern-mode", patternMode);
   for (let r = 0; r < SIZE; r++) {
     for (let c = 0; c < SIZE; c++) {
       const cell = document.createElement("div");
@@ -519,14 +601,8 @@ function render(): void {
       if (gameOver || isCleared) cell.classList.add("ended-cell");
       cell.dataset.r = String(r);
       cell.dataset.c = String(c);
+      cell.dataset.reg = String(reg);
       cell.style.backgroundColor = REGION_META[reg]?.color || "#e0e0e0";
-
-      if (r > 0 && puzzle.regionGrid[r - 1][c] !== reg) {
-        cell.classList.add("border-top-region");
-      }
-      if (c > 0 && puzzle.regionGrid[r][c - 1] !== reg) {
-        cell.classList.add("border-left-region");
-      }
 
       if (wrongFlashGrid[r][c]) cell.classList.add("wrong-flash");
       if (gameOver && lastMistakeCell && lastMistakeCell.r === r && lastMistakeCell.c === c) {
@@ -570,6 +646,8 @@ function render(): void {
       boardEl.appendChild(cell);
     }
   }
+
+  boardEl.appendChild(createRegionBordersSvg(puzzle.regionGrid));
 
   popCellKey = null;
 
@@ -678,6 +756,12 @@ function finishPointerInteraction(): void {
   }
 }
 
+boardCardEl.addEventListener("click", () => {
+  if (!isCleared || isLoadingPuzzle) return;
+  if (performance.now() - clearedAt < 450) return;
+  void startNewPuzzle(currentDifficulty);
+});
+
 document.addEventListener("pointerup", finishPointerInteraction);
 document.addEventListener("pointercancel", finishPointerInteraction);
 
@@ -752,6 +836,9 @@ document.getElementById("menuStatsBtn")!.onclick = () => {
   menuModal.classList.remove("open");
   openStatsModal();
 };
+document.getElementById("menuPatternBtn")!.onclick = () => {
+  setPatternMode(!patternMode);
+};
 document.getElementById("statsCloseBtn")!.onclick = () => statsModal.classList.remove("open");
 
 document.getElementById("helpBtn")!.onclick = () => tutorialModal.classList.add("open");
@@ -817,10 +904,12 @@ declare global {
         totalPoints: number;
         rankTitle: string;
         isLoading: boolean;
+        patternMode: boolean;
       };
       startNewPuzzle: (diff?: Difficulty) => Promise<void>;
       requestHint: () => void;
       applyActiveHint: () => void;
+      setPatternMode: (on: boolean) => void;
     };
   }
 }
@@ -837,12 +926,15 @@ window.__pekopuzzle = {
     totalPoints: progress.totalPoints,
     rankTitle: getRankInfo(progress.totalPoints).title,
     isLoading: isLoadingPuzzle,
+    patternMode,
   }),
   startNewPuzzle,
   requestHint,
   applyActiveHint,
+  setPatternMode,
 };
 
 initStaticIcons();
+setPatternMode(patternMode);
 updateScorePill(false);
 void startNewPuzzle("normal");
