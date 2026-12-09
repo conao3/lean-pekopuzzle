@@ -1,8 +1,15 @@
+LEANFRAN ?= leanfran
+
 .PHONY: check
 check:
 	lake build
 	lake env lean Audit.lean | diff -u audit.expected -
-	node web/diff-test.mjs
+	cd web && npm run build && node verify.ts
+
+.PHONY: generate
+generate:
+	lake build
+	$(LEANFRAN) generate
 
 .PHONY: audit
 audit:
@@ -11,4 +18,8 @@ audit:
 
 .PHONY: serve
 serve:
-	python3 -m http.server 8765 --directory web
+	cd web && npm run preview
+
+.PHONY: deploy
+deploy:
+	cd web && npm run build && cf deploy --profile personal dist

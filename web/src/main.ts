@@ -1,3 +1,4 @@
+import "./styles.css";
 import {
   SIZE,
   REGION_META,
@@ -8,48 +9,51 @@ import {
   generateVerifiedPuzzle,
   findHumanHint,
   describeActionJa,
-} from "./engine.js";
-import { createPekoraSvg, createCarrotSvg, createClearStampSvg } from "./icons.js";
+  type Difficulty,
+  type VerifiedPuzzle,
+  type HumanHint,
+} from "./generator.ts";
+import { createPekoraSvg, createCarrotSvg, createClearStampSvg } from "./icons.ts";
 
 const MAX_LIVES = 3;
 const DOUBLE_TAP_MS = 230;
 
-let currentDifficulty = "normal";
-let puzzle = null;
-let stateGrid = [];
-let wrongFlashGrid = [];
+let currentDifficulty: Difficulty = "normal";
+let puzzle: VerifiedPuzzle;
+let stateGrid: number[][] = [];
+let wrongFlashGrid: boolean[][] = [];
 let lives = MAX_LIVES;
 let gameOver = false;
 let isCleared = false;
-let lastMistakeCell = null;
-let activeHint = null;
-let undoStack = [];
+let lastMistakeCell: { r: number; c: number } | null = null;
+let activeHint: HumanHint | null = null;
+let undoStack: number[][][] = [];
 
-let pointerDownPos = null;
-let pointerDownCell = null;
+let pointerDownPos: { x: number; y: number } | null = null;
+let pointerDownCell: { r: number; c: number } | null = null;
 let hasMovedBeyondTap = false;
 let isDraggingMark = false;
 let dragTargetValue = EXCLUDED;
-let draggedCells = new Set();
+const draggedCells = new Set<string>();
 
-let pendingTapTimer = null;
-let pendingTapCell = null;
+let pendingTapTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingTapCell: { r: number; c: number } | null = null;
 let lastTapTime = 0;
 let lastTapCellKey = "";
 
-const boardEl = document.getElementById("board");
-const statusEl = document.getElementById("status");
-const countDisplayEl = document.getElementById("pekoraCountDisplay");
-const livesListEl = document.getElementById("livesList");
-const proofBadgeEl = document.getElementById("proofBadge");
-const clearOverlayEl = document.getElementById("clearStampOverlay");
-const clearStampBadgeEl = document.getElementById("clearStampBadge");
-const hintCardEl = document.getElementById("hintCard");
-const hintTextEl = document.getElementById("hintText");
-const undoBtnEl = document.getElementById("undoBtn");
+const boardEl = document.getElementById("board") as HTMLDivElement;
+const statusEl = document.getElementById("status") as HTMLDivElement;
+const countDisplayEl = document.getElementById("pekoraCountDisplay") as HTMLSpanElement;
+const livesListEl = document.getElementById("livesList") as HTMLSpanElement;
+const proofBadgeEl = document.getElementById("proofBadge") as HTMLDivElement;
+const clearOverlayEl = document.getElementById("clearStampOverlay") as HTMLDivElement;
+const clearStampBadgeEl = document.getElementById("clearStampBadge") as HTMLDivElement;
+const hintCardEl = document.getElementById("hintCard") as HTMLDivElement;
+const hintTextEl = document.getElementById("hintText") as HTMLParagraphElement;
+const undoBtnEl = document.getElementById("undoBtn") as HTMLButtonElement;
 
-function initStaticIcons() {
-  const pillIcon = document.getElementById("pillPekoraIcon");
+function initStaticIcons(): void {
+  const pillIcon = document.getElementById("pillPekoraIcon") as HTMLSpanElement;
   pillIcon.innerHTML = "";
   pillIcon.appendChild(createPekoraSvg("pekora-icon"));
 
@@ -63,7 +67,7 @@ function initStaticIcons() {
   clearStampBadgeEl.innerHTML = createClearStampSvg();
 }
 
-function clearPendingTap() {
+function clearPendingTap(): void {
   if (pendingTapTimer !== null) {
     clearTimeout(pendingTapTimer);
     pendingTapTimer = null;
@@ -71,21 +75,23 @@ function clearPendingTap() {
   pendingTapCell = null;
 }
 
-function pushUndoSnapshot() {
+function pushUndoSnapshot(): void {
   undoStack.push(stateGrid.map((row) => row.slice()));
   if (undoStack.length > 100) undoStack.shift();
   undoBtnEl.disabled = undoStack.length === 0;
 }
 
-function undoLastMove() {
+function undoLastMove(): void {
   if (gameOver || isCleared || undoStack.length === 0) return;
-  stateGrid = undoStack.pop();
+  const prev = undoStack.pop();
+  if (!prev) return;
+  stateGrid = prev;
   activeHint = null;
   undoBtnEl.disabled = undoStack.length === 0;
   render();
 }
 
-function createXOverlay() {
+function createXOverlay(): HTMLSpanElement {
   const layer = document.createElement("span");
   layer.className = "x-layer";
   layer.innerHTML = `
@@ -97,7 +103,7 @@ function createXOverlay() {
   return layer;
 }
 
-function countPlaced() {
+function countPlaced(): number {
   let cnt = 0;
   for (let r = 0; r < SIZE; r++) {
     for (let c = 0; c < SIZE; c++) {
@@ -107,24 +113,24 @@ function countPlaced() {
   return cnt;
 }
 
-function checkCleared() {
+function checkCleared(): boolean {
   for (let r = 0; r < SIZE; r++) {
     if (stateGrid[r][puzzle.solutionCols[r]] !== PLACED) return false;
   }
   return countPlaced() === SIZE;
 }
 
-function startNewPuzzle(diff = currentDifficulty) {
+function startNewPuzzle(diff: Difficulty = currentDifficulty): void {
   currentDifficulty = diff;
   updateDifficultyTabs();
   clearPendingTap();
   activeHint = null;
   puzzle = generateVerifiedPuzzle(currentDifficulty);
   retryCurrentPuzzle();
-  proofBadgeEl.textContent = `Lean 4 検証済み・最大 Lv${puzzle.maxLevelUsed}・${puzzle.trace.length}手証明`;
+  proofBadgeEl.textContent = `Lean 4 (leanfran) 検証済み・最大 Lv${puzzle.maxLevelUsed}・${puzzle.trace.length}手証明`;
 }
 
-function retryCurrentPuzzle() {
+function retryCurrentPuzzle(): void {
   clearPendingTap();
   lastTapTime = 0;
   lastTapCellKey = "";
@@ -135,12 +141,12 @@ function retryCurrentPuzzle() {
   activeHint = null;
   undoStack = [];
   undoBtnEl.disabled = true;
-  wrongFlashGrid = Array.from({ length: SIZE }, () => Array(SIZE).fill(false));
-  stateGrid = Array.from({ length: SIZE }, () => Array(SIZE).fill(UNKNOWN));
+  wrongFlashGrid = Array.from({ length: SIZE }, () => Array<boolean>(SIZE).fill(false));
+  stateGrid = Array.from({ length: SIZE }, () => Array<number>(SIZE).fill(UNKNOWN));
   render();
 }
 
-function togglePekoraAt(r, c) {
+function togglePekoraAt(r: number, c: number): void {
   if (gameOver || isCleared) return;
   activeHint = null;
 
@@ -173,7 +179,7 @@ function togglePekoraAt(r, c) {
   render();
 }
 
-function toggleExcludeAt(r, c) {
+function toggleExcludeAt(r: number, c: number): void {
   if (gameOver || isCleared) return;
   if (stateGrid[r][c] === PLACED) return;
   activeHint = null;
@@ -182,7 +188,7 @@ function toggleExcludeAt(r, c) {
   render();
 }
 
-function handleTapCandidate(r, c) {
+function handleTapCandidate(r: number, c: number): void {
   const now = performance.now();
   const key = `${r},${c}`;
 
@@ -213,7 +219,7 @@ function handleTapCandidate(r, c) {
   }, DOUBLE_TAP_MS);
 }
 
-function beginMarkDrag(r, c, targetVal) {
+function beginMarkDrag(r: number, c: number, targetVal: number): void {
   if (gameOver || isCleared) return;
   if (stateGrid[r][c] === PLACED) return;
   activeHint = null;
@@ -224,7 +230,7 @@ function beginMarkDrag(r, c, targetVal) {
   applyMarkDragCell(r, c);
 }
 
-function applyMarkDragCell(r, c) {
+function applyMarkDragCell(r: number, c: number): void {
   if (!isDraggingMark || gameOver || isCleared) return;
   if (stateGrid[r][c] === PLACED) return;
   const key = `${r},${c}`;
@@ -236,29 +242,29 @@ function applyMarkDragCell(r, c) {
   }
 }
 
-function getCellFromPoint(clientX, clientY) {
+function getCellFromPoint(clientX: number, clientY: number): { r: number; c: number } | null {
   const el = document.elementFromPoint(clientX, clientY);
   if (!el) return null;
-  const cellEl = el.closest ? el.closest(".cell") : null;
-  if (!cellEl || cellEl.dataset.r === undefined) return null;
+  const cellEl = el.closest(".cell") as HTMLElement | null;
+  if (!cellEl || cellEl.dataset.r === undefined || cellEl.dataset.c === undefined) return null;
   return { r: Number(cellEl.dataset.r), c: Number(cellEl.dataset.c) };
 }
 
-function requestHint() {
+function requestHint(): void {
   if (gameOver || isCleared) return;
-  const hint = findHumanHint(puzzle.regionGrid, stateGrid, puzzle.solutionCols);
+  const hint = findHumanHint(puzzle.regionGrid, puzzle.flatRegions, stateGrid, puzzle.solutionCols);
   if (!hint) return;
   activeHint = hint;
   render();
 }
 
-function applyActiveHint() {
+function applyActiveHint(): void {
   if (!activeHint || gameOver || isCleared) return;
   const [r, c] = activeHint.target;
   pushUndoSnapshot();
   if (activeHint.kind === "mistakeX") {
     stateGrid[r][c] = UNKNOWN;
-  } else if (activeHint.action.rule === "placeSingle") {
+  } else if (activeHint.action && Number(activeHint.action.rule) === 0) {
     stateGrid[r][c] = PLACED;
     if (checkCleared()) isCleared = true;
   } else {
@@ -268,19 +274,21 @@ function applyActiveHint() {
   render();
 }
 
-function updateDifficultyTabs() {
-  document.querySelectorAll(".diff-tab").forEach((btn) => {
+function updateDifficultyTabs(): void {
+  document.querySelectorAll<HTMLButtonElement>(".diff-tab").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.diff === currentDifficulty);
   });
 }
 
-function openProofModal() {
-  const summaryEl = document.getElementById("proofSummary");
-  const listEl = document.getElementById("proofList");
-  const counts = { 1: 0, 2: 0, 3: 0, 4: 0 };
-  for (const act of puzzle.trace) counts[act.level]++;
-  summaryEl.textContent =
-    `難易度: ${DIFFICULTY_CONFIG[currentDifficulty].label} / 最大 Lv${puzzle.maxLevelUsed} / 全 ${puzzle.trace.length} ステップ（Lv1:${counts[1]}, Lv2:${counts[2]}, Lv3:${counts[3]}, Lv4:${counts[4]}）— 仮定法ゼロで唯一解を証明済み`;
+function openProofModal(): void {
+  const summaryEl = document.getElementById("proofSummary") as HTMLDivElement;
+  const listEl = document.getElementById("proofList") as HTMLOListElement;
+  const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  for (const act of puzzle.trace) {
+    const lv = Number(act.level);
+    counts[lv] = (counts[lv] || 0) + 1;
+  }
+  summaryEl.textContent = `難易度: ${DIFFICULTY_CONFIG[currentDifficulty].label} / 最大 Lv${puzzle.maxLevelUsed} / 全 ${puzzle.trace.length} ステップ（Lv1:${counts[1]}, Lv2:${counts[2]}, Lv3:${counts[3]}, Lv4:${counts[4]}）— Lean 4 (leanfran) が仮定法ゼロで唯一解を証明済み`;
 
   listEl.innerHTML = "";
   for (const act of puzzle.trace) {
@@ -288,12 +296,12 @@ function openProofModal() {
     li.textContent = describeActionJa(act);
     listEl.appendChild(li);
   }
-  document.getElementById("proofModal").classList.add("open");
+  document.getElementById("proofModal")!.classList.add("open");
 }
 
-function render() {
-  const hintGroupSet = new Set();
-  let hintTargetKey = null;
+function render(): void {
+  const hintGroupSet = new Set<string>();
+  let hintTargetKey: string | null = null;
   if (activeHint) {
     for (const [hr, hc] of activeHint.highlightCells) {
       hintGroupSet.add(`${hr},${hc}`);
@@ -413,7 +421,8 @@ document.addEventListener("pointermove", (e) => {
     hasMovedBeyondTap = true;
     clearPendingTap();
     if (stateGrid[pointerDownCell.r][pointerDownCell.c] !== PLACED) {
-      const targetVal = stateGrid[pointerDownCell.r][pointerDownCell.c] === EXCLUDED ? UNKNOWN : EXCLUDED;
+      const targetVal =
+        stateGrid[pointerDownCell.r][pointerDownCell.c] === EXCLUDED ? UNKNOWN : EXCLUDED;
       beginMarkDrag(pointerDownCell.r, pointerDownCell.c, targetVal);
     }
   }
@@ -423,7 +432,7 @@ document.addEventListener("pointermove", (e) => {
   }
 });
 
-function finishPointerInteraction() {
+function finishPointerInteraction(): void {
   if (!pointerDownCell) return;
   const cell = pointerDownCell;
   const wasDragging = isDraggingMark;
@@ -448,47 +457,46 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "z" || e.key === "Z") undoLastMove();
 });
 
-// UI controls
-document.getElementById("retryBtn").onclick = () => retryCurrentPuzzle();
-document.getElementById("undoBtn").onclick = () => undoLastMove();
-document.getElementById("hintBtn").onclick = () => requestHint();
-document.getElementById("hintApplyBtn").onclick = () => applyActiveHint();
-document.getElementById("hintCloseBtn").onclick = () => {
+document.getElementById("retryBtn")!.onclick = () => retryCurrentPuzzle();
+document.getElementById("undoBtn")!.onclick = () => undoLastMove();
+document.getElementById("hintBtn")!.onclick = () => requestHint();
+document.getElementById("hintApplyBtn")!.onclick = () => applyActiveHint();
+document.getElementById("hintCloseBtn")!.onclick = () => {
   activeHint = null;
   render();
 };
-document.getElementById("newPuzzleBtn").onclick = () => startNewPuzzle(currentDifficulty);
-document.getElementById("proofLogBtn").onclick = () => openProofModal();
+document.getElementById("newPuzzleBtn")!.onclick = () => startNewPuzzle(currentDifficulty);
+document.getElementById("proofLogBtn")!.onclick = () => openProofModal();
 
-document.querySelectorAll(".diff-tab").forEach((btn) => {
-  btn.onclick = () => startNewPuzzle(btn.dataset.diff);
+document.querySelectorAll<HTMLButtonElement>(".diff-tab").forEach((btn) => {
+  btn.onclick = () => startNewPuzzle((btn.dataset.diff as Difficulty) || "normal");
 });
 
-const tutorialModal = document.getElementById("tutorialModal");
-const menuModal = document.getElementById("menuModal");
-const proofModal = document.getElementById("proofModal");
+const tutorialModal = document.getElementById("tutorialModal") as HTMLDivElement;
+const menuModal = document.getElementById("menuModal") as HTMLDivElement;
+const proofModal = document.getElementById("proofModal") as HTMLDivElement;
 
-document.getElementById("helpBtn").onclick = () => tutorialModal.classList.add("open");
-document.getElementById("menuBtn").onclick = () => menuModal.classList.add("open");
-document.getElementById("menuCloseBtn").onclick = () => menuModal.classList.remove("open");
-document.getElementById("menuNewBtn").onclick = () => {
+document.getElementById("helpBtn")!.onclick = () => tutorialModal.classList.add("open");
+document.getElementById("menuBtn")!.onclick = () => menuModal.classList.add("open");
+document.getElementById("menuCloseBtn")!.onclick = () => menuModal.classList.remove("open");
+document.getElementById("menuNewBtn")!.onclick = () => {
   menuModal.classList.remove("open");
   startNewPuzzle(currentDifficulty);
 };
-document.getElementById("menuRetryBtn").onclick = () => {
+document.getElementById("menuRetryBtn")!.onclick = () => {
   menuModal.classList.remove("open");
   retryCurrentPuzzle();
 };
-document.getElementById("menuProofBtn").onclick = () => {
+document.getElementById("menuProofBtn")!.onclick = () => {
   menuModal.classList.remove("open");
   openProofModal();
 };
-document.getElementById("menuTutorialBtn").onclick = () => {
+document.getElementById("menuTutorialBtn")!.onclick = () => {
   menuModal.classList.remove("open");
   tutorialModal.classList.add("open");
 };
-document.getElementById("closeTutorialBtn").onclick = () => tutorialModal.classList.remove("open");
-document.getElementById("proofCloseBtn").onclick = () => proofModal.classList.remove("open");
+document.getElementById("closeTutorialBtn")!.onclick = () => tutorialModal.classList.remove("open");
+document.getElementById("proofCloseBtn")!.onclick = () => proofModal.classList.remove("open");
 
 for (const modal of [tutorialModal, menuModal, proofModal]) {
   modal.addEventListener("click", (e) => {
@@ -496,7 +504,25 @@ for (const modal of [tutorialModal, menuModal, proofModal]) {
   });
 }
 
-// Expose state inspection hook for automated UX testing
+declare global {
+  interface Window {
+    __pekopuzzle: {
+      getPuzzle: () => VerifiedPuzzle;
+      getState: () => {
+        difficulty: Difficulty;
+        lives: number;
+        gameOver: boolean;
+        isCleared: boolean;
+        placedCount: number;
+        hasHint: boolean;
+      };
+      startNewPuzzle: (diff?: Difficulty) => void;
+      requestHint: () => void;
+      applyActiveHint: () => void;
+    };
+  }
+}
+
 window.__pekopuzzle = {
   getPuzzle: () => puzzle,
   getState: () => ({
