@@ -1,7 +1,9 @@
 import "./styles.css";
 import {
   SIZE,
-  REGION_META,
+  COLOR_THEMES,
+  getRegionMeta,
+  setActiveColorTheme,
   UNKNOWN,
   PLACED,
   EXCLUDED,
@@ -12,6 +14,7 @@ import {
   loadProgress,
   saveProgress,
   getRankInfo,
+  type ColorTheme,
   type Difficulty,
   type VerifiedPuzzle,
   type HumanHint,
@@ -24,6 +27,7 @@ import { describeHint, describeAction } from "./hints.ts";
 const MAX_LIVES = 3;
 const DOUBLE_TAP_MS = 230;
 const PATTERN_MODE_KEY = "lean-pekopuzzle-pattern-v1";
+const COLOR_THEME_KEY = "lean-pekopuzzle-theme-v1";
 
 let currentDifficulty: Difficulty = "normal";
 let puzzle: VerifiedPuzzle | null = null;
@@ -36,7 +40,12 @@ let wrongFlashGrid: boolean[][] = [];
 let lives = MAX_LIVES;
 let gameOver = false;
 let isCleared = false;
+let isSweepingClear = false;
+let sweepStartedAt = 0;
+let clearSweepTimer: ReturnType<typeof setTimeout> | null = null;
+let clearSweepSeq = 0;
 let clearedAt = 0;
+let colorTheme: ColorTheme = loadColorTheme();
 let patternMode = loadPatternMode();
 let lastMistakeCell: { r: number; c: number } | null = null;
 let activeHint: HumanHint | null = null;
@@ -120,6 +129,30 @@ function undoLastMove(): void {
   render();
 }
 
+function loadColorTheme(): ColorTheme {
+  try {
+    return localStorage.getItem(COLOR_THEME_KEY) === "cud" ? "cud" : "pastel";
+  } catch {
+    return "pastel";
+  }
+}
+
+function setColorTheme(theme: ColorTheme): void {
+  colorTheme = theme;
+  setActiveColorTheme(theme);
+  try {
+    localStorage.setItem(COLOR_THEME_KEY, theme);
+  } catch {
+    // ignore storage quota errors
+  }
+  boardEl.classList.toggle("theme-cud", theme === "cud");
+  const btn = document.getElementById("menuThemeBtn");
+  if (btn) {
+    btn.textContent = `色のテーマ：${COLOR_THEMES[theme].label}`;
+  }
+  if (puzzle) render();
+}
+
 function loadPatternMode(): boolean {
   try {
     return localStorage.getItem(PATTERN_MODE_KEY) === "1";
@@ -138,7 +171,7 @@ function setPatternMode(on: boolean): void {
   boardEl.classList.toggle("pattern-mode", on);
   const btn = document.getElementById("menuPatternBtn");
   if (btn) {
-    btn.textContent = `色覚サポート（もよう表示）：${on ? "オン" : "オフ"}`;
+    btn.textContent = `もよう表示：${on ? "オン" : "オフ"}`;
   }
 }
 
@@ -226,6 +259,7 @@ async function startNewPuzzle(diff: Difficulty = currentDifficulty): Promise<voi
   const seq = ++loadSeq;
   currentDifficulty = diff;
   updateDifficultyTabs();
+  cancelClearSweep();
   clearPendingTap();
   activeHint = null;
 
@@ -250,8 +284,9 @@ async function startNewPuzzle(diff: Difficulty = currentDifficulty): Promise<voi
   puzzlePool.warmAll(diff);
 }
 
-function updateScorePill(bump = false): void {
-  scoreDisplayEl.textContent = `${progress.totalPoints}pt`;
+function updateScorePill(bump = false, overridePoints?: number): void {
+  const shown = overridePoints ?? progress.totalPoints;
+  scoreDisplayEl.textContent = `${shown}pt`;
   if (bump) {
     scorePillBtnEl.classList.remove("bump");
     void scorePillBtnEl.offsetWidth;
@@ -259,18 +294,26 @@ function updateScorePill(bump = false): void {
   }
 }
 
-function showFloatingPoints(r: number, c: number, points: number, label: string, level: number): void {
+function showFloatingPoints(
+  r: number,
+  c: number,
+  points: number,
+  label: string,
+  level: number,
+  mini = false,
+): void {
   const el = document.createElement("div");
   el.className = "float-pts";
+  if (mini) el.classList.add("sweep-mini");
   if (level === 3) el.classList.add("lv3");
   if (level >= 4) el.classList.add("lv4");
   el.textContent = label ? `+${points}pt ${label}` : `+${points}pt`;
   const rawLeft = ((c + 0.5) / SIZE) * 100;
   const rawTop = ((r + 0.5) / SIZE) * 100;
-  el.style.left = `${Math.min(80, Math.max(20, rawLeft))}%`;
-  el.style.top = `${Math.max(12, rawTop)}%`;
+  el.style.left = `${Math.min(mini ? 92 : 80, Math.max(mini ? 8 : 20, rawLeft))}%`;
+  el.style.top = `${Math.max(10, rawTop)}%`;
   floatLayerEl.appendChild(el);
-  setTimeout(() => el.remove(), 1100);
+  setTimeout(() => el.remove(), mini ? 600 : 1100);
 }
 
 function awardMovePoints(
@@ -297,18 +340,126 @@ function awardMovePoints(
   }
 }
 
-function recordPuzzleClear(): void {
+function cancelClearSweep(): void {
+  clearSweepSeq += 1;
+  if (clearSweepTimer !== null) {
+    clearTimeout(clearSweepTimer);
+    clearSweepTimer = null;
+  }
+  isSweepingClear = false;
+}
+
+function finishClearSweepNow(): void {
+  if (!isSweepingClear) return;
+  cancelClearSweep();
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      if (stateGrid[r][c] === UNKNOWN) {
+        stateGrid[r][c] = EXCLUDED;
+      }
+    }
+  }
+  clearedAt = performance.now();
+  updateScorePill(true);
+  render();
+}
+
+function triggerPuzzleClear(): void {
+  cancelClearSweep();
+  isCleared = true;
+
+  // Collect all unmarked cells from top-left to bottom-right
+  const sweepCells: { r: number; c: number; awardPoint: boolean }[] = [];
+  let sweepPoints = 0;
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      if (stateGrid[r][c] === UNKNOWN) {
+        const scoreKey = `2:${r},${c}`;
+        const awardPoint = !scoredCells.has(scoreKey);
+        if (awardPoint) {
+          scoredCells.add(scoreKey);
+          sweepPoints += 1;
+        }
+        sweepCells.push({ r, c, awardPoint });
+      }
+    }
+  }
+
+  const startDisplayedPoints = progress.totalPoints;
   const bonus = computeClearBonus(currentDifficulty, lives, hintsUsedInPuzzle);
-  puzzlePointsEarned += bonus.total;
-  progress.totalPoints += bonus.total;
+
+  // Persist final total immediately so points are never lost on navigation/reload
+  puzzlePointsEarned += sweepPoints + bonus.total;
+  progress.totalPoints += sweepPoints + bonus.total;
+  if (sweepPoints > 0) {
+    progress.levelCounts[0] += sweepPoints;
+  }
   progress.clearedCount += 1;
   progress.streak += 1;
   if (progress.streak > progress.bestStreak) {
     progress.bestStreak = progress.streak;
   }
   saveProgress(progress);
-  updateScorePill(true);
-  lastClearBonusText = `合計 +${puzzlePointsEarned}pt（${bonus.parts.join(" · ")}）`;
+
+  const bonusParts = sweepPoints > 0 ? [`残りマス +${sweepPoints}`, ...bonus.parts] : bonus.parts;
+  lastClearBonusText = `合計 +${puzzlePointsEarned}pt（${bonusParts.join(" · ")}）`;
+
+  if (sweepCells.length === 0) {
+    clearedAt = performance.now();
+    updateScorePill(true);
+    render();
+    return;
+  }
+
+  isSweepingClear = true;
+  sweepStartedAt = performance.now();
+  const seq = ++clearSweepSeq;
+  render();
+  updateScorePill(false, startDisplayedPoints);
+
+  const cellMap = new Map<string, HTMLElement>();
+  boardEl.querySelectorAll<HTMLElement>(".cell").forEach((el) => {
+    cellMap.set(`${el.dataset.r},${el.dataset.c}`, el);
+  });
+
+  // Fast, rhythmic cascade from top-left to bottom-right
+  const stepMs = Math.max(16, Math.min(34, Math.round(720 / sweepCells.length)));
+  let shownPoints = startDisplayedPoints;
+  let idx = 0;
+
+  const tick = () => {
+    if (seq !== clearSweepSeq) return;
+    if (idx >= sweepCells.length) {
+      clearSweepTimer = setTimeout(() => {
+        if (seq !== clearSweepSeq) return;
+        isSweepingClear = false;
+        clearSweepTimer = null;
+        clearedAt = performance.now();
+        updateScorePill(true);
+        render();
+      }, 140);
+      return;
+    }
+
+    const item = sweepCells[idx++];
+    stateGrid[item.r][item.c] = EXCLUDED;
+    const cellEl = cellMap.get(`${item.r},${item.c}`);
+    if (cellEl) {
+      cellEl.classList.add("mark-x", "sweep-flash");
+      const overlay = createXOverlay();
+      overlay.classList.add("sweep-pop");
+      cellEl.appendChild(overlay);
+    }
+    if (item.awardPoint) {
+      shownPoints += 1;
+      updateScorePill(idx % 3 === 1 || idx === sweepCells.length, shownPoints);
+      showFloatingPoints(item.r, item.c, 1, "", 1, true);
+    }
+
+    clearSweepTimer = setTimeout(tick, stepMs);
+  };
+
+  clearSweepTimer = setTimeout(tick, 90);
 }
 
 function openStatsModal(): void {
@@ -337,6 +488,7 @@ function openStatsModal(): void {
 }
 
 function retryCurrentPuzzle(): void {
+  cancelClearSweep();
   clearPendingTap();
   lastTapTime = 0;
   lastTapCellKey = "";
@@ -378,9 +530,8 @@ function togglePekoraAt(r: number, c: number): void {
     wrongFlashGrid[r][c] = false;
     awardMovePoints(prevState, r, c, 1);
     if (checkCleared()) {
-      isCleared = true;
-      clearedAt = performance.now();
-      recordPuzzleClear();
+      triggerPuzzleClear();
+      return;
     }
   } else {
     lives = Math.max(0, lives - 1);
@@ -499,9 +650,9 @@ function applyActiveHint(): void {
     stateGrid[r][c] = PLACED;
     popCellKey = `${r},${c}`;
     if (checkCleared()) {
-      isCleared = true;
-      clearedAt = performance.now();
-      recordPuzzleClear();
+      activeHint = null;
+      triggerPuzzleClear();
+      return;
     }
   } else {
     scoredCells.add(`2:${r},${c}`);
@@ -590,8 +741,10 @@ function render(): void {
   }
 
   boardEl.innerHTML = "";
-  boardEl.classList.toggle("cleared-board", isCleared);
-  boardCardEl.classList.toggle("cleared-board", isCleared);
+  const canTapNext = isCleared && !isSweepingClear;
+  boardEl.classList.toggle("cleared-board", canTapNext);
+  boardCardEl.classList.toggle("cleared-board", canTapNext);
+  boardEl.classList.toggle("theme-cud", colorTheme === "cud");
   boardEl.classList.toggle("pattern-mode", patternMode);
   for (let r = 0; r < SIZE; r++) {
     for (let c = 0; c < SIZE; c++) {
@@ -602,7 +755,7 @@ function render(): void {
       cell.dataset.r = String(r);
       cell.dataset.c = String(c);
       cell.dataset.reg = String(reg);
-      cell.style.backgroundColor = REGION_META[reg]?.color || "#e0e0e0";
+      cell.style.backgroundColor = getRegionMeta(reg)?.color || "#e0e0e0";
 
       if (wrongFlashGrid[r][c]) cell.classList.add("wrong-flash");
       if (gameOver && lastMistakeCell && lastMistakeCell.r === r && lastMistakeCell.c === c) {
@@ -658,7 +811,7 @@ function render(): void {
     el.classList.toggle("lost", idx >= lives);
   });
 
-  clearOverlayEl.classList.toggle("active", isCleared);
+  clearOverlayEl.classList.toggle("active", isCleared && !isSweepingClear);
 
   if (activeHint) {
     const view = describeHint(activeHint, puzzle.regionGrid);
@@ -678,7 +831,12 @@ function render(): void {
 
   statusEl.className = "message-banner";
   statusEl.innerHTML = "";
-  if (isCleared) {
+  if (isCleared && isSweepingClear) {
+    statusEl.classList.add("clear");
+    const msg = document.createElement("span");
+    msg.textContent = "✨ クリア！残りマスを集計中…";
+    statusEl.appendChild(msg);
+  } else if (isCleared) {
     statusEl.classList.add("clear");
     const msgWrap = document.createElement("div");
     const msg = document.createElement("span");
@@ -758,6 +916,11 @@ function finishPointerInteraction(): void {
 
 boardCardEl.addEventListener("click", () => {
   if (!isCleared || isLoadingPuzzle) return;
+  if (isSweepingClear) {
+    if (performance.now() - sweepStartedAt < 300) return;
+    finishClearSweepNow();
+    return;
+  }
   if (performance.now() - clearedAt < 450) return;
   void startNewPuzzle(currentDifficulty);
 });
@@ -802,6 +965,8 @@ const logicGuideModal = document.getElementById("logicGuideModal") as HTMLDivEle
 function openLogicGuide(focusLv?: number): void {
   statsModal.classList.remove("open");
   logicGuideModal.classList.add("open");
+  const card = logicGuideModal.querySelector<HTMLElement>(".modal-card");
+  if (card) card.scrollTop = 0;
   if (focusLv) {
     const sec = document.getElementById(`guideLv${focusLv}`);
     sec?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -835,6 +1000,9 @@ scorePillBtnEl.onclick = () => openStatsModal();
 document.getElementById("menuStatsBtn")!.onclick = () => {
   menuModal.classList.remove("open");
   openStatsModal();
+};
+document.getElementById("menuThemeBtn")!.onclick = () => {
+  setColorTheme(colorTheme === "pastel" ? "cud" : "pastel");
 };
 document.getElementById("menuPatternBtn")!.onclick = () => {
   setPatternMode(!patternMode);
@@ -899,16 +1067,19 @@ declare global {
         lives: number;
         gameOver: boolean;
         isCleared: boolean;
+        isSweepingClear: boolean;
         placedCount: number;
         hasHint: boolean;
         totalPoints: number;
         rankTitle: string;
         isLoading: boolean;
+        colorTheme: ColorTheme;
         patternMode: boolean;
       };
       startNewPuzzle: (diff?: Difficulty) => Promise<void>;
       requestHint: () => void;
       applyActiveHint: () => void;
+      setColorTheme: (theme: ColorTheme) => void;
       setPatternMode: (on: boolean) => void;
     };
   }
@@ -921,20 +1092,24 @@ window.__pekopuzzle = {
     lives,
     gameOver,
     isCleared,
+    isSweepingClear,
     placedCount: countPlaced(),
     hasHint: Boolean(activeHint),
     totalPoints: progress.totalPoints,
     rankTitle: getRankInfo(progress.totalPoints).title,
     isLoading: isLoadingPuzzle,
+    colorTheme,
     patternMode,
   }),
   startNewPuzzle,
   requestHint,
   applyActiveHint,
+  setColorTheme,
   setPatternMode,
 };
 
 initStaticIcons();
+setColorTheme(colorTheme);
 setPatternMode(patternMode);
 updateScorePill(false);
 void startNewPuzzle("normal");

@@ -23,9 +23,24 @@ export interface RegionMeta {
   color: string;
 }
 
+export type ColorTheme = "pastel" | "cud";
+
+// Default cute pastel 9-color palette
+export const PASTEL_REGIONS: readonly RegionMeta[] = [
+  { id: 0, code: "R", name: "赤", color: "#f28b82" },
+  { id: 1, code: "O", name: "オレンジ", color: "#fbbc74" },
+  { id: 2, code: "Y", name: "きいろ", color: "#fde277" },
+  { id: 3, code: "L", name: "きみどり", color: "#b6df85" },
+  { id: 4, code: "G", name: "みどり", color: "#7fd4c4" },
+  { id: 5, code: "C", name: "みずいろ", color: "#8ccdf8" },
+  { id: 6, code: "B", name: "あおむらさき", color: "#a5b0f5" },
+  { id: 7, code: "V", name: "むらさき", color: "#d7a4f2" },
+  { id: 8, code: "P", name: "ピンク", color: "#f7b2d1" },
+];
+
 // Color Universal Design (CUD) 9-color palette optimized across Normal / P / D / T vision
 // (Machado 2009 simulation, CIEDE2000 min ΔE00 >= 12.0 for every CVD type, >= 20.6 normal)
-export const REGION_META: readonly RegionMeta[] = [
+export const CUD_REGIONS: readonly RegionMeta[] = [
   { id: 0, code: "R", name: "赤", color: "#d8534c" },
   { id: 1, code: "O", name: "オレンジ", color: "#f58d42" },
   { id: 2, code: "Y", name: "きいろ", color: "#f1e67a" },
@@ -36,6 +51,27 @@ export const REGION_META: readonly RegionMeta[] = [
   { id: 7, code: "P", name: "ピンク", color: "#ecabbe" },
   { id: 8, code: "W", name: "クリーム", color: "#f7f5ec" },
 ];
+
+export const COLOR_THEMES: Record<ColorTheme, { label: string; regions: readonly RegionMeta[] }> = {
+  pastel: { label: "パステル", regions: PASTEL_REGIONS },
+  cud: { label: "色覚サポート（CUD）", regions: CUD_REGIONS },
+};
+
+let activeColorTheme: ColorTheme = "pastel";
+
+export function getActiveColorTheme(): ColorTheme {
+  return activeColorTheme;
+}
+
+export function setActiveColorTheme(theme: ColorTheme): void {
+  activeColorTheme = theme;
+}
+
+export function getRegionMeta(idx: number): RegionMeta | undefined {
+  return COLOR_THEMES[activeColorTheme].regions[idx];
+}
+
+export const REGION_META: readonly RegionMeta[] = PASTEL_REGIONS;
 
 export const DIFFICULTY_CONFIG: Record<
   Difficulty,
@@ -82,7 +118,7 @@ export function groupLabelJa(g: Pekopuzzle_ApiGroup, n = SIZE): string {
   const idx = Number(g.idx);
   if (kind === 0) return `${rowToDan(idx)}段`;
   if (kind === 1) return `${colToSuji(idx, n)}筋`;
-  const meta = REGION_META[idx];
+  const meta = getRegionMeta(idx);
   return meta ? `${meta.name}の領域` : `色${idx + 1}`;
 }
 
@@ -109,7 +145,7 @@ export function describeActionJa(act: Pekopuzzle_ApiAction, regionGrid?: number[
     }
     if (regionGrid && regionGrid[fr]?.[fc] === regionGrid[r]?.[c]) {
       const regIdx = regionGrid[r][c];
-      const regName = REGION_META[regIdx]?.name ?? `色${regIdx + 1}`;
+      const regName = getRegionMeta(regIdx)?.name ?? `色${regIdx + 1}`;
       return `${fromPos} のぺこらと同じ ${regName}の領域 にあるため、${pos} に × を付けられます。`;
     }
     return `${fromPos} のぺこらと隣接しているため、${pos} に × を付けられます。`;

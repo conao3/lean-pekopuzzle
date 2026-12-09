@@ -340,6 +340,20 @@ button {
   font-size: 0.8rem;
 }
 
+.float-pts.sweep-mini {
+  padding: 1px 6px;
+  font-size: 0.66rem;
+  border-width: 1px;
+  box-shadow: 0 2px 6px rgba(190, 90, 10, 0.2);
+  animation: sweepFloatRise 0.56s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+@keyframes sweepFloatRise {
+  0% { opacity: 0; transform: translate(-50%, -10%) scale(0.7); }
+  25% { opacity: 1; transform: translate(-50%, -65%) scale(1.08); }
+  100% { opacity: 0; transform: translate(-50%, -140%) scale(0.92); }
+}
+
 @keyframes floatRise {
   0% { opacity: 0; transform: translate(-50%, -20%) scale(0.75); }
   18% { opacity: 1; transform: translate(-50%, -65%) scale(1.06); }
@@ -401,6 +415,9 @@ button {
 }
 
 .board.pattern-mode .cell[data-reg="0"]::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M-2,10 L10,-2 M2,14 L14,2' stroke='%232f4258' stroke-opacity='0.22' stroke-width='2'/%3E%3C/svg%3E");
+}
+.board.theme-cud.pattern-mode .cell[data-reg="0"]::before {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M-2,10 L10,-2 M2,14 L14,2' stroke='%23ffffff' stroke-opacity='0.28' stroke-width='2'/%3E%3C/svg%3E");
 }
 .board.pattern-mode .cell[data-reg="1"]::before {
@@ -416,9 +433,15 @@ button {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10'%3E%3Cpath d='M0,5 Q4,1 8,5 T16,5' fill='none' stroke='%232f4258' stroke-opacity='0.22' stroke-width='1.6'/%3E%3C/svg%3E");
 }
 .board.pattern-mode .cell[data-reg="5"]::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='12'%3E%3Cline x1='5' y1='0' x2='5' y2='12' stroke='%232f4258' stroke-opacity='0.22' stroke-width='1.8'/%3E%3C/svg%3E");
+}
+.board.theme-cud.pattern-mode .cell[data-reg="5"]::before {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='12'%3E%3Cline x1='5' y1='0' x2='5' y2='12' stroke='%23ffffff' stroke-opacity='0.28' stroke-width='1.8'/%3E%3C/svg%3E");
 }
 .board.pattern-mode .cell[data-reg="6"]::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M7,2 L12,7 L7,12 L2,7 Z' fill='none' stroke='%232f4258' stroke-opacity='0.24' stroke-width='1.5'/%3E%3C/svg%3E");
+}
+.board.theme-cud.pattern-mode .cell[data-reg="6"]::before {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M7,2 L12,7 L7,12 L2,7 Z' fill='none' stroke='%23ffffff' stroke-opacity='0.3' stroke-width='1.5'/%3E%3C/svg%3E");
 }
 .board.pattern-mode .cell[data-reg="7"]::before {
@@ -502,6 +525,25 @@ button {
   align-items: center;
   justify-content: center;
   pointer-events: none;
+}
+
+.x-layer.sweep-pop {
+  animation: xSweepPop 0.22s cubic-bezier(0.25, 1.55, 0.5, 1);
+}
+
+@keyframes xSweepPop {
+  0% { transform: scale(0.25) rotate(-18deg); opacity: 0; }
+  70% { opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+.cell.sweep-flash {
+  animation: cellSweepFlash 0.26s ease-out;
+}
+
+@keyframes cellSweepFlash {
+  0% { filter: brightness(1.24) saturate(1.1); }
+  100% { filter: brightness(1) saturate(1); }
 }
 
 .x-svg {
@@ -884,8 +926,9 @@ button {
   display: none;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
   z-index: 50;
+  overscroll-behavior: contain;
 }
 
 .modal-backdrop.open {
@@ -895,8 +938,10 @@ button {
 .modal-card {
   width: 100%;
   max-width: 380px;
-  max-height: 86vh;
+  max-height: 100%;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   background: #ffffff;
   border-radius: 22px;
   padding: 20px 18px 18px;
@@ -905,6 +950,10 @@ button {
   gap: 10px;
   box-shadow: 0 18px 40px rgba(20, 40, 62, 0.26);
   animation: modalIn 0.22s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+
+.modal-card > * {
+  flex-shrink: 0;
 }
 
 @keyframes modalIn {

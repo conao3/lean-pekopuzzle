@@ -1,7 +1,7 @@
 // Player-facing hint wording. The deduction itself comes from the Lean-verified
 // engine (see generator.ts); this module only turns it into friendly Japanese.
 
-import { REGION_META, formatShogiCoord, rowToDan, colToSuji, type HumanHint } from "./generator.ts";
+import { getRegionMeta, formatShogiCoord, rowToDan, colToSuji, type HumanHint } from "./generator.ts";
 import type { Pekopuzzle_ApiAction, Pekopuzzle_ApiGroup } from "./_lean/Pekopuzzle/Api.ts";
 
 export interface HintView {
@@ -19,7 +19,7 @@ function groupLabel(g: Pekopuzzle_ApiGroup, n: number): string {
   const idx = Number(g.idx);
   if (kind === 0) return `${rowToDan(idx)}段`;
   if (kind === 1) return `${colToSuji(idx, n)}筋`;
-  const meta = REGION_META[idx];
+  const meta = getRegionMeta(idx);
   return meta ? `${meta.name}エリア` : `エリア${idx + 1}`;
 }
 
@@ -29,7 +29,7 @@ function relationLabel(regionGrid: number[][], fr: number, fc: number, r: number
   }
   if (fr === r) return "と同じ段";
   if (fc === c) return "と同じ筋";
-  const meta = REGION_META[regionGrid[r][c]];
+  const meta = getRegionMeta(regionGrid[r][c]);
   return meta ? `と同じ${meta.name}エリア` : "と同じエリア";
 }
 
