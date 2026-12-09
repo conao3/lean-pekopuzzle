@@ -1,4 +1,4 @@
-// Original icons (AI-generated chibi Pekora PNGs + hand-crafted SVG carrots & clear badge)
+// Original vector SVG icons (traced Pekora SVGs + hand-crafted SVG carrots & clear badge)
 // Created in compliance with Hololive Derivative Works Guidelines.
 // Every gradient id is suffixed with a per-instance counter so SVGs never collide.
 
@@ -9,7 +9,7 @@ export function createPekoraSvg(className = "pekora-icon", variant: "normal" | "
   wrap.className = className;
   const img = document.createElement("img");
   img.className = "pekora-img";
-  img.src = variant === "clear" ? "/pekora-clear.png" : "/pekora.png";
+  img.src = variant === "clear" ? "/pekora-clear.svg" : "/pekora.svg";
   img.alt = "ぺこら";
   img.draggable = false;
   wrap.appendChild(img);
@@ -78,7 +78,7 @@ export function createClearStampSvg() {
       <circle cx="60" cy="58" r="44" fill="#fffaf1" />
       <circle cx="60" cy="58" r="44" fill="none" stroke="#ffcf9a" stroke-width="2" stroke-dasharray="1 6" stroke-linecap="round" />
       <!-- Cheering Pekora -->
-      <image href="/pekora-clear.png" x="20" y="6" width="80" height="80" preserveAspectRatio="xMidYMid meet" />
+      <image href="/pekora-clear.svg" x="20" y="6" width="80" height="80" preserveAspectRatio="xMidYMid meet" />
       <!-- Sparkles -->
       ${sparkle(24, 40, 6, "#ffd84d")}
       ${sparkle(98, 34, 7.5, "#ffd84d")}

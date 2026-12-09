@@ -776,6 +776,7 @@ function render(): void {
   const canTapNext = isCleared && !isSweepingClear;
   boardEl.classList.toggle("cleared-board", canTapNext);
   boardCardEl.classList.toggle("cleared-board", canTapNext);
+  boardEl.classList.toggle("has-hint", Boolean(activeHint));
   boardEl.classList.toggle("theme-cud", colorTheme === "cud");
   boardEl.classList.toggle("pattern-mode", patternMode);
   for (let r = 0; r < SIZE; r++) {
