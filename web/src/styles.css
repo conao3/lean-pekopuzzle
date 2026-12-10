@@ -629,71 +629,105 @@ button {
   filter: drop-shadow(0 1px 1.2px rgba(47, 66, 88, 0.22));
 }
 
+.shared-chip {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1.5px solid var(--border-soft);
+  color: var(--accent-blue-deep);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(47, 66, 88, 0.16);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.22s ease, visibility 0s linear 0.22s;
+}
+
+.shared-chip.active {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
 .clear-stamp-overlay {
   position: absolute;
   inset: 0;
   z-index: 7;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
   align-items: center;
-  justify-content: center;
-  gap: 14px;
+  gap: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(1.5px);
   pointer-events: none;
   opacity: 0;
-  transform: scale(1.45);
-  transition: opacity 0.22s ease, transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+  visibility: hidden;
+  transform: none;
+  transition: opacity 0.22s ease, visibility 0s linear 0.22s;
 }
 
 .clear-stamp-overlay.active {
   opacity: 1;
-  transform: scale(1);
+  visibility: visible;
+  transition-delay: 0s;
 }
 
 .clear-stamp-badge {
-  width: min(45%, 184px);
+  width: min(46%, 184px);
   aspect-ratio: 1 / 1;
   display: flex;
-  margin-bottom: 4px;
-  transform: rotate(-7deg);
-  filter: drop-shadow(0 10px 16px rgba(190, 80, 10, 0.3));
+  margin: 0;
+  transform: rotate(-7deg) scale(1.45);
+  transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+  filter: drop-shadow(0 6px 10px rgba(190, 80, 10, 0.24));
 }
 
-.clear-stamp-overlay.active .clear-share-btn {
+.clear-stamp-overlay.active .clear-stamp-badge {
+  transform: rotate(-7deg) scale(1);
+}
+
+.clear-actions {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  max-width: 320px;
+  pointer-events: none;
+}
+
+.clear-stamp-overlay.active .clear-actions {
   pointer-events: auto;
 }
 
-.clear-share-btn {
+.clear-action-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 800;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  border: 1.5px solid #0369a1;
-  border-radius: 999px;
-  padding: 9px 20px;
-  background: #0284c7;
-  color: #ffffff;
-  font-size: 0.84rem;
-  font-weight: 800;
+  gap: 6px;
+  white-space: nowrap;
   cursor: pointer;
-  pointer-events: none;
-  box-shadow: 0 4px 12px rgba(3, 105, 161, 0.34);
-  transition: transform 0.08s ease, background 0.15s ease;
+  transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
 }
 
-.clear-share-btn:hover {
-  background: #0369a1;
-}
-
-.clear-share-btn:active {
+.clear-action-btn:active {
   transform: scale(0.96);
 }
 
-.clear-share-btn.copied {
-  background: #0f766e;
-  border-color: #115e59;
-}
-
-.clear-share-btn svg {
+.clear-action-btn svg {
   width: 15px;
   height: 15px;
   stroke: currentColor;
@@ -704,15 +738,34 @@ button {
   flex-shrink: 0;
 }
 
-.clear-tap-hint {
-  background: rgba(255, 255, 255, 0.95);
-  color: var(--ink);
+.clear-action-btn.share {
+  flex: 2 1 0;
+  background: #ffffff;
+  color: var(--accent-blue-deep);
   border: 1.5px solid var(--border-soft);
-  border-radius: 999px;
-  padding: 5px 14px;
-  font-size: 0.78rem;
-  font-weight: 900;
-  box-shadow: 0 4px 12px rgba(47, 66, 88, 0.22);
+  box-shadow: var(--shadow-soft);
+}
+
+.clear-action-btn.share:hover {
+  background: #f5faff;
+}
+
+.clear-action-btn.share.copied {
+  background: #effaf4;
+  border-color: #a8dcc3;
+  color: #1f8a5b;
+}
+
+.clear-action-btn.next {
+  flex: 3 1 0;
+  border: none;
+  background: var(--accent-carrot);
+  color: #ffffff;
+  box-shadow: 0 2px 0 var(--accent-carrot-deep);
+}
+
+.clear-action-btn.next:hover {
+  filter: brightness(1.03);
 }
 
 .loading-overlay {
@@ -1076,28 +1129,6 @@ button {
   font-size: 0.76rem;
   font-weight: 700;
   color: #8496a8;
-}
-
-.message-banner.shared {
-  background: #e8f5ff;
-  border-color: #93c5fd;
-  color: #0369a1;
-  justify-content: center;
-  text-align: center;
-  font-size: 0.8rem;
-  font-weight: 800;
-  animation: cardIn 0.25s ease;
-}
-
-.message-banner.toast {
-  background: #1e293b;
-  border-color: #0f172a;
-  color: #ffffff;
-  justify-content: center;
-  text-align: center;
-  font-size: 0.8rem;
-  font-weight: 800;
-  animation: cardIn 0.18s ease;
 }
 
 .message-banner.clear {
@@ -1672,21 +1703,14 @@ button {
   box-shadow: 0 2px 0 var(--accent-blue-deep);
 }
 
-.modal-btn.share-menu-btn {
+.modal-btn.modal-btn-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: #e8f5ff;
-  border-color: #7dd3fc;
-  color: #0369a1;
 }
 
-.modal-btn.share-menu-btn:hover {
-  background: #d9eeff;
-}
-
-.modal-btn.share-menu-btn svg {
+.modal-btn.modal-btn-icon svg {
   width: 16px;
   height: 16px;
   stroke: currentColor;
@@ -1695,6 +1719,36 @@ button {
   stroke-linecap: round;
   stroke-linejoin: round;
   flex-shrink: 0;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  transform: translate(-50%, 10px);
+  z-index: 60;
+  pointer-events: none;
+  background: var(--ink);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 10px 18px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
+  max-width: calc(100vw - 32px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 6px 18px rgba(20, 40, 62, 0.26);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s linear 0.18s;
+}
+
+.toast.active {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  transition-delay: 0s;
 }
 
 .modal-btn.ghost {
