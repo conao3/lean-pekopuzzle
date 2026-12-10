@@ -270,7 +270,7 @@ function applyLanguageUI(): void {
   setText("aboutBtn", s.footerAbout);
   setText("footerBlogLink", s.footerBlog);
   setAttr("footerBlogLink", "href", s.blogUrl);
-  setText("footerGithubLink", s.footerGithub);
+  setText("footerGithubLabel", s.footerGithub);
   setText("langToggleBtn", s.footerLangToggle);
 
   // Tutorial modal
@@ -289,15 +289,12 @@ function applyLanguageUI(): void {
 
   // Menu modal
   setText("menuTitle", s.menuTitle);
-  setText("menuNewBtn", s.menuNewBtn);
   setText("menuShareBtnLabel", s.sharePuzzleBtn);
-  setText("menuRetryBtn", s.menuRetryBtn);
-  setText("menuTutorialBtn", s.menuTutorialBtn);
-  setText("menuStatsBtn", s.menuStatsBtn);
-  setText("menuLangBtn", s.menuLangLabel);
+  setText("menuProofBtn", s.menuProofBtn);
   setText("menuThemeBtn", s.menuThemeLabel(themeLabel(colorTheme)));
   setText("menuPatternBtn", s.menuPatternLabel(patternMode));
-  setText("menuProofBtn", s.menuProofBtn);
+  setText("menuLangBtn", s.menuLangLabel);
+  setText("menuGithubLabel", s.menuGithubLabel);
   setText("menuAboutBtn", s.menuAboutBtn);
   setText("menuCloseBtn", s.closeBtn);
 
@@ -308,7 +305,7 @@ function applyLanguageUI(): void {
   setText("aboutP3", s.aboutP3);
   setAttr("aboutBlogLink", "href", s.blogUrl);
   setText("aboutBlogLabel", s.footerBlog);
-  setText("aboutGithubLabel", s.footerGithub);
+  setText("aboutGithubLabel", s.aboutGithubLabel);
   setText("aboutCloseBtn", s.closeBtn);
 
   // Stats modal
@@ -340,12 +337,14 @@ function applyLanguageUI(): void {
   });
   setText("hallTitle", s.hallTitle);
   setHtml("hallText", s.hallTextHtml);
+  setText("hallProofLinkLabel", s.hallProofLinkLabel);
   setText("logicGuideBackBtn", s.guideBackBtn);
   setText("logicGuideCloseBtn", s.closeBtn);
 
   // Confirm & Proof modal static labels
   setText("confirmCancelBtn", s.confirmCancelBtn);
   setText("proofTitle", s.proofTitle);
+  setText("proofGithubLabel", s.proofGithubLabel);
   setText("proofCloseBtn", s.closeBtn);
 
   if (document.getElementById("statsModal")?.classList.contains("open")) {
@@ -1667,10 +1666,6 @@ document.getElementById("confirmCancelBtn")!.onclick = () => {
 };
 
 scorePillBtnEl.onclick = () => openStatsModal();
-document.getElementById("menuStatsBtn")!.onclick = () => {
-  menuModal.classList.remove("open");
-  openStatsModal();
-};
 document.getElementById("menuThemeBtn")!.onclick = () => {
   setColorTheme(colorTheme === "pastel" ? "cud" : "pastel");
 };
@@ -1682,25 +1677,13 @@ document.getElementById("statsCloseBtn")!.onclick = () => statsModal.classList.r
 document.getElementById("helpBtn")!.onclick = () => tutorialModal.classList.add("open");
 document.getElementById("menuBtn")!.onclick = () => menuModal.classList.add("open");
 document.getElementById("menuCloseBtn")!.onclick = () => menuModal.classList.remove("open");
-document.getElementById("menuNewBtn")!.onclick = () => {
-  menuModal.classList.remove("open");
-  requestNewPuzzleWithConfirm(currentDifficulty);
-};
 document.getElementById("menuShareBtn")!.onclick = () => {
   menuModal.classList.remove("open");
   void shareCurrentPuzzle(false);
 };
-document.getElementById("menuRetryBtn")!.onclick = () => {
-  menuModal.classList.remove("open");
-  requestRetryWithConfirm();
-};
 document.getElementById("menuProofBtn")!.onclick = () => {
   menuModal.classList.remove("open");
   openProofModal();
-};
-document.getElementById("menuTutorialBtn")!.onclick = () => {
-  menuModal.classList.remove("open");
-  tutorialModal.classList.add("open");
 };
 document.getElementById("menuAboutBtn")!.onclick = () => {
   menuModal.classList.remove("open");

@@ -153,16 +153,16 @@ export interface UiStrings {
   footerAbout: string;
   footerBlog: string;
   footerGithub: string;
+  aboutGithubLabel: string;
+  menuGithubLabel: string;
+  hallProofLinkLabel: string;
+  proofGithubLabel: string;
   blogUrl: string;
   footerLangToggle: string;
   tutorialTitle: string;
   tutorialItems: { mark: string; cls: string; html: string }[];
   tutorialNote: string;
   tutorialStartBtn: string;
-  menuNewBtn: string;
-  menuRetryBtn: string;
-  menuTutorialBtn: string;
-  menuStatsBtn: string;
   menuLangLabel: string;
   menuThemeLabel: (themeLabel: string) => string;
   menuPatternLabel: (on: boolean) => string;
@@ -267,7 +267,11 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     retryBtn: "もう一度",
     footerAbout: "このゲームについて（非公式ファンメイド）",
     footerBlog: "解説ブログ",
-    footerGithub: "GitHub",
+    footerGithub: "Lean 4 証明 / GitHub",
+    aboutGithubLabel: "Lean 4 証明とコード",
+    menuGithubLabel: "Lean 4 証明コードを見る (GitHub)",
+    hallProofLinkLabel: "Lean 4 での定式化と証明を見る (GitHub)",
+    proofGithubLabel: "Lean 4 の証明を見る (GitHub)",
     blogUrl: "https://s.conao3.com/blog/2026/2ce74f",
     footerLangToggle: "English",
     tutorialTitle: "遊び方",
@@ -295,10 +299,6 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     ],
     tutorialNote: "どの問題も、当てずっぽうなしで解けます。迷ったら「ヒント」を使ってください。",
     tutorialStartBtn: "始める",
-    menuNewBtn: "新しい問題",
-    menuRetryBtn: "この問題を最初から",
-    menuTutorialBtn: "遊び方",
-    menuStatsBtn: "論理ポイントとランク",
     menuLangLabel: "言語 / Language：日本語",
     menuThemeLabel: (themeLabel) => `色のテーマ：${themeLabel}`,
     menuPatternLabel: (on) => `模様表示：${on ? "オン" : "オフ"}`,
@@ -537,7 +537,11 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     retryBtn: "Try Again",
     footerAbout: "About (Unofficial Fan-Made)",
     footerBlog: "Blog",
-    footerGithub: "GitHub",
+    footerGithub: "Verified in Lean 4",
+    aboutGithubLabel: "Lean 4 Proofs (GitHub)",
+    menuGithubLabel: "Lean 4 Proofs & Code (GitHub)",
+    hallProofLinkLabel: "Read the Lean 4 proof on GitHub",
+    proofGithubLabel: "Inspect Lean 4 Proof (GitHub)",
     blogUrl: "https://s.conao3.com/blog/2026/968559",
     footerLangToggle: "日本語",
     tutorialTitle: "How to Play",
@@ -565,10 +569,6 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     ],
     tutorialNote: "Every puzzle has a unique, guess-free logical solution. Use Hint whenever you get stuck.",
     tutorialStartBtn: "Start",
-    menuNewBtn: "New Puzzle",
-    menuRetryBtn: "Restart This Puzzle",
-    menuTutorialBtn: "How to Play",
-    menuStatsBtn: "Logic Points & Rank",
     menuLangLabel: "Language / 言語: English",
     menuThemeLabel: (themeLabel) => `Color Theme: ${themeLabel}`,
     menuPatternLabel: (on) => `Region Patterns: ${on ? "On" : "Off"}`,

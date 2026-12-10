@@ -1219,6 +1219,31 @@ button {
   align-items: center;
 }
 
+.footer-github-badge {
+  gap: 5px;
+  border: 1px solid var(--border-soft);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--ink);
+  padding: 4px 10px;
+}
+
+.footer-github-badge:hover {
+  background: #ffffff;
+  border-color: var(--accent-blue);
+  color: var(--accent-blue-deep);
+}
+
+.footer-github-badge svg {
+  width: 13px;
+  height: 13px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
 .footer-lang-btn {
   border: 1px solid var(--border-soft);
   background: rgba(255, 255, 255, 0.78);
@@ -1617,6 +1642,32 @@ button {
   color: #63441b;
 }
 
+.hall-proof-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 7px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--accent-blue-deep);
+  text-decoration: none;
+}
+
+.hall-proof-link:hover {
+  text-decoration: underline;
+}
+
+.hall-proof-link svg {
+  width: 13px;
+  height: 13px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
 .about-text {
   margin: 0;
   font-size: 0.82rem;
@@ -1658,6 +1709,16 @@ button {
 
 .about-link-btn:hover {
   background: #eaf4fd;
+}
+
+.about-link-btn.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #ffffff;
+}
+
+.about-link-btn.primary:hover {
+  background: #334663;
 }
 
 .about-link-btn:active {
@@ -1708,6 +1769,17 @@ button {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  text-decoration: none;
+}
+
+.modal-btn.modal-btn-github {
+  background: #eef4fa;
+  border-color: #c8d8e8;
+  color: var(--ink);
+}
+
+.modal-btn.modal-btn-github:hover {
+  background: #e2ecf7;
 }
 
 .modal-btn.modal-btn-icon svg {
