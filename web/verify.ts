@@ -5,9 +5,11 @@ import {
   SIZE,
   DIFFICULTY_CONFIG,
   generateVerifiedPuzzle,
+  loadSharedPuzzle,
   findUpToTwoSolutions,
   type Difficulty,
 } from "./src/generator.ts";
+import { encodeBoardCode } from "./src/shareCode.ts";
 import { Pekopuzzle } from "./src/_lean/Pekopuzzle/Api.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -33,8 +35,23 @@ for (const diff of DIFFS) {
     if (!Pekopuzzle.isValidSolutionFlat(SIZE, p.flatRegions, p.solutionCols)) {
       throw new Error(`leanfran isValidSolutionFlat rejected generated solution for ${diff}`);
     }
+    if (i === 0) {
+      const code = encodeBoardCode(p.flatRegions);
+      const decoded = loadSharedPuzzle(code);
+      if (
+        !decoded ||
+        code.length !== 44 ||
+        decoded.maxLevelUsed !== p.maxLevelUsed ||
+        JSON.stringify(decoded.solutionCols) !== JSON.stringify(p.solutionCols)
+      ) {
+        throw new Error(`Share code round-trip mismatch for ${diff}`);
+      }
+    }
     cases.push({ diff, maxLevel, puzzle: p });
   }
+}
+if (loadSharedPuzzle("invalid-code") !== null || loadSharedPuzzle("A".repeat(44)) !== null) {
+  throw new Error("loadSharedPuzzle accepted invalid board code");
 }
 const genMs = Date.now() - tGen0;
 

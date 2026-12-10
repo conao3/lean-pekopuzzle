@@ -9,6 +9,7 @@ import {
   EXCLUDED,
   DIFFICULTY_CONFIG,
   findHumanHint,
+  loadSharedPuzzle,
   awardFromLevel,
   computeClearBonus,
   UNMARKED_CLEAR_CELL_POINTS,
@@ -25,6 +26,7 @@ import {
 } from "./generator.ts";
 import { PuzzlePool } from "./puzzlePool.ts";
 import { LogicWorkerClient } from "./logicClient.ts";
+import { encodeBoardCode } from "./shareCode.ts";
 import { createPekoraSvg, createCarrotSvg, createClearStampSvg } from "./icons.ts";
 import { describeHint, describeAction, describeMoveExplanation } from "./hints.ts";
 import {
@@ -52,6 +54,10 @@ let loadSeq = 0;
 let puzzleRunSeq = 0;
 let explainSeq = 0;
 let isLoadingPuzzle = false;
+let isSharedArrival = false;
+let shareToastText: string | null = null;
+let shareToastTimer: ReturnType<typeof setTimeout> | null = null;
+let clearShareResetTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingConfirmAction: (() => void) | null = null;
 let stateGrid: number[][] = [];
 let wrongFlashGrid: boolean[][] = [];
@@ -104,6 +110,8 @@ const countDisplayEl = document.getElementById("pekoraCountDisplay") as HTMLSpan
 const livesListEl = document.getElementById("livesList") as HTMLSpanElement;
 const clearOverlayEl = document.getElementById("clearStampOverlay") as HTMLDivElement;
 const clearStampBadgeEl = document.getElementById("clearStampBadge") as HTMLDivElement;
+const clearShareBtnEl = document.getElementById("clearShareBtn") as HTMLButtonElement;
+const clearShareBtnLabelEl = document.getElementById("clearShareBtnLabel") as HTMLSpanElement;
 const hintCardEl = document.getElementById("hintCard") as HTMLDivElement;
 const hintTextEl = document.getElementById("hintText") as HTMLParagraphElement;
 const hintPillEl = document.getElementById("hintPill") as HTMLSpanElement;
@@ -240,6 +248,9 @@ function applyLanguageUI(): void {
 
   setAttr("board", "aria-label", s.boardAria);
   setText("clearTapHint", s.clearTapHint);
+  if (!clearShareBtnEl.classList.contains("copied")) {
+    setText("clearShareBtnLabel", s.sharePuzzleBtn);
+  }
   setText("loadingText", s.loadingBoard);
   setAttr("rulesStrip", "aria-label", s.rulesAria);
   setText("ruleColor", s.ruleColor);
@@ -274,6 +285,7 @@ function applyLanguageUI(): void {
   // Menu modal
   setText("menuTitle", s.menuTitle);
   setText("menuNewBtn", s.menuNewBtn);
+  setText("menuShareBtnLabel", s.sharePuzzleBtn);
   setText("menuRetryBtn", s.menuRetryBtn);
   setText("menuTutorialBtn", s.menuTutorialBtn);
   setText("menuStatsBtn", s.menuStatsBtn);
@@ -468,9 +480,120 @@ function checkCleared(): boolean {
   return countPlaced() === SIZE;
 }
 
+function getBoardShareUrl(p: VerifiedPuzzle): string {
+  const url = new URL(window.location.href);
+  url.searchParams.set("b", encodeBoardCode(p.flatRegions));
+  return url.toString();
+}
+
+function syncBoardUrl(p: VerifiedPuzzle): void {
+  try {
+    const nextUrl = getBoardShareUrl(p);
+    window.history.replaceState(null, "", nextUrl);
+  } catch {
+    // Ignore history API restrictions (e.g. sandboxed contexts)
+  }
+}
+
+function clearBoardUrlParam(): void {
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("b")) return;
+    url.searchParams.delete("b");
+    window.history.replaceState(null, "", url.toString());
+  } catch {
+    // Ignore history API restrictions
+  }
+}
+
+function showShareToast(msg: string): void {
+  shareToastText = msg;
+  if (shareToastTimer !== null) {
+    clearTimeout(shareToastTimer);
+  }
+  render();
+  shareToastTimer = setTimeout(() => {
+    shareToastTimer = null;
+    shareToastText = null;
+    render();
+  }, 2200);
+}
+
+function resetClearShareButton(): void {
+  if (clearShareResetTimer !== null) {
+    clearTimeout(clearShareResetTimer);
+    clearShareResetTimer = null;
+  }
+  clearShareBtnEl.classList.remove("copied");
+  clearShareBtnLabelEl.textContent = ui().sharePuzzleBtn;
+}
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to legacy execCommand copy
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+async function shareCurrentPuzzle(fromClearOverlay = false): Promise<void> {
+  if (!puzzle) return;
+  const s = ui();
+  const url = getBoardShareUrl(puzzle);
+  syncBoardUrl(puzzle);
+
+  const isCoarsePointer = Boolean(window.matchMedia?.("(pointer: coarse)").matches);
+  if (isCoarsePointer && typeof navigator.share === "function") {
+    try {
+      await navigator.share({
+        title: s.headerTitle,
+        text: s.shareText(difficultyLabel(puzzle.difficulty), puzzle.maxLevelUsed),
+        url,
+      });
+      return;
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      // Fall through to clipboard copy if Web Share fails
+    }
+  }
+
+  const copied = await copyTextToClipboard(url);
+  if (copied) {
+    showShareToast(s.shareCopiedToast);
+    if (fromClearOverlay) {
+      resetClearShareButton();
+      clearShareBtnEl.classList.add("copied");
+      clearShareBtnLabelEl.textContent = s.shareCopiedBtn;
+      clearShareResetTimer = setTimeout(() => {
+        resetClearShareButton();
+      }, 2200);
+    }
+  } else {
+    showShareToast(s.shareCopyFailedToast);
+  }
+}
+
 async function startNewPuzzle(diff: Difficulty = currentDifficulty): Promise<void> {
   const seq = ++loadSeq;
   currentDifficulty = diff;
+  isSharedArrival = false;
   updateDifficultyTabs();
   cancelClearSweep();
   clearPendingTap();
@@ -495,8 +618,35 @@ async function startNewPuzzle(diff: Difficulty = currentDifficulty): Promise<voi
   isLoadingPuzzle = false;
   loadingOverlayEl.classList.remove("active");
   puzzle = nextPuzzle;
+  syncBoardUrl(nextPuzzle);
   retryCurrentPuzzle();
   puzzlePool.warmAll(diff);
+}
+
+function loadInitialPuzzle(): void {
+  let sharedParam: string | null = null;
+  try {
+    sharedParam = new URLSearchParams(window.location.search).get("b");
+  } catch {
+    sharedParam = null;
+  }
+
+  if (sharedParam) {
+    const shared = loadSharedPuzzle(sharedParam);
+    if (shared) {
+      currentDifficulty = shared.difficulty;
+      isSharedArrival = true;
+      updateDifficultyTabs();
+      puzzle = shared;
+      syncBoardUrl(shared);
+      retryCurrentPuzzle();
+      puzzlePool.warmAll(shared.difficulty);
+      return;
+    }
+    clearBoardUrlParam();
+  }
+
+  void startNewPuzzle("normal");
 }
 
 function updateScorePill(bump = false, overridePoints?: number): void {
@@ -730,6 +880,7 @@ function retryCurrentPuzzle(): void {
   logicClient.clearPendingClassifications();
   cancelClearSweep();
   clearPendingTap();
+  resetClearShareButton();
   lastTapTime = 0;
   lastTapCellKey = "";
   lives = MAX_LIVES;
@@ -757,6 +908,7 @@ function retryCurrentPuzzle(): void {
 
 function togglePekoraAt(r: number, c: number): void {
   if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
+  isSharedArrival = false;
   explainSeq += 1;
   activeHint = null;
   activeExplanation = null;
@@ -804,6 +956,7 @@ function togglePekoraAt(r: number, c: number): void {
 function toggleExcludeAt(r: number, c: number): void {
   if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
   if (stateGrid[r][c] === PLACED) return;
+  isSharedArrival = false;
   explainSeq += 1;
   activeHint = null;
   activeExplanation = null;
@@ -856,6 +1009,7 @@ function handleTapCandidate(r: number, c: number): void {
 function beginMarkDrag(r: number, c: number, targetVal: number): void {
   if (gameOver || isCleared) return;
   if (stateGrid[r][c] === PLACED) return;
+  isSharedArrival = false;
   explainSeq += 1;
   activeHint = null;
   activeExplanation = null;
@@ -1232,7 +1386,9 @@ function render(): void {
     el.classList.toggle("lost", idx >= lives);
   });
 
-  clearOverlayEl.classList.toggle("active", isCleared && !isSweepingClear);
+  const clearOverlayVisible = isCleared && !isSweepingClear;
+  clearOverlayEl.classList.toggle("active", clearOverlayVisible);
+  clearOverlayEl.setAttribute("aria-hidden", String(!clearOverlayVisible));
 
   if (activeHint) {
     const view = describeHint(activeHint, puzzle.regionGrid, currentLang);
@@ -1298,7 +1454,10 @@ function render(): void {
 
   statusEl.className = "message-banner";
   statusEl.innerHTML = "";
-  if (isCleared && isSweepingClear) {
+  if (shareToastText) {
+    statusEl.classList.add("toast");
+    statusEl.textContent = shareToastText;
+  } else if (isCleared && isSweepingClear) {
     statusEl.classList.add("clear");
     const msg = document.createElement("span");
     msg.textContent = s.statusSweeping;
@@ -1349,6 +1508,12 @@ function render(): void {
     actions.appendChild(btn);
     statusEl.appendChild(msg);
     statusEl.appendChild(actions);
+  } else if (isSharedArrival) {
+    statusEl.classList.add("shared");
+    statusEl.textContent = s.statusSharedPuzzle(
+      difficultyLabel(puzzle.difficulty),
+      puzzle.maxLevelUsed,
+    );
   } else {
     statusEl.classList.add("playing");
     statusEl.textContent = s.statusPlaying;
@@ -1391,7 +1556,16 @@ function finishPointerInteraction(): void {
   }
 }
 
-boardCardEl.addEventListener("click", () => {
+clearShareBtnEl.addEventListener("pointerdown", (e) => {
+  e.stopPropagation();
+});
+clearShareBtnEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  void shareCurrentPuzzle(true);
+});
+
+boardCardEl.addEventListener("click", (e) => {
+  if ((e.target as HTMLElement | null)?.closest("#clearShareBtn")) return;
   if (!isCleared || isLoadingPuzzle) return;
   if (isSweepingClear) {
     if (performance.now() - sweepStartedAt < 300) return;
@@ -1498,6 +1672,10 @@ document.getElementById("menuNewBtn")!.onclick = () => {
   menuModal.classList.remove("open");
   requestNewPuzzleWithConfirm(currentDifficulty);
 };
+document.getElementById("menuShareBtn")!.onclick = () => {
+  menuModal.classList.remove("open");
+  void shareCurrentPuzzle(false);
+};
 document.getElementById("menuRetryBtn")!.onclick = () => {
   menuModal.classList.remove("open");
   requestRetryWithConfirm();
@@ -1564,6 +1742,8 @@ declare global {
         language: Lang;
       };
       startNewPuzzle: (diff?: Difficulty) => Promise<void>;
+      getShareUrl: () => string | null;
+      shareCurrentPuzzle: (fromClearOverlay?: boolean) => Promise<void>;
       requestHint: () => void;
       requestExplainLastMove: () => Promise<void>;
       applyActiveHint: () => void;
@@ -1596,6 +1776,8 @@ window.__pekopuzzle = {
     language: currentLang,
   }),
   startNewPuzzle,
+  getShareUrl: () => (puzzle ? getBoardShareUrl(puzzle) : null),
+  shareCurrentPuzzle,
   requestHint,
   requestExplainLastMove,
   applyActiveHint,
@@ -1611,4 +1793,4 @@ setColorTheme(colorTheme);
 setPatternMode(patternMode);
 applyLanguageUI();
 updateScorePill(false);
-void startNewPuzzle("normal");
+loadInitialPuzzle();

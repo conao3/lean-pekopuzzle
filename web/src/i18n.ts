@@ -125,6 +125,12 @@ export interface UiStrings {
   diffAria: string;
   boardAria: string;
   clearTapHint: string;
+  sharePuzzleBtn: string;
+  shareCopiedBtn: string;
+  shareCopiedToast: string;
+  shareCopyFailedToast: string;
+  shareText: (diffLabel: string, level: number) => string;
+  statusSharedPuzzle: (diffLabel: string, level: number) => string;
   loadingBoard: string;
   loadingDiff: (label: string) => string;
   rulesAria: string;
@@ -233,6 +239,12 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     diffAria: "難易度",
     boardAria: "パズル盤面",
     clearTapHint: "タップで次の問題へ",
+    sharePuzzleBtn: "この問題をシェア",
+    shareCopiedBtn: "URL をコピーしました",
+    shareCopiedToast: "共有 URL をコピーしました",
+    shareCopyFailedToast: "アドレスバーの URL をコピーして共有できます",
+    shareText: (diffLabel, level) => `ぺこらを探せ (${diffLabel} Lv${level}) に挑戦しよう！`,
+    statusSharedPuzzle: (diffLabel, level) => `共有された問題 (${diffLabel} Lv${level})`,
     loadingBoard: "問題を用意しています…",
     loadingDiff: (label) => `${label}の問題を用意しています…`,
     rulesAria: "ルール",
@@ -496,6 +508,12 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     diffAria: "Difficulty",
     boardAria: "Puzzle board",
     clearTapHint: "Tap for next puzzle",
+    sharePuzzleBtn: "Share This Puzzle",
+    shareCopiedBtn: "Link Copied!",
+    shareCopiedToast: "Share link copied!",
+    shareCopyFailedToast: "Copy the URL from the address bar to share",
+    shareText: (diffLabel, level) => `Try this Find Pekora puzzle (${diffLabel} Lv${level})!`,
+    statusSharedPuzzle: (diffLabel, level) => `Shared puzzle (${diffLabel} Lv${level})`,
     loadingBoard: "Preparing puzzle...",
     loadingDiff: (label) => `Preparing ${label} puzzle...`,
     rulesAria: "Rules",

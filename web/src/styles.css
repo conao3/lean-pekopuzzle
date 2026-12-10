@@ -657,6 +657,52 @@ button {
   filter: drop-shadow(0 10px 16px rgba(190, 80, 10, 0.3));
 }
 
+.clear-stamp-overlay.active .clear-share-btn {
+  pointer-events: auto;
+}
+
+.clear-share-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1.5px solid #0369a1;
+  border-radius: 999px;
+  padding: 8px 18px;
+  background: #0284c7;
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(3, 105, 161, 0.34);
+  transition: transform 0.08s ease, background 0.15s ease;
+}
+
+.clear-share-btn:hover {
+  background: #0369a1;
+}
+
+.clear-share-btn:active {
+  transform: scale(0.96);
+}
+
+.clear-share-btn.copied {
+  background: #0f766e;
+  border-color: #115e59;
+}
+
+.clear-share-btn svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
 .clear-tap-hint {
   background: rgba(255, 255, 255, 0.95);
   color: var(--ink);
@@ -1029,6 +1075,28 @@ button {
   font-size: 0.76rem;
   font-weight: 700;
   color: #8496a8;
+}
+
+.message-banner.shared {
+  background: #e8f5ff;
+  border-color: #93c5fd;
+  color: #0369a1;
+  justify-content: center;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 800;
+  animation: cardIn 0.25s ease;
+}
+
+.message-banner.toast {
+  background: #1e293b;
+  border-color: #0f172a;
+  color: #ffffff;
+  justify-content: center;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 800;
+  animation: cardIn 0.18s ease;
 }
 
 .message-banner.clear {
@@ -1601,6 +1669,31 @@ button {
   border-color: var(--accent-blue);
   color: #ffffff;
   box-shadow: 0 2px 0 var(--accent-blue-deep);
+}
+
+.modal-btn.share-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #e8f5ff;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+
+.modal-btn.share-menu-btn:hover {
+  background: #d9eeff;
+}
+
+.modal-btn.share-menu-btn svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
 }
 
 .modal-btn.ghost {

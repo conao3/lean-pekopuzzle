@@ -8,6 +8,7 @@ import {
   type Pekopuzzle_ApiGroup,
 } from "./_lean/Pekopuzzle/Api.ts";
 import { UI_STRINGS, type Lang } from "./i18n.ts";
+import { decodeBoardCode } from "./shareCode.ts";
 
 export const SIZE = 9;
 
@@ -1123,4 +1124,37 @@ export function generateVerifiedPuzzle(difficulty: Difficulty = "normal"): Verif
       difficulty,
     };
   }
+}
+
+export function difficultyFromMaxLevel(maxLevelUsed: number): Difficulty {
+  if (maxLevelUsed <= 2) return "easy";
+  if (maxLevelUsed === 3) return "normal";
+  if (maxLevelUsed === 4) return "hard";
+  return "pekora";
+}
+
+// Decode a 44-char shared board code and verify uniqueness + guess-free solvability in Lean.
+export function loadSharedPuzzle(code: string): VerifiedPuzzle | null {
+  const flatRegions = decodeBoardCode(code);
+  if (!flatRegions) return null;
+
+  const regionGrid: number[][] = [];
+  for (let r = 0; r < SIZE; r++) {
+    regionGrid.push(flatRegions.slice(r * SIZE, (r + 1) * SIZE));
+  }
+
+  if (findUpToTwoSolutions(regionGrid).length !== 1) return null;
+
+  const solved = Pekopuzzle.solveFlat(SIZE, 5, flatRegions);
+  if (!solved.solved) return null;
+
+  const maxLevelUsed = Number(solved.maxLevelUsed);
+  return {
+    regionGrid,
+    flatRegions,
+    solutionCols: solved.solution.map(Number),
+    maxLevelUsed,
+    trace: solved.trace,
+    difficulty: difficultyFromMaxLevel(maxLevelUsed),
+  };
 }
