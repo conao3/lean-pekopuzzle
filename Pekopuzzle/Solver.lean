@@ -7,6 +7,7 @@ inductive Action (n : Nat) where
   | excludeConflict (p q : Coord n)
   | groupContainment (G₁ G₂ : Group n) (q : Coord n)
   | commonNeighbor (G : Group n) (q : Coord n)
+  | commonConflict (G : Group n) (q : Coord n)
   | subsetExclusion (Gs₁ Gs₂ : List (Group n)) (H₀ : Group n) (q : Coord n)
   | mixedHall (Gs₁ : List (Group n)) (Ss₂ : List (Slot n)) (S₀ : Slot n) (q : Coord n)
   deriving Repr
@@ -16,6 +17,7 @@ def Action.level {n : Nat} : Action n → Nat
   | .excludeConflict _ _ => 1
   | .groupContainment _ _ _ => 2
   | .commonNeighbor _ _ => 3
+  | .commonConflict _ _ => 3
   | .subsetExclusion _ _ _ _ => 4
   | .mixedHall _ _ _ _ => 5
 
@@ -24,6 +26,7 @@ def applyAction {n : Nat} (st : BoardState n) : Action n → BoardState n
   | .excludeConflict _ q => setMark st q .excluded
   | .groupContainment _ _ q => setMark st q .excluded
   | .commonNeighbor _ q => setMark st q .excluded
+  | .commonConflict _ q => setMark st q .excluded
   | .subsetExclusion _ _ _ q => setMark st q .excluded
   | .mixedHall _ _ _ q => setMark st q .excluded
 
@@ -102,6 +105,7 @@ def applyActionFlat {n : Nat} (arr : Array CellMark) : Action n → Array CellMa
   | .excludeConflict _ q => setFlat arr q .excluded
   | .groupContainment _ _ q => setFlat arr q .excluded
   | .commonNeighbor _ q => setFlat arr q .excluded
+  | .commonConflict _ q => setFlat arr q .excluded
   | .subsetExclusion _ _ _ q => setFlat arr q .excluded
   | .mixedHall _ _ _ q => setFlat arr q .excluded
 
@@ -217,6 +221,9 @@ def checkActionB {n : Nat} (b : Board n) (st : BoardState n) : Action n → Bool
   | .commonNeighbor G q =>
     (groupCells b G).all (fun p =>
       decide (st p.1 p.2 = .excluded) || isAdjacentB p q)
+  | .commonConflict G q =>
+    (groupCells b G).all (fun p =>
+      decide (st p.1 p.2 = .excluded) || conflictsB b p q)
   | .subsetExclusion Gs₁ Gs₂ H₀ q =>
     pairwiseDisjointB b Gs₁ &&
     decide (Gs₁.length = Gs₂.length) &&
@@ -276,6 +283,14 @@ theorem checkActionB_sound {n : Nat} {b : Board n} {st : BoardState n} {act : Ac
     rcases h p (mem_groupCells_of_inGroup hpG) with hexcl | hadj
     · exact absurd hexcl hpne
     · exact (isAdjacentB_eq_true_iff p q).1 hadj
+  | commonConflict G q =>
+    unfold checkActionB at h
+    simp only [List.all_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
+    apply Step.commonConflict st G q
+    intro p hpG hpne
+    rcases h p (mem_groupCells_of_inGroup hpG) with hexcl | hconf
+    · exact absurd hexcl hpne
+    · exact (conflictsB_eq_true_iff b p q).1 hconf
   | subsetExclusion Gs₁ Gs₂ H₀ q =>
     unfold checkActionB at h
     simp only [Bool.and_eq_true, List.all_eq_true, List.any_eq_true, Bool.or_eq_true,
@@ -369,8 +384,15 @@ private def neighborCoords {n : Nat} (p : Coord n) : List (Coord n) :=
   rs.flatMap fun r => cs.filterMap fun c =>
     if (r, c) == p then none else some (r, c)
 
+private def conflictCoords {n : Nat} (b : Board n) (p : Coord n) : List (Coord n) :=
+  let rowCs := (allFins n).map (fun c => (p.1, c))
+  let colCs := (allFins n).map (fun r => (r, p.2))
+  let regCs := groupCells b (.reg (b.region p.1 p.2))
+  let adjCs := neighborCoords p
+  (rowCs ++ colCs ++ regCs ++ adjCs).filter (fun q => decide (q ≠ p))
+
 def findLevel3 {n : Nat} (b : Board n) (st : BoardState n) : Option (Action n) :=
-  (allGroups n).findSome? fun G =>
+  let adjOpt := (allGroups n).findSome? fun G =>
     match openCells b st G with
     | p0 :: p1 :: rest =>
       let opens := p0 :: p1 :: rest
@@ -379,6 +401,18 @@ def findLevel3 {n : Nat} (b : Board n) (st : BoardState n) : Option (Action n) :
           some (Action.commonNeighbor G q)
         else none
     | _ => none
+  match adjOpt with
+  | some act => some act
+  | none =>
+    (allGroups n).findSome? fun G =>
+      match openCells b st G with
+      | p0 :: p1 :: rest =>
+        let opens := p0 :: p1 :: rest
+        (conflictCoords b p0).findSome? fun q =>
+          if st q.1 q.2 == .unknown && opens.all (fun p => conflictsB b p q) then
+            some (Action.commonConflict G q)
+          else none
+      | _ => none
 
 private def subsetsOfSize {α : Type} : Nat → List α → List (List α)
   | 0, _ => [[]]

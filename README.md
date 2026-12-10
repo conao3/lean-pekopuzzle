@@ -106,7 +106,7 @@ All proofs are written in pure Lean 4 (`v4.35.0`) without Mathlib and hold unive
 
 | Theorem | File | Statement |
 |---|---|---|
-| `step_sound` | `Pekopuzzle/Soundness.lean` | Any single Level 1 (forced cell / interference), Level 2 (group confinement), Level 3 (common 8-neighbor), Level 4 (arbitrary-$k$ Hall), or Level 5 (Mixed Hall with 2x2 boxes) step preserves compatibility with every valid solution. |
+| `step_sound` | `Pekopuzzle/Soundness.lean` | Any single Level 1 (forced cell / interference), Level 2 (group confinement), Level 3 (common 8-neighbor / common conflict), Level 4 (arbitrary-$k$ Hall), or Level 5 (Mixed Hall with 2x2 boxes) step preserves compatibility with every valid solution. |
 | `steps_sound` | `Pekopuzzle/Soundness.lean` | Any finite sequence of sound deduction steps preserves compatibility. |
 | `deduction_forces_unique` | `Pekopuzzle/Soundness.lean` | A sound deduction sequence that fixes a complete placement rules out all other valid solutions. |
 | `solved_implies_unique` | `Pekopuzzle/Soundness.lean` | If sound deductions from the initial board determine a valid solution `cand`, then `cand` is the **unique** solution. |

@@ -28,11 +28,19 @@ inductive Step {n : Nat} (b : Board n) : BoardState n → BoardState n → Prop 
       (hq₁ : ¬ inGroup b G₁ q) :
       Step b st (setMark st q .excluded)
 
-  /-- Level 3: Common 8-Neighbor Elimination.
+  /-- Level 3a: Common 8-Neighbor Elimination.
       If `q` is strictly adjacent (`isAdjacent`, so `q ≠ p`) to every non-excluded cell
       of group `G`, then `q` can be excluded. -/
   | commonNeighbor (st : BoardState n) (G : Group n) (q : Coord n)
       (hadj : ∀ p : Coord n, inGroup b G p → st p.1 p.2 ≠ .excluded → isAdjacent p q) :
+      Step b st (setMark st q .excluded)
+
+  /-- Level 3b: Common Conflict Elimination.
+      If every non-excluded cell `p` of group `G` conflicts (`conflicts b p q`:
+      same row, same column, same region, or 8-adjacent, with `p ≠ q`) with `q`,
+      then `q` can be excluded. -/
+  | commonConflict (st : BoardState n) (G : Group n) (q : Coord n)
+      (hconf : ∀ p : Coord n, inGroup b G p → st p.1 p.2 ≠ .excluded → conflicts b p q) :
       Step b st (setMark st q .excluded)
 
   /-- Level 4: Hall / Subset Exclusion.

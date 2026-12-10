@@ -15,6 +15,7 @@ export interface HintStrings {
   conflict: (fromCoord: string, rel: string, target: string, count: number) => { tag: string; message: string; applyLabel: string };
   lockedLine: (g1: string | undefined, g2: string | undefined, target: string, count: number) => { tag: string; message: string; applyLabel: string };
   touching: (group: string | undefined, target: string, count: number) => { tag: string; message: string; applyLabel: string };
+  commonConflict: (group: string | undefined, target: string, count: number) => { tag: string; message: string; applyLabel: string };
   hallGroup: (s1: string, s2: string, groupCount: number, target: string, targetCount: number) => { tag: string; message: string; applyLabel: string };
   mixedHall: (s1: string, s2: string, groupCount: number, target: string, targetCount: number) => { tag: string; message: string; applyLabel: string };
 }
@@ -347,10 +348,10 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
           "ある色エリアの空きマスがすべて <strong>同じ段（または筋）</strong> にあるとき、その段のぺこらは必ずその色に入ります。よって同じ段の他色は × にできます。",
       },
       {
-        badge: "Lv3 隣り合い",
+        badge: "Lv3 隣り合い / 共通干渉",
         pts: "× +15pt / 先読み +30pt",
         descHtml:
-          "ある色エリアの候補（○）の <strong>どれを選んでも隣り合うマス</strong> には置けません。そこに置くとそのエリアにぺこらが1人も置けなくなるため × です。",
+          "ある色エリアの候補（○）の <strong>どれを選んでも干渉するマス</strong>（すべてに隣り合うマスや、段と筋の交点など）には置けません。そこに置くとそのエリアにぺこらが1人も置けなくなるため × です。",
       },
       {
         badge: "Lv4 Hall 理論",
@@ -462,6 +463,11 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       touching: (group, target, count) => ({
         tag: "隣り合い",
         message: `${target}に置くと、${group ?? "あるエリア"}（青枠）で置けるマスがなくなります。そのためここには置けません。`,
+        applyLabel: count > 1 ? `${count}マスに × を付ける` : "× を付ける",
+      }),
+      commonConflict: (group, target, count) => ({
+        tag: "共通干渉",
+        message: `${group ?? "あるエリア"}のぺこら（青枠）がどのマスにいても、${target}と干渉します（同じ段、筋、エリア、または隣り合い）。そのためここには置けません。`,
         applyLabel: count > 1 ? `${count}マスに × を付ける` : "× を付ける",
       }),
       hallGroup: (s1, s2, groupCount, target, targetCount) => ({
@@ -619,10 +625,10 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
           "When all open cells of a color region lie in <strong>the same row (or column)</strong>, that row's Pekora must be in that region. Mark × on all other colors in that row.",
       },
       {
-        badge: "Lv3 Touching",
+        badge: "Lv3 Touching / Conflict",
         pts: "× +15pt / Read +30pt",
         descHtml:
-          "Any cell that <strong>touches every remaining candidate (○)</strong> of a color region cannot hold Pekora, because placing there would leave that region with zero valid cells.",
+          "Any cell that <strong>conflicts with every remaining candidate (○)</strong> of a group (by touching all of them, or via a mix of row, column, region, and touching) cannot hold Pekora, because placing there leaves that group with zero valid cells.",
       },
       {
         badge: "Lv4 Hall's Theorem",
@@ -741,6 +747,11 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
           count > 1
             ? `Placing Pekora in any of ${target} would touch every remaining cell in ${group ?? "a region"} (blue), leaving it with zero spots.`
             : `Placing Pekora at ${target} would touch every remaining cell in ${group ?? "a region"} (blue), leaving it with zero spots.`,
+        applyLabel: count > 1 ? `Mark ${count} ×` : "Mark ×",
+      }),
+      commonConflict: (group, target, count) => ({
+        tag: "Common Conflict",
+        message: `Whichever remaining cell of ${group ?? "a region"} (blue) holds Pekora, it conflicts with ${target} (same row, column, region, or touching). So ${target} must be ×.`,
         applyLabel: count > 1 ? `Mark ${count} ×` : "Mark ×",
       }),
       hallGroup: (s1, s2, groupCount, target, targetCount) => ({

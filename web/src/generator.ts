@@ -177,8 +177,8 @@ function computeActionHighlights(
     // Group containment / Hall / Mixed Hall: open candidates of groups1 are premise; groups2 is scope
     for (const g of act.groups1) addCells(premiseSet, g, true);
     for (const g of act.groups2) addCells(scopeSet, g, false);
-  } else if (rule === 3) {
-    // Common 8-neighbor: open candidates of groups1 are premise
+  } else if (rule === 3 || rule === 6) {
+    // Common 8-neighbor / common conflict: open candidates of groups1 are premise
     for (const g of act.groups1) addCells(premiseSet, g, true);
   }
 
@@ -875,29 +875,37 @@ function fastSolvableUpTo(regionGrid: number[][], maxLevel: number): boolean {
     if (progress) continue;
     if (maxLevel < 3) break;
 
-    // Lv3: common 8-neighbor exclusion
+    // Lv3: common 8-neighbor and common conflict exclusion
+    const conflicts = (r1: number, c1: number, r2: number, c2: number): boolean => {
+      if (r1 === r2 && c1 === c2) return false;
+      return (
+        r1 === r2 ||
+        c1 === c2 ||
+        regionGrid[r1][c1] === regionGrid[r2][c2] ||
+        (Math.abs(r1 - r2) <= 1 && Math.abs(c1 - c2) <= 1)
+      );
+    };
     const checkLv3 = (cells: [number, number][]): boolean => {
       if (cells.length < 2) return false;
       const [r0, c0] = cells[0];
+      const reg0 = regionGrid[r0][c0];
       let hit = false;
+      const tryTarget = (qr: number, qc: number) => {
+        if (qr < 0 || qr >= n || qc < 0 || qc >= n || st[qr][qc] !== 0) return;
+        for (let i = 0; i < cells.length; i++) {
+          if (!conflicts(cells[i][0], cells[i][1], qr, qc)) return;
+        }
+        st[qr][qc] = 2;
+        hit = true;
+      };
+      for (let i = 0; i < n; i++) {
+        tryTarget(r0, i);
+        tryTarget(i, c0);
+      }
+      for (const [rr, cc] of regCells[reg0]) tryTarget(rr, cc);
       for (let dr = -1; dr <= 1; dr++) {
         for (let dc = -1; dc <= 1; dc++) {
-          if (dr === 0 && dc === 0) continue;
-          const qr = r0 + dr;
-          const qc = c0 + dc;
-          if (qr < 0 || qr >= n || qc < 0 || qc >= n || st[qr][qc] !== 0) continue;
-          let allAdj = true;
-          for (let i = 0; i < cells.length; i++) {
-            const [pr, pc] = cells[i];
-            if ((pr === qr && pc === qc) || Math.abs(pr - qr) > 1 || Math.abs(pc - qc) > 1) {
-              allAdj = false;
-              break;
-            }
-          }
-          if (allAdj) {
-            st[qr][qc] = 2;
-            hit = true;
-          }
+          if (dr !== 0 || dc !== 0) tryTarget(r0 + dr, c0 + dc);
         }
       }
       return hit;

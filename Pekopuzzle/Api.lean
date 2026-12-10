@@ -12,7 +12,7 @@ structure ApiGroup where
 
 /-- Plain data representation of a deduction step for leanfran TypeScript export.
     rule: 0 = placeSingle, 1 = excludeConflict, 2 = groupContainment,
-          3 = commonNeighbor, 4 = subsetExclusion, 5 = mixedHall. -/
+          3 = commonNeighbor, 4 = subsetExclusion, 5 = mixedHall, 6 = commonConflict. -/
 structure ApiAction where
   level : Nat
   rule : Nat
@@ -76,6 +76,9 @@ private def toApiAction {n : Nat} : Action n → ApiAction
       fromRow := 0, fromCol := 0, groups1 := [toApiGroup G₁], groups2 := [toApiGroup G₂] }
   | .commonNeighbor G q =>
     { level := 3, rule := 3, targetRow := q.1.val, targetCol := q.2.val,
+      fromRow := 0, fromCol := 0, groups1 := [toApiGroup G], groups2 := [] }
+  | .commonConflict G q =>
+    { level := 3, rule := 6, targetRow := q.1.val, targetCol := q.2.val,
       fromRow := 0, fromCol := 0, groups1 := [toApiGroup G], groups2 := [] }
   | .subsetExclusion Gs₁ Gs₂ _ q =>
     { level := 4, rule := 4, targetRow := q.1.val, targetCol := q.2.val,
@@ -191,6 +194,9 @@ def collectBatchTargets {n : Nat} (b : Board n) (st : BoardState n) :
   | .commonNeighbor G _ =>
     (allCoords n).filter fun q =>
       decide (st q.1 q.2 = .unknown) && checkActionB b st (.commonNeighbor G q)
+  | .commonConflict G _ =>
+    (allCoords n).filter fun q =>
+      decide (st q.1 q.2 = .unknown) && checkActionB b st (.commonConflict G q)
   | .subsetExclusion Gs₁ Gs₂ _ _ =>
     (allCoords n).filter fun q =>
       decide (st q.1 q.2 = .unknown) &&
@@ -244,6 +250,9 @@ theorem findHintBatch_sound {n : Nat} {maxLevel : Nat} {b : Board n} {st : Board
       simp only [collectBatchTargets, List.mem_filter, Bool.and_eq_true] at hq
       exact checkActionB_sound hq.2.2
     | commonNeighbor G r0 =>
+      simp only [collectBatchTargets, List.mem_filter, Bool.and_eq_true] at hq
+      exact checkActionB_sound hq.2.2
+    | commonConflict G r0 =>
       simp only [collectBatchTargets, List.mem_filter, Bool.and_eq_true] at hq
       exact checkActionB_sound hq.2.2
     | subsetExclusion Gs₁ Gs₂ H₀ r0 =>
@@ -318,8 +327,13 @@ private def findExcludeLv2 {n : Nat} (b : Board n) (st : BoardState n) (q : Coor
 
 private def findExcludeLv3 {n : Nat} (b : Board n) (st : BoardState n) (q : Coord n) :
     Option (Action n) :=
-  (allGroups n).findSome? fun G =>
+  let adjOpt := (allGroups n).findSome? fun G =>
     if checkActionB b st (.commonNeighbor G q) then some (.commonNeighbor G q) else none
+  match adjOpt with
+  | some act => some act
+  | none =>
+    (allGroups n).findSome? fun G =>
+      if checkActionB b st (.commonConflict G q) then some (.commonConflict G q) else none
 
 private def subsetsOfSizeApi {α : Type} : Nat → List α → List (List α)
   | 0, _ => [[]]
@@ -553,13 +567,24 @@ theorem explainExclude_sound {n : Nat} {b : Board n} {st : BoardState n} {q : Co
       | some a3 =>
         rw [h3] at h; injection h with hEq; subst hEq
         unfold findExcludeLv3 at h3
-        rw [List.findSome?_eq_some_iff] at h3
-        obtain ⟨_, G, _, _, hG, _⟩ := h3
-        split at hG
-        · rename_i hchk
-          injection hG with hEq; subst hEq
-          exact ⟨checkActionB_sound hchk, rfl⟩
-        · cases hG
+        dsimp only at h3
+        split at h3
+        · rename_i a3' h3a
+          injection h3 with hEq; subst hEq
+          rw [List.findSome?_eq_some_iff] at h3a
+          obtain ⟨_, G, _, _, hG, _⟩ := h3a
+          split at hG
+          · rename_i hchk
+            injection hG with hEq; subst hEq
+            exact ⟨checkActionB_sound hchk, rfl⟩
+          · cases hG
+        · rw [List.findSome?_eq_some_iff] at h3
+          obtain ⟨_, G, _, _, hG, _⟩ := h3
+          split at hG
+          · rename_i hchk
+            injection hG with hEq; subst hEq
+            exact ⟨checkActionB_sound hchk, rfl⟩
+          · cases hG
       | none =>
         rw [h3] at h
         cases h4 : findExcludeLv4 b st q with
@@ -678,6 +703,7 @@ private def actionTarget {n : Nat} : Action n → Coord n
   | .excludeConflict _ q => q
   | .groupContainment _ _ q => q
   | .commonNeighbor _ q => q
+  | .commonConflict _ q => q
   | .subsetExclusion _ _ _ q => q
   | .mixedHall _ _ _ q => q
 
@@ -686,6 +712,7 @@ private def actionDeps {n : Nat} (b : Board n) : Action n → List (Coord n)
   | .excludeConflict p _ => [p]
   | .groupContainment G₁ _ _ => groupCells b G₁
   | .commonNeighbor G _ => groupCells b G
+  | .commonConflict G _ => groupCells b G
   | .subsetExclusion Gs₁ _ _ _ => Gs₁.flatMap (groupCells b)
   | .mixedHall Gs₁ _ _ _ => Gs₁.flatMap (groupCells b)
 

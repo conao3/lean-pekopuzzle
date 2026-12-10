@@ -194,6 +194,14 @@ export function describeAction(
     };
   }
 
+  if (rule === 6) {
+    return {
+      level,
+      legend: h.legendExclude,
+      ...h.commonConflict(g1 ? groupName(g1) : undefined, targetLabel, targetCount),
+    };
+  }
+
   const s1 = h.joinList(act.groups1.map(groupName));
   const s2 = h.joinList(act.groups2.map(groupName));
   if (rule === 4) {

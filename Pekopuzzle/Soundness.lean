@@ -108,6 +108,12 @@ theorem step_sound {n : Nat} {b : Board n} {st₁ st₂ : BoardState n}
     have hpNotExcl : st₁ p.1 p.2 ≠ .excluded := fun hex => hcomp.2 p.1 p.2 hex hps
     have hpqAdj : isAdjacent p q := hadj p hpG hpNotExcl
     exact valid_no_conflict b sol hval hps hqs ⟨hpqAdj.1, Or.inr (Or.inr (Or.inr hpqAdj))⟩
+  | commonConflict G q hconf =>
+    apply compatible_setMark_excluded hcomp
+    intro hqs
+    obtain ⟨p, hpG, hps⟩ := group_exists_placed b sol hval G
+    have hpNotExcl : st₁ p.1 p.2 ≠ .excluded := fun hex => hcomp.2 p.1 p.2 hex hps
+    exact valid_no_conflict b sol hval hps hqs (hconf p hpG hpNotExcl)
   | subsetExclusion Gs₁ Gs₂ H₀ q hdisj hlen hsub hH₀ hqH₀ hqOut =>
     apply compatible_setMark_excluded hcomp
     intro hqs

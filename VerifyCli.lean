@@ -20,6 +20,8 @@ private def actionToJson {n : Nat} : Action n → String
     s!"\{\"level\":2,\"rule\":\"groupContainment\",\"g1\":{groupToJson G₁},\"g2\":{groupToJson G₂},\"target\":[{q.1.val},{q.2.val}]}"
   | .commonNeighbor G q =>
     s!"\{\"level\":3,\"rule\":\"commonNeighbor\",\"group\":{groupToJson G},\"target\":[{q.1.val},{q.2.val}]}"
+  | .commonConflict G q =>
+    s!"\{\"level\":3,\"rule\":\"commonConflict\",\"group\":{groupToJson G},\"target\":[{q.1.val},{q.2.val}]}"
   | .subsetExclusion Gs₁ Gs₂ H₀ q =>
     let s1 := String.intercalate "," (Gs₁.map groupToJson)
     let s2 := String.intercalate "," (Gs₂.map groupToJson)
