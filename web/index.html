@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#eef8ff" />
   <title>Find Pekora | Guess-Free Logic Puzzle</title>
   <meta name="description" content="A guess-free 9x9 logic puzzle formally proved in Lean 4. Place 1 Pekora per row, column, and color region with no touching." />
@@ -53,10 +53,10 @@
     </div>
 
     <div class="difficulty-tabs" role="tablist" aria-label="Difficulty">
-      <button class="diff-tab" data-diff="easy" role="tab">Easy</button>
-      <button class="diff-tab active" data-diff="normal" role="tab">Normal</button>
-      <button class="diff-tab" data-diff="hard" role="tab">Hard</button>
-      <button class="diff-tab diff-pekora" data-diff="pekora" role="tab">Pekora</button>
+      <button class="diff-tab" data-diff="easy" role="tab" aria-selected="false">Easy</button>
+      <button class="diff-tab active" data-diff="normal" role="tab" aria-selected="true">Normal</button>
+      <button class="diff-tab" data-diff="hard" role="tab" aria-selected="false">Hard</button>
+      <button class="diff-tab diff-pekora" data-diff="pekora" role="tab" aria-selected="false">Pekora</button>
     </div>
 
     <main class="board-card">
@@ -131,7 +131,7 @@
       </button>
       <button id="explainLastBtn" class="tool-btn explain-btn" title="Reverse-infer why your last move works (E)" disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.2 4.2" /><path d="M9.2 9.5a2 2 0 1 1 2.8 1.8c-.6.3-1 .7-1 1.4" /><path d="M11 15.2v.1" /></svg>
-        <span id="explainLastBtnLabel">Why Last</span>
+        <span id="explainLastBtnLabel">Explain Last</span>
       </button>
       <button id="newPuzzleBtn" class="tool-btn">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h14" /><path d="M13 6.500l5.5 5.5-5.5 5.5" /></svg>
@@ -152,7 +152,7 @@
       </div>
     </div>
 
-    <div id="status" class="message-banner playing">Preparing puzzle...</div>
+    <div id="status" class="message-banner playing" role="status" aria-live="polite">Preparing puzzle...</div>
 
     <footer class="footer-credit">
       <button id="aboutBtn" class="footer-link">About (Unofficial Fan-Made)</button>
@@ -160,14 +160,14 @@
         <a id="footerBlogLink" class="footer-link" href="https://s.conao3.com/blog/2026/968559" target="_blank" rel="noopener noreferrer">Blog</a>
         <a id="footerGithubLink" class="footer-link footer-github-badge" href="https://github.com/conao3/lean-pekopuzzle" target="_blank" rel="noopener noreferrer">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.5 1.5-4.5-2.5-6-3m12 6v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V22" /></svg>
-          <span id="footerGithubLabel">Verified in Lean 4</span>
+          <span id="footerGithubLabel">Lean 4 Proof / GitHub</span>
         </a>
         <button id="langToggleBtn" class="footer-link footer-lang-btn" type="button">JA / EN</button>
       </span>
     </footer>
   </div>
 
-  <div id="tutorialModal" class="modal-backdrop">
+  <div id="tutorialModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="tutorialTitle">
     <div class="modal-card">
       <div id="tutorialIcon" class="modal-hero"></div>
       <div id="tutorialTitle" class="modal-title">How to Play</div>
@@ -183,7 +183,7 @@
     </div>
   </div>
 
-  <div id="menuModal" class="modal-backdrop">
+  <div id="menuModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
     <div class="modal-card">
       <div id="menuTitle" class="modal-title">Menu</div>
       <button id="menuShareBtn" class="modal-btn modal-btn-icon">
@@ -203,7 +203,7 @@
     </div>
   </div>
 
-  <div id="aboutModal" class="modal-backdrop">
+  <div id="aboutModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
     <div class="modal-card">
       <div id="aboutIcon" class="modal-hero"></div>
       <div id="aboutTitle" class="modal-title">About This Game</div>
@@ -232,12 +232,12 @@
     </div>
   </div>
 
-  <div id="statsModal" class="modal-backdrop">
+  <div id="statsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="statsRankTitle">
     <div class="modal-card">
       <div id="statsIcon" class="modal-hero"></div>
       <div id="statsRankTitle" class="modal-title">Novice Nousagi</div>
       <div class="stats-total-row">
-        <span class="stats-total-num" id="statsTotalPoints">0 pt</span>
+        <span class="stats-total-num" id="statsTotalPoints">0pt</span>
         <span class="stats-next" id="statsNextRank"></span>
       </div>
       <div class="stats-progress-track">
@@ -262,7 +262,7 @@
     </div>
   </div>
 
-  <div id="logicGuideModal" class="modal-backdrop">
+  <div id="logicGuideModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
     <div class="modal-card guide-modal-card">
       <div id="guideTitle" class="modal-title">Logic Technique Guide</div>
       <p id="guideIntro" class="guide-intro">Each difficulty guarantees its maximum logic level appears at least once. Solving moves on your own earns points by level.</p>
@@ -333,7 +333,7 @@
           <p id="hallText" class="hall-text">Named after <strong>Hall's Marriage Theorem</strong> in mathematics: if k groups each need 1 spot and all their candidates lie within just k lines, those k lines are completely saturated and no other group can enter them. It solves tough boards cleanly without trial-and-error.</p>
           <a id="hallProofLink" class="hall-proof-link" href="https://github.com/conao3/lean-pekopuzzle/blob/master/Pekopuzzle/Soundness.lean" target="_blank" rel="noopener noreferrer">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.5 1.5-4.5-2.5-6-3m12 6v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V22" /></svg>
-            <span id="hallProofLinkLabel">Read the Lean 4 proof on GitHub</span>
+            <span id="hallProofLinkLabel">Inspect Lean 4 Proof (GitHub)</span>
           </a>
         </div>
       </section>
@@ -359,7 +359,7 @@
     </div>
   </div>
 
-  <div id="confirmModal" class="modal-backdrop">
+  <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
     <div class="modal-card">
       <div id="confirmTitle" class="modal-title">Start a new puzzle?</div>
       <p id="confirmText" class="howto-note">Your progress on this board will be reset. Total points are kept.</p>
@@ -368,7 +368,7 @@
     </div>
   </div>
 
-  <div id="proofModal" class="modal-backdrop">
+  <div id="proofModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="proofTitle">
     <div class="modal-card">
       <div id="proofTitle" class="modal-title">Proof Log</div>
       <div id="proofSummary" class="proof-summary"></div>
@@ -381,7 +381,7 @@
     </div>
   </div>
 
-  <div id="toast" class="toast" role="status" aria-live="polite" aria-hidden="true"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script type="module" src="/src/main.ts"></script>
 </body>

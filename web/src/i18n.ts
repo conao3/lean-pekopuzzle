@@ -144,7 +144,6 @@ export interface UiStrings {
   explainLastTitle: string;
   newPuzzleBtn: string;
   hintCloseBtn: string;
-  statusPreparing: string;
   statusPlaying: string;
   statusSweeping: string;
   statusCleared: string;
@@ -262,7 +261,6 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     explainLastTitle: "直前に開けた1手の論理根拠を逆推論 (E)",
     newPuzzleBtn: "新しい問題",
     hintCloseBtn: "閉じる",
-    statusPreparing: "問題を準備中…",
     statusPlaying: "タップで ×、ダブルタップでぺこら",
     statusSweeping: "✨ クリア！残りマスを集計中…",
     statusCleared: "🎉 クリア！ぺこらを全員見つけました！",
@@ -274,7 +272,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     footerGithub: "Lean 4 証明 / GitHub",
     aboutGithubLabel: "Lean 4 証明コードを見る (GitHub)",
     menuGithubLabel: "Lean 4 証明コードを見る (GitHub)",
-    hallProofLinkLabel: "Lean 4 での定式化と証明を見る (GitHub)",
+    hallProofLinkLabel: "Lean 4 の証明を見る (GitHub)",
     proofGithubLabel: "Lean 4 の証明を見る (GitHub)",
     blogUrl: "https://s.conao3.com/blog/2026/2ce74f",
     footerLangToggle: "English",
@@ -283,7 +281,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       {
         mark: "ルール",
         cls: "rule",
-        html: "どの行、列、色エリアにも、ぺこらは <strong>1人だけ</strong>。ぺこら同士は斜めも含めて <strong>隣り合いません</strong>。",
+        html: "どの段、筋、色エリアにも、ぺこらは <strong>1人だけ</strong>。ぺこら同士は斜めも含めて <strong>隣り合いません</strong>。",
       },
       {
         mark: "×",
@@ -318,7 +316,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     statsCleared: "クリア数",
     statsStreak: "連続クリア",
     statsBestStreak: "最高連続",
-    statsNextRank: (remain) => `次のランクまであと ${remain} pt`,
+    statsNextRank: (remain) => `次のランクまであと ${remain}pt`,
     statsMaxRank: "最高ランク達成！",
     statsLevelsTitle: "使った論理のレベル（タップで解説）",
     statsLvLabels: [
@@ -531,11 +529,10 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     ruleLine: "1 per row & col",
     ruleNoTouch: "No touching",
     hintBtn: "Hint",
-    explainLastBtn: "Why Last",
+    explainLastBtn: "Explain Last",
     explainLastTitle: "Reverse-infer why your last move works (E)",
     newPuzzleBtn: "New Puzzle",
     hintCloseBtn: "Close",
-    statusPreparing: "Preparing puzzle...",
     statusPlaying: "Tap for ×, double-tap for Pekora",
     statusSweeping: "✨ Cleared! Counting remaining cells...",
     statusCleared: "🎉 Cleared! You found every Pekora!",
@@ -544,10 +541,10 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     retryBtn: "Try Again",
     footerAbout: "About (Unofficial Fan-Made)",
     footerBlog: "Blog",
-    footerGithub: "Verified in Lean 4",
+    footerGithub: "Lean 4 Proof / GitHub",
     aboutGithubLabel: "Lean 4 Proofs & Code (GitHub)",
     menuGithubLabel: "Lean 4 Proofs & Code (GitHub)",
-    hallProofLinkLabel: "Read the Lean 4 proof on GitHub",
+    hallProofLinkLabel: "Inspect Lean 4 Proof (GitHub)",
     proofGithubLabel: "Inspect Lean 4 Proof (GitHub)",
     blogUrl: "https://s.conao3.com/blog/2026/968559",
     footerLangToggle: "日本語",
@@ -591,7 +588,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     statsCleared: "Cleared",
     statsStreak: "Streak",
     statsBestStreak: "Best",
-    statsNextRank: (remain) => `${remain} pt to next rank`,
+    statsNextRank: (remain) => `${remain}pt to next rank`,
     statsMaxRank: "Top rank achieved!",
     statsLevelsTitle: "Deduction Levels Used (tap for guide)",
     statsLvLabels: [
@@ -682,12 +679,12 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       "Grandmaster Pekora",
     ],
     moveLabels: {
-      exclude: { 2: "Locked!", 3: "Touching!", 4: "Hall's!!", 5: "Mixed Hall!!!" },
+      exclude: { 2: "Locked!", 3: "Touching!", 4: "Hall's Theorem!!", 5: "Mixed Hall!!!" },
       place: {
         1: "Forced!",
         2: "Lv2 Read!",
         3: "Lv3 Read!!",
-        4: "Hall Strike!!",
+        4: "Hall's Theorem Strike!!",
         5: "Mixed Hall Strike!!!",
       },
     },

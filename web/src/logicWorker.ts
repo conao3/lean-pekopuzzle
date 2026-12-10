@@ -2,8 +2,12 @@ import { Pekopuzzle } from "./_lean/Pekopuzzle/Api.ts";
 import {
   SIZE,
   explainPlayerMove,
+  findHumanHint,
+  loadSharedPuzzle,
+  type HumanHint,
   type LastPlayerMove,
   type MoveExplanation,
+  type VerifiedPuzzle,
 } from "./generator.ts";
 
 export type LogicWorkerRequest =
@@ -23,11 +27,26 @@ export type LogicWorkerRequest =
       flatRegions: number[];
       solutionCols: number[];
       move: LastPlayerMove;
+    }
+  | {
+      id: number;
+      kind: "hint";
+      regionGrid: number[][];
+      flatRegions: number[];
+      playerStateGrid: number[][];
+      solutionCols: number[];
+    }
+  | {
+      id: number;
+      kind: "loadShared";
+      code: string;
     };
 
 export type LogicWorkerResponse =
   | { id: number; kind: "classify"; level: number }
-  | { id: number; kind: "explain"; explanation: MoveExplanation };
+  | { id: number; kind: "explain"; explanation: MoveExplanation }
+  | { id: number; kind: "hint"; hint: HumanHint | null }
+  | { id: number; kind: "loadShared"; puzzle: VerifiedPuzzle | null };
 
 self.addEventListener("message", (e: MessageEvent<LogicWorkerRequest>) => {
   const req = e.data;
@@ -40,12 +59,31 @@ self.addEventListener("message", (e: MessageEvent<LogicWorkerRequest>) => {
     return;
   }
 
-  const explanation = explainPlayerMove(
-    req.regionGrid,
-    req.flatRegions,
-    req.solutionCols,
-    req.move,
-  );
-  const res: LogicWorkerResponse = { id: req.id, kind: "explain", explanation };
+  if (req.kind === "explain") {
+    const explanation = explainPlayerMove(
+      req.regionGrid,
+      req.flatRegions,
+      req.solutionCols,
+      req.move,
+    );
+    const res: LogicWorkerResponse = { id: req.id, kind: "explain", explanation };
+    self.postMessage(res);
+    return;
+  }
+
+  if (req.kind === "hint") {
+    const hint = findHumanHint(
+      req.regionGrid,
+      req.flatRegions,
+      req.playerStateGrid,
+      req.solutionCols,
+    );
+    const res: LogicWorkerResponse = { id: req.id, kind: "hint", hint };
+    self.postMessage(res);
+    return;
+  }
+
+  const puzzle = loadSharedPuzzle(req.code);
+  const res: LogicWorkerResponse = { id: req.id, kind: "loadShared", puzzle };
   self.postMessage(res);
 });

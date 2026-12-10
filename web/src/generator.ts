@@ -73,8 +73,6 @@ export function getRegionMeta(idx: number): RegionMeta | undefined {
   return COLOR_THEMES[activeColorTheme].regions[idx];
 }
 
-export const REGION_META: readonly RegionMeta[] = PASTEL_REGIONS;
-
 export const DIFFICULTY_CONFIG: Record<
   Difficulty,
   { minLevel: number; maxLevel: number }
@@ -651,19 +649,6 @@ export function awardFromLevel(lv: number, mark: 1 | 2, lang: Lang = "en"): Move
   if (lv === 4) return { level: 4, points: 60, label: labels.place[4] };
   if (lv === 5) return { level: 5, points: 100, label: labels.place[5] };
   return { level: 1, points: 5, label: labels.place[1] };
-}
-
-export function classifyPlayerMove(
-  flatRegions: number[],
-  prevStateGrid: number[][],
-  r: number,
-  c: number,
-  mark: 1 | 2,
-  lang: Lang = "en",
-): MoveAward {
-  const prevFlat = prevStateGrid.flat();
-  const lv = Number(Pekopuzzle.classifyMoveFlat(SIZE, flatRegions, prevFlat, r, c, mark));
-  return awardFromLevel(lv, mark, lang);
 }
 
 export const UNMARKED_CLEAR_CELL_POINTS = 10;

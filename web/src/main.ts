@@ -1,15 +1,12 @@
 import "./styles.css";
 import {
   SIZE,
-  COLOR_THEMES,
   getRegionMeta,
   setActiveColorTheme,
   UNKNOWN,
   PLACED,
   EXCLUDED,
   DIFFICULTY_CONFIG,
-  findHumanHint,
-  loadSharedPuzzle,
   awardFromLevel,
   computeClearBonus,
   UNMARKED_CLEAR_CELL_POINTS,
@@ -52,6 +49,7 @@ const puzzlePool = new PuzzlePool();
 const logicClient = new LogicWorkerClient();
 let loadSeq = 0;
 let puzzleRunSeq = 0;
+let hintSeq = 0;
 let explainSeq = 0;
 let isLoadingPuzzle = false;
 let isSharedArrival = false;
@@ -71,6 +69,7 @@ let clearSweepSeq = 0;
 let clearedAt = 0;
 let puzzleActiveMs = 0;
 let puzzleTimerStartedAt: number | null = null;
+let puzzleTimerHasStarted = false;
 let colorTheme: ColorTheme = loadColorTheme();
 let patternMode = loadPatternMode();
 let currentLang: Lang = detectInitialLang();
@@ -127,6 +126,7 @@ const hintPillEl = document.getElementById("hintPill") as HTMLSpanElement;
 const hintLegendEl = document.getElementById("hintLegend") as HTMLSpanElement;
 const hintChainListEl = document.getElementById("hintChainList") as HTMLOListElement;
 const hintApplyBtnEl = document.getElementById("hintApplyBtn") as HTMLButtonElement;
+const hintBtnEl = document.getElementById("hintBtn") as HTMLButtonElement;
 const explainLastBtnEl = document.getElementById("explainLastBtn") as HTMLButtonElement;
 const undoBtnEl = document.getElementById("undoBtn") as HTMLButtonElement;
 const scorePillBtnEl = document.getElementById("scorePillBtn") as HTMLButtonElement;
@@ -181,6 +181,7 @@ function undoLastMove(): void {
   lastMove = null;
   activeHint = null;
   activeExplanation = null;
+  hintSeq += 1;
   explainSeq += 1;
   undoBtnEl.disabled = undoStack.length === 0;
   render();
@@ -372,6 +373,15 @@ function applyLanguageUI(): void {
 function setLanguage(lang: Lang): void {
   currentLang = lang;
   saveLang(lang);
+  try {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("lang")) {
+      url.searchParams.set("lang", lang);
+      window.history.replaceState(null, "", url.toString());
+    }
+  } catch {
+    // Ignore history API restrictions
+  }
   applyLanguageUI();
 }
 
@@ -506,9 +516,18 @@ function formatSolveTime(ms: number): string {
   return hours > 0 ? `${hours}:${pad2(mins)}:${pad2(secs)}` : `${mins}:${pad2(secs)}`;
 }
 
-function startPuzzleTimer(): void {
+function resetPuzzleTimer(): void {
   puzzleActiveMs = 0;
-  puzzleTimerStartedAt = document.hidden ? null : performance.now();
+  puzzleTimerStartedAt = null;
+  puzzleTimerHasStarted = false;
+}
+
+function ensurePuzzleTimerStarted(): void {
+  if (puzzleTimerHasStarted || isCleared || gameOver || isLoadingPuzzle || !puzzle) return;
+  puzzleTimerHasStarted = true;
+  if (!document.hidden) {
+    puzzleTimerStartedAt = performance.now();
+  }
 }
 
 function pausePuzzleTimer(): void {
@@ -519,7 +538,14 @@ function pausePuzzleTimer(): void {
 }
 
 function resumePuzzleTimer(): void {
-  if (puzzleTimerStartedAt === null && puzzle && !isCleared && !gameOver && !isLoadingPuzzle) {
+  if (
+    puzzleTimerHasStarted &&
+    puzzleTimerStartedAt === null &&
+    puzzle &&
+    !isCleared &&
+    !gameOver &&
+    !isLoadingPuzzle
+  ) {
     puzzleTimerStartedAt = performance.now();
   }
 }
@@ -530,7 +556,7 @@ function getElapsedSolveMs(): number {
 }
 
 function getBoardShareUrl(p: VerifiedPuzzle): string {
-  const url = new URL(window.location.href);
+  const url = new URL(window.location.origin + window.location.pathname);
   url.searchParams.set("b", encodeBoardCode(p.flatRegions));
   return url.toString();
 }
@@ -552,11 +578,10 @@ function showToast(msg: string): void {
   }
   toastEl.textContent = msg;
   toastEl.classList.add("active");
-  toastEl.setAttribute("aria-hidden", "false");
   shareToastTimer = setTimeout(() => {
     shareToastTimer = null;
     toastEl.classList.remove("active");
-    toastEl.setAttribute("aria-hidden", "true");
+    toastEl.textContent = "";
   }, 2200);
 }
 
@@ -651,6 +676,7 @@ async function startNewPuzzle(diff: Difficulty = currentDifficulty): Promise<voi
   lastMove = null;
   activeHint = null;
   activeExplanation = null;
+  hintSeq += 1;
   explainSeq += 1;
 
   const needsWait = !puzzlePool.hasCached(diff);
@@ -673,7 +699,7 @@ async function startNewPuzzle(diff: Difficulty = currentDifficulty): Promise<voi
   puzzlePool.warmAll(diff);
 }
 
-function loadInitialPuzzle(): void {
+async function loadInitialPuzzle(): Promise<void> {
   let sharedParam: string | null = null;
   try {
     sharedParam = new URLSearchParams(window.location.search).get("b");
@@ -682,7 +708,17 @@ function loadInitialPuzzle(): void {
   }
 
   if (sharedParam) {
-    const shared = loadSharedPuzzle(sharedParam);
+    const seq = ++loadSeq;
+    isLoadingPuzzle = true;
+    loadingOverlayEl.classList.add("active");
+    statusEl.className = "message-banner playing";
+    statusEl.textContent = ui().loadingBoard;
+
+    const shared = await logicClient.loadShared(sharedParam);
+    if (seq !== loadSeq) return;
+
+    isLoadingPuzzle = false;
+    loadingOverlayEl.classList.remove("active");
     if (shared) {
       currentDifficulty = shared.difficulty;
       isSharedArrival = true;
@@ -759,7 +795,12 @@ function awardMovePoints(
       lastClearSummary.total += award.points;
     }
     saveProgress(progress);
-    updateScorePill(true);
+    if (!isSweepingClear) {
+      updateScorePill(true);
+      if (lastClearSummary) {
+        render();
+      }
+    }
 
     if (mark === 1 || award.level >= 2 || showFloatForLv1) {
       showFloatingPoints(r, c, award.points, award.label, award.level);
@@ -816,8 +857,9 @@ function triggerPuzzleClear(): void {
     }
   }
 
+  const clearedDiff = puzzle ? puzzle.difficulty : currentDifficulty;
   const startDisplayedPoints = progress.totalPoints;
-  const bonus = computeClearBonus(currentDifficulty, lives, hintsUsedInPuzzle, currentLang);
+  const bonus = computeClearBonus(clearedDiff, lives, hintsUsedInPuzzle, currentLang);
 
   // Persist final total immediately so points are never lost on navigation/reload
   puzzlePointsEarned += sweepPoints + bonus.total;
@@ -835,7 +877,7 @@ function triggerPuzzleClear(): void {
   lastClearSummary = {
     total: puzzlePointsEarned,
     sweepPoints,
-    difficulty: currentDifficulty,
+    difficulty: clearedDiff,
     lives,
     hintsUsed: hintsUsedInPuzzle,
     elapsedMs,
@@ -904,7 +946,7 @@ function openStatsModal(): void {
   const s = ui();
   const rank = getRankInfo(progress.totalPoints, currentLang);
   document.getElementById("statsRankTitle")!.textContent = rank.title;
-  document.getElementById("statsTotalPoints")!.textContent = `${progress.totalPoints} pt`;
+  document.getElementById("statsTotalPoints")!.textContent = `${progress.totalPoints}pt`;
   const nextEl = document.getElementById("statsNextRank")!;
   const barEl = document.getElementById("statsProgressBar") as HTMLDivElement;
   if (rank.nextPoints !== null) {
@@ -929,6 +971,7 @@ function openStatsModal(): void {
 
 function retryCurrentPuzzle(): void {
   puzzleRunSeq += 1;
+  hintSeq += 1;
   explainSeq += 1;
   logicClient.clearPendingClassifications();
   cancelClearSweep();
@@ -944,6 +987,7 @@ function retryCurrentPuzzle(): void {
   lastMove = null;
   activeHint = null;
   activeExplanation = null;
+  hintSeq += 1;
   explainSeq += 1;
   activeExplainStepIdx = 0;
   undoStack = [];
@@ -955,14 +999,16 @@ function retryCurrentPuzzle(): void {
   undoBtnEl.disabled = true;
   wrongFlashGrid = Array.from({ length: SIZE }, () => Array<boolean>(SIZE).fill(false));
   stateGrid = Array.from({ length: SIZE }, () => Array<number>(SIZE).fill(UNKNOWN));
-  startPuzzleTimer();
+  resetPuzzleTimer();
   updateScorePill(false);
   render();
 }
 
 function togglePekoraAt(r: number, c: number): void {
   if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
+  ensurePuzzleTimerStarted();
   isSharedArrival = false;
+  hintSeq += 1;
   explainSeq += 1;
   activeHint = null;
   activeExplanation = null;
@@ -1011,7 +1057,9 @@ function togglePekoraAt(r: number, c: number): void {
 function toggleExcludeAt(r: number, c: number): void {
   if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
   if (stateGrid[r][c] === PLACED) return;
+  ensurePuzzleTimerStarted();
   isSharedArrival = false;
+  hintSeq += 1;
   explainSeq += 1;
   activeHint = null;
   activeExplanation = null;
@@ -1064,7 +1112,9 @@ function handleTapCandidate(r: number, c: number): void {
 function beginMarkDrag(r: number, c: number, targetVal: number): void {
   if (gameOver || isCleared) return;
   if (stateGrid[r][c] === PLACED) return;
+  ensurePuzzleTimerStarted();
   isSharedArrival = false;
+  hintSeq += 1;
   explainSeq += 1;
   activeHint = null;
   activeExplanation = null;
@@ -1104,10 +1154,16 @@ function getCellFromPoint(clientX: number, clientY: number): { r: number; c: num
   return { r: Number(cellEl.dataset.r), c: Number(cellEl.dataset.c) };
 }
 
-function requestHint(): void {
+async function requestHint(): Promise<void> {
   if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
+  const reqSeq = ++hintSeq;
+  const runSeq = puzzleRunSeq;
   explainSeq += 1;
-  const hint = findHumanHint(puzzle.regionGrid, puzzle.flatRegions, stateGrid, puzzle.solutionCols);
+  const regionGrid = puzzle.regionGrid;
+  const flatRegions = puzzle.flatRegions;
+  const solutionCols = puzzle.solutionCols;
+  const hint = await logicClient.findHint(regionGrid, flatRegions, stateGrid, solutionCols);
+  if (reqSeq !== hintSeq || runSeq !== puzzleRunSeq || gameOver || isCleared) return;
   if (!hint) return;
   hintsUsedInPuzzle += 1;
   activeExplanation = null;
@@ -1133,6 +1189,9 @@ async function requestExplainLastMove(): Promise<void> {
 
 function applyActiveHint(): void {
   if (gameOver || isCleared) return;
+  ensurePuzzleTimerStarted();
+  isSharedArrival = false;
+  hintSeq += 1;
   if (activeExplanation && activeExplanation.kind === "mistakeX") {
     const { r, c } = activeExplanation.move;
     pushUndoSnapshot();
@@ -1226,7 +1285,9 @@ function requestRetryWithConfirm(): void {
 
 function updateDifficultyTabs(): void {
   document.querySelectorAll<HTMLButtonElement>(".diff-tab").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.diff === currentDifficulty);
+    const isActive = btn.dataset.diff === currentDifficulty;
+    btn.classList.toggle("active", isActive);
+    btn.setAttribute("aria-selected", String(isActive));
   });
 }
 
@@ -1241,7 +1302,7 @@ function openProofModal(): void {
   }
   summaryEl.innerHTML = "";
   const summaryText = document.createElement("div");
-  summaryText.textContent = ui().proofSummary(difficultyLabel(currentDifficulty), puzzle.trace.length);
+  summaryText.textContent = ui().proofSummary(difficultyLabel(puzzle.difficulty), puzzle.trace.length);
   summaryEl.appendChild(summaryText);
 
   const chipRow = document.createElement("div");
@@ -1381,7 +1442,10 @@ function render(): void {
   boardEl.classList.toggle("cleared-board", canTapNext);
   boardCardEl.classList.toggle("cleared-board", canTapNext);
   boardEl.classList.toggle("has-hint", Boolean(activeHint || activeExplanation));
-  explainLastBtnEl.disabled = !lastMove || isLoadingPuzzle || gameOver || isCleared;
+  const endedOrLoading = isLoadingPuzzle || gameOver || isCleared;
+  hintBtnEl.disabled = endedOrLoading;
+  undoBtnEl.disabled = undoStack.length === 0 || endedOrLoading;
+  explainLastBtnEl.disabled = !lastMove || endedOrLoading;
   boardEl.classList.toggle("theme-cud", colorTheme === "cud");
   boardEl.classList.toggle("pattern-mode", patternMode);
 
@@ -1652,17 +1716,22 @@ document.addEventListener("visibilitychange", () => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.key === "h" || e.key === "H") requestHint();
-  if (e.key === "e" || e.key === "E") void requestExplainLastMove();
-  if (e.key === "z" || e.key === "Z") undoLastMove();
   if (e.key === "Escape") {
     document.querySelectorAll(".modal-backdrop.open").forEach((el) => el.classList.remove("open"));
+    return;
   }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.querySelector(".modal-backdrop.open")) return;
+  if (e.key === "h" || e.key === "H") void requestHint();
+  if (e.key === "e" || e.key === "E") void requestExplainLastMove();
+  if (e.key === "z" || e.key === "Z") undoLastMove();
 });
 
 document.getElementById("retryBtn")!.onclick = () => requestRetryWithConfirm();
 document.getElementById("undoBtn")!.onclick = () => undoLastMove();
-document.getElementById("hintBtn")!.onclick = () => requestHint();
+hintBtnEl.onclick = () => {
+  void requestHint();
+};
 explainLastBtnEl.onclick = () => {
   void requestExplainLastMove();
 };
@@ -1811,7 +1880,7 @@ declare global {
       startNewPuzzle: (diff?: Difficulty) => Promise<void>;
       getShareUrl: () => string | null;
       shareCurrentPuzzle: (fromClearOverlay?: boolean) => Promise<void>;
-      requestHint: () => void;
+      requestHint: () => Promise<void>;
       requestExplainLastMove: () => Promise<void>;
       applyActiveHint: () => void;
       toggleExcludeAt: (r: number, c: number) => void;
@@ -1861,4 +1930,4 @@ setColorTheme(colorTheme);
 setPatternMode(patternMode);
 applyLanguageUI();
 updateScorePill(false);
-loadInitialPuzzle();
+void loadInitialPuzzle();
