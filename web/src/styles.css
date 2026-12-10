@@ -1686,8 +1686,8 @@ button {
 }
 
 .about-links {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
 }
 
@@ -1695,14 +1695,15 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 9px 10px;
+  gap: 7px;
+  padding: 10px 12px;
   border: 1px solid var(--border-soft);
-  border-radius: 12px;
+  border-radius: 14px;
   background: #f6faff;
   color: var(--accent-blue-deep);
-  font-size: 0.82rem;
+  font-size: 0.88rem;
   font-weight: 800;
+  white-space: nowrap;
   text-decoration: none;
   transition: transform 0.08s ease, background 0.15s ease;
 }
