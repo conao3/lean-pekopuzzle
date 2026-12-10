@@ -1553,12 +1553,7 @@ function render(): void {
       sub.textContent = s.clearBonusLine(lastClearSummary.total, parts);
       msgWrap.appendChild(sub);
     }
-    const btn = document.createElement("button");
-    btn.className = "next-stage-btn";
-    btn.textContent = s.nextPuzzleBtn;
-    btn.onclick = () => startNewPuzzle(currentDifficulty);
     statusEl.appendChild(msgWrap);
-    statusEl.appendChild(btn);
   } else if (gameOver) {
     statusEl.classList.add("gameover");
     const msg = document.createElement("span");

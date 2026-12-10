@@ -1203,11 +1203,6 @@ button {
   margin-left: auto;
 }
 
-.message-banner.clear .next-stage-btn {
-  background: var(--accent-carrot);
-  box-shadow: 0 2px 0 var(--accent-carrot-deep);
-}
-
 .banner-sub-btn {
   background: #ffffff;
   color: var(--ink);
