@@ -637,7 +637,7 @@ button {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 14px;
   pointer-events: none;
   opacity: 0;
   transform: scale(1.45);
@@ -650,9 +650,10 @@ button {
 }
 
 .clear-stamp-badge {
-  width: min(46%, 190px);
+  width: min(45%, 184px);
   aspect-ratio: 1 / 1;
   display: flex;
+  margin-bottom: 4px;
   transform: rotate(-7deg);
   filter: drop-shadow(0 10px 16px rgba(190, 80, 10, 0.3));
 }
@@ -668,7 +669,7 @@ button {
   gap: 7px;
   border: 1.5px solid #0369a1;
   border-radius: 999px;
-  padding: 8px 18px;
+  padding: 9px 20px;
   background: #0284c7;
   color: #ffffff;
   font-size: 0.84rem;
