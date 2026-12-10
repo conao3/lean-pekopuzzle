@@ -323,7 +323,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     statsLvLabels: [
       "Lv1 基本",
       "Lv2 絞り込み",
-      "Lv3 隣り合い",
+      "Lv3 共通干渉",
       "Lv4 Hall 理論",
       "Lv5 混合 Hall",
     ],
@@ -348,7 +348,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
           "ある色エリアの空きマスがすべて <strong>同じ段（または筋）</strong> にあるとき、その段のぺこらは必ずその色に入ります。よって同じ段の他色は × にできます。",
       },
       {
-        badge: "Lv3 隣り合い / 共通干渉",
+        badge: "Lv3 共通干渉",
         pts: "× +15pt / 先読み +30pt",
         descHtml:
           "ある色エリアの候補（○）の <strong>どれを選んでも干渉するマス</strong>（すべてに隣り合うマスや、段と筋の交点など）には置けません。そこに置くとそのエリアにぺこらが1人も置けなくなるため × です。",
@@ -408,7 +408,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       "証明王ぺこら",
     ],
     moveLabels: {
-      exclude: { 2: "絞り込み", 3: "隣り合い!", 4: "Hall 理論!!", 5: "混合 Hall!!!" },
+      exclude: { 2: "絞り込み", 3: "共通干渉!", 4: "Hall 理論!!", 5: "混合 Hall!!!" },
       place: {
         1: "確定!",
         2: "Lv2 先読み!",
@@ -600,7 +600,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     statsLvLabels: [
       "Lv1 Basic",
       "Lv2 Locked Line",
-      "Lv3 Touching",
+      "Lv3 Common Conflict",
       "Lv4 Hall's Theorem",
       "Lv5 Mixed Hall",
     ],
@@ -625,7 +625,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
           "When all open cells of a color region lie in <strong>the same row (or column)</strong>, that row's Pekora must be in that region. Mark × on all other colors in that row.",
       },
       {
-        badge: "Lv3 Touching / Conflict",
+        badge: "Lv3 Common Conflict",
         pts: "× +15pt / Read +30pt",
         descHtml:
           "Any cell that <strong>conflicts with every remaining candidate (○)</strong> of a group (by touching all of them, or via a mix of row, column, region, and touching) cannot hold Pekora, because placing there leaves that group with zero valid cells.",
@@ -685,7 +685,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       "Grandmaster Pekora",
     ],
     moveLabels: {
-      exclude: { 2: "Locked!", 3: "Touching!", 4: "Hall's Theorem!!", 5: "Mixed Hall!!!" },
+      exclude: { 2: "Locked!", 3: "Common Conflict!", 4: "Hall's Theorem!!", 5: "Mixed Hall!!!" },
       place: {
         1: "Forced!",
         2: "Lv2 Read!",
