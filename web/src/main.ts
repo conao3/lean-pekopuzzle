@@ -68,6 +68,8 @@ let sweepStartedAt = 0;
 let clearSweepTimer: ReturnType<typeof setTimeout> | null = null;
 let clearSweepSeq = 0;
 let clearedAt = 0;
+let puzzleActiveMs = 0;
+let puzzleTimerStartedAt: number | null = null;
 let colorTheme: ColorTheme = loadColorTheme();
 let patternMode = loadPatternMode();
 let currentLang: Lang = detectInitialLang();
@@ -88,6 +90,7 @@ let lastClearSummary: {
   difficulty: Difficulty;
   lives: number;
   hintsUsed: number;
+  elapsedMs: number;
 } | null = null;
 
 let pointerDownPos: { x: number; y: number } | null = null;
@@ -109,6 +112,7 @@ const countDisplayEl = document.getElementById("pekoraCountDisplay") as HTMLSpan
 const livesListEl = document.getElementById("livesList") as HTMLSpanElement;
 const clearOverlayEl = document.getElementById("clearStampOverlay") as HTMLDivElement;
 const clearStampBadgeEl = document.getElementById("clearStampBadge") as HTMLDivElement;
+const clearTimeValueEl = document.getElementById("clearTimeValue") as HTMLSpanElement;
 const clearActionsEl = document.getElementById("clearActions") as HTMLDivElement;
 const clearShareBtnEl = document.getElementById("clearShareBtn") as HTMLButtonElement;
 const clearShareIconEl = document.getElementById("clearShareIcon") as unknown as SVGSVGElement;
@@ -488,6 +492,38 @@ const SHARE_ICON_MARKUP =
   '<circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><line x1="8.6" y1="13.5" x2="15.4" y2="17.5" /><line x1="15.4" y1="6.5" x2="8.6" y2="10.5" />';
 const CHECK_ICON_MARKUP = '<polyline points="20 6 9 17 4 12" />';
 
+function formatSolveTime(ms: number): string {
+  const totalSec = Math.max(1, Math.round(ms / 1000));
+  const hours = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad2 = (n: number) => String(n).padStart(2, "0");
+  return hours > 0 ? `${hours}:${pad2(mins)}:${pad2(secs)}` : `${mins}:${pad2(secs)}`;
+}
+
+function startPuzzleTimer(): void {
+  puzzleActiveMs = 0;
+  puzzleTimerStartedAt = document.hidden ? null : performance.now();
+}
+
+function pausePuzzleTimer(): void {
+  if (puzzleTimerStartedAt !== null) {
+    puzzleActiveMs += Math.max(0, performance.now() - puzzleTimerStartedAt);
+    puzzleTimerStartedAt = null;
+  }
+}
+
+function resumePuzzleTimer(): void {
+  if (puzzleTimerStartedAt === null && puzzle && !isCleared && !gameOver && !isLoadingPuzzle) {
+    puzzleTimerStartedAt = performance.now();
+  }
+}
+
+function getElapsedSolveMs(): number {
+  const running = puzzleTimerStartedAt !== null ? Math.max(0, performance.now() - puzzleTimerStartedAt) : 0;
+  return Math.max(0, Math.round(puzzleActiveMs + running));
+}
+
 function getBoardShareUrl(p: VerifiedPuzzle): string {
   const url = new URL(window.location.href);
   url.searchParams.set("b", encodeBoardCode(p.flatRegions));
@@ -562,9 +598,17 @@ async function shareCurrentPuzzle(fromClearOverlay = false): Promise<void> {
   const isCoarsePointer = Boolean(window.matchMedia?.("(pointer: coarse)").matches);
   if (isCoarsePointer && typeof navigator.share === "function") {
     try {
+      const text =
+        isCleared && lastClearSummary
+          ? s.shareClearedText(
+              difficultyLabel(puzzle.difficulty),
+              puzzle.maxLevelUsed,
+              formatSolveTime(lastClearSummary.elapsedMs),
+            )
+          : s.shareText(difficultyLabel(puzzle.difficulty), puzzle.maxLevelUsed);
       await navigator.share({
         title: s.headerTitle,
-        text: s.shareText(difficultyLabel(puzzle.difficulty), puzzle.maxLevelUsed),
+        text,
         url,
       });
       return;
@@ -744,7 +788,9 @@ function finishClearSweepNow(): void {
 
 function triggerPuzzleClear(): void {
   cancelClearSweep();
+  pausePuzzleTimer();
   isCleared = true;
+  const elapsedMs = getElapsedSolveMs();
 
   // Collect all unmarked cells from top-left to bottom-right
   const sweepCells: { r: number; c: number; awardPoint: boolean }[] = [];
@@ -787,6 +833,7 @@ function triggerPuzzleClear(): void {
     difficulty: currentDifficulty,
     lives,
     hintsUsed: hintsUsedInPuzzle,
+    elapsedMs,
   };
 
   if (sweepCells.length === 0) {
@@ -903,6 +950,7 @@ function retryCurrentPuzzle(): void {
   undoBtnEl.disabled = true;
   wrongFlashGrid = Array.from({ length: SIZE }, () => Array<boolean>(SIZE).fill(false));
   stateGrid = Array.from({ length: SIZE }, () => Array<number>(SIZE).fill(UNKNOWN));
+  startPuzzleTimer();
   updateScorePill(false);
   render();
 }
@@ -946,6 +994,7 @@ function togglePekoraAt(r: number, c: number): void {
     }, 360);
     if (lives <= 0) {
       gameOver = true;
+      pausePuzzleTimer();
       lastMistakeCell = { r, c };
       progress.streak = 0;
       saveProgress(progress);
@@ -1390,6 +1439,9 @@ function render(): void {
   const clearOverlayVisible = isCleared && !isSweepingClear;
   clearOverlayEl.classList.toggle("active", clearOverlayVisible);
   clearOverlayEl.setAttribute("aria-hidden", String(!clearOverlayVisible));
+  if (lastClearSummary) {
+    clearTimeValueEl.textContent = formatSolveTime(lastClearSummary.elapsedMs);
+  }
 
   const sharedChipVisible = isSharedArrival && !isCleared && !gameOver && !isLoadingPuzzle;
   sharedChipEl.classList.toggle("active", sharedChipVisible);
@@ -1473,9 +1525,18 @@ function render(): void {
   } else if (isCleared) {
     statusEl.classList.add("clear");
     const msgWrap = document.createElement("div");
+    const headRow = document.createElement("div");
+    headRow.className = "clear-status-head";
     const msg = document.createElement("span");
     msg.textContent = s.statusCleared;
-    msgWrap.appendChild(msg);
+    headRow.appendChild(msg);
+    if (lastClearSummary) {
+      const timeBadge = document.createElement("span");
+      timeBadge.className = "clear-time-inline";
+      timeBadge.textContent = s.clearTimeLabel(formatSolveTime(lastClearSummary.elapsedMs));
+      headRow.appendChild(timeBadge);
+    }
+    msgWrap.appendChild(headRow);
     if (lastClearSummary) {
       const bonus = computeClearBonus(
         lastClearSummary.difficulty,
@@ -1591,6 +1652,13 @@ boardCardEl.addEventListener("click", (e) => {
 
 document.addEventListener("pointerup", finishPointerInteraction);
 document.addEventListener("pointercancel", finishPointerInteraction);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    pausePuzzleTimer();
+  } else {
+    resumePuzzleTimer();
+  }
+});
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "h" || e.key === "H") requestHint();
@@ -1727,6 +1795,7 @@ declare global {
         gameOver: boolean;
         isCleared: boolean;
         isSweepingClear: boolean;
+        elapsedMs: number;
         placedCount: number;
         hasHint: boolean;
         hasExplanation: boolean;
@@ -1761,6 +1830,7 @@ window.__pekopuzzle = {
     gameOver,
     isCleared,
     isSweepingClear,
+    elapsedMs: lastClearSummary ? lastClearSummary.elapsedMs : getElapsedSolveMs(),
     placedCount: countPlaced(),
     hasHint: Boolean(activeHint),
     hasExplanation: Boolean(activeExplanation),

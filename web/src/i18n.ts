@@ -131,6 +131,8 @@ export interface UiStrings {
   shareCopyFailedToast: string;
   shareInvalidToast: string;
   shareText: (diffLabel: string, level: number) => string;
+  shareClearedText: (diffLabel: string, level: number, timeStr: string) => string;
+  clearTimeLabel: (timeStr: string) => string;
   statusSharedPuzzle: (diffLabel: string, level: number) => string;
   loadingBoard: string;
   loadingDiff: (label: string) => string;
@@ -246,6 +248,9 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     shareCopyFailedToast: "コピーに失敗しました",
     shareInvalidToast: "共有リンクを読み込めませんでした",
     shareText: (diffLabel, level) => `ぺこらを探せ (${diffLabel} Lv${level}) に挑戦しよう！`,
+    shareClearedText: (diffLabel, level, timeStr) =>
+      `ぺこらを探せ (${diffLabel} Lv${level}) を ${timeStr} でクリアしました！同じ問題に挑戦しよう！`,
+    clearTimeLabel: (timeStr) => `タイム ${timeStr}`,
     statusSharedPuzzle: (diffLabel, level) => `共有された問題 (${diffLabel} Lv${level})`,
     loadingBoard: "問題を用意しています…",
     loadingDiff: (label) => `${label}の問題を用意しています…`,
@@ -516,6 +521,9 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     shareCopyFailedToast: "Could not copy link",
     shareInvalidToast: "Could not load shared puzzle link",
     shareText: (diffLabel, level) => `Try this Find Pekora puzzle (${diffLabel} Lv${level})!`,
+    shareClearedText: (diffLabel, level, timeStr) =>
+      `Cleared Find Pekora (${diffLabel} Lv${level}) in ${timeStr}! Try this same puzzle!`,
+    clearTimeLabel: (timeStr) => `Time ${timeStr}`,
     statusSharedPuzzle: (diffLabel, level) => `Shared puzzle (${diffLabel} Lv${level})`,
     loadingBoard: "Preparing puzzle...",
     loadingDiff: (label) => `Preparing ${label} puzzle...`,

@@ -682,8 +682,16 @@ button {
   transition-delay: 0s;
 }
 
+.clear-stamp-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
 .clear-stamp-badge {
-  width: min(46%, 184px);
+  width: min(44%, 174px);
   aspect-ratio: 1 / 1;
   display: flex;
   margin: 0;
@@ -694,6 +702,32 @@ button {
 
 .clear-stamp-overlay.active .clear-stamp-badge {
   transform: rotate(-7deg) scale(1);
+}
+
+.clear-time-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 13px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1.5px solid #f7c98b;
+  color: #9a4f00;
+  font-size: 0.84rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 3px 10px rgba(190, 80, 10, 0.14);
+}
+
+.clear-time-chip svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
 }
 
 .clear-actions {
@@ -1398,6 +1432,26 @@ button {
   line-height: 1.55;
   color: var(--text-sub);
   text-align: center;
+}
+
+.clear-status-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.clear-time-inline {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid #f2c98a;
+  color: #9a4f00;
+  font-size: 0.74rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
 }
 
 .clear-bonus-line {
