@@ -55,6 +55,7 @@ let puzzleRunSeq = 0;
 let explainSeq = 0;
 let isLoadingPuzzle = false;
 let isSharedArrival = false;
+let logicGuideReturnTarget: "stats" | "tutorial" = "stats";
 let shareToastTimer: ReturnType<typeof setTimeout> | null = null;
 let clearShareResetTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingConfirmAction: (() => void) | null = null;
@@ -289,6 +290,7 @@ function applyLanguageUI(): void {
       .join("");
   }
   setText("tutorialNote", s.tutorialNote);
+  setText("tutorialLogicGuideBtn", s.openLogicGuideBtn);
   setText("closeTutorialBtn", s.tutorialStartBtn);
 
   // Menu modal
@@ -342,7 +344,10 @@ function applyLanguageUI(): void {
   setText("hallTitle", s.hallTitle);
   setHtml("hallText", s.hallTextHtml);
   setText("hallProofLinkLabel", s.hallProofLinkLabel);
-  setText("logicGuideBackBtn", s.guideBackBtn);
+  setText(
+    "logicGuideBackBtn",
+    logicGuideReturnTarget === "tutorial" ? s.guideBackTutorialBtn : s.guideBackBtn,
+  );
   setText("logicGuideCloseBtn", s.closeBtn);
 
   // Confirm & Proof modal static labels
@@ -1685,8 +1690,12 @@ const statsModal = document.getElementById("statsModal") as HTMLDivElement;
 const confirmModal = document.getElementById("confirmModal") as HTMLDivElement;
 const logicGuideModal = document.getElementById("logicGuideModal") as HTMLDivElement;
 
-function openLogicGuide(focusLv?: number): void {
+function openLogicGuide(focusLv?: number, from: "stats" | "tutorial" = "stats"): void {
+  logicGuideReturnTarget = from;
   statsModal.classList.remove("open");
+  tutorialModal.classList.remove("open");
+  document.getElementById("logicGuideBackBtn")!.textContent =
+    from === "tutorial" ? ui().guideBackTutorialBtn : ui().guideBackBtn;
   logicGuideModal.classList.add("open");
   const card = logicGuideModal.querySelector<HTMLElement>(".modal-card");
   if (card) card.scrollTop = 0;
@@ -1696,10 +1705,16 @@ function openLogicGuide(focusLv?: number): void {
   }
 }
 
-document.getElementById("openLogicGuideBtn")!.onclick = () => openLogicGuide();
+document.getElementById("openLogicGuideBtn")!.onclick = () => openLogicGuide(undefined, "stats");
+document.getElementById("tutorialLogicGuideBtn")!.onclick = () =>
+  openLogicGuide(undefined, "tutorial");
 document.getElementById("logicGuideBackBtn")!.onclick = () => {
   logicGuideModal.classList.remove("open");
-  openStatsModal();
+  if (logicGuideReturnTarget === "tutorial") {
+    tutorialModal.classList.add("open");
+  } else {
+    openStatsModal();
+  }
 };
 document.getElementById("logicGuideCloseBtn")!.onclick = () =>
   logicGuideModal.classList.remove("open");

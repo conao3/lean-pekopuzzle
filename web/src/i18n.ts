@@ -194,6 +194,7 @@ export interface UiStrings {
   hallTitle: string;
   hallTextHtml: string;
   guideBackBtn: string;
+  guideBackTutorialBtn: string;
   confirmDefaultText: string;
   confirmSwitchTitle: (label: string) => string;
   confirmSwitchOk: string;
@@ -370,6 +371,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     hallTextHtml:
       "数学の <strong>ホールの結婚定理（Hall's Marriage Theorem）</strong> に由来する考え方です。「k 個のグループに 1 人ずつ選ぶとき、もし全員の候補が k 個の枠に収まっていたら、その k 枠は完全に埋まり他のグループは入れない」という鳩の巣の原理の応用で、パズルで仮定法なしに難問を解く切り札になります。",
     guideBackBtn: "論理ポイントへ戻る",
+    guideBackTutorialBtn: "遊び方へ戻る",
     confirmDefaultText: "途中の盤面はリセットされます。累計ポイントはそのまま残ります。",
     confirmSwitchTitle: (label) => `「${label}」に変えますか？`,
     confirmSwitchOk: "変える",
@@ -642,6 +644,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     hallTextHtml:
       "Named after <strong>Hall's Marriage Theorem</strong> in mathematics: if k groups each need 1 spot and all their candidates lie within just k lines, those k lines are completely saturated and no other group can enter them. It solves tough boards cleanly without trial-and-error.",
     guideBackBtn: "Back to Logic Points",
+    guideBackTutorialBtn: "Back to How to Play",
     confirmDefaultText: "Your progress on this board will be reset. Total points are kept.",
     confirmSwitchTitle: (label) => `Switch to ${label}?`,
     confirmSwitchOk: "Switch",
