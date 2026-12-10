@@ -1,8 +1,27 @@
-# lean-pekopuzzle
+<p align="center">
+  <img src="docs/assets/banner.png" alt="pekopuzzle: 1-Star Star Battle logic puzzles with Lean 4 soundness and uniqueness proofs" width="880">
+</p>
 
-[![Live Demo](https://img.shields.io/badge/demo-pekopuzzle.conao3.com-3f8fe0)](https://pekopuzzle.conao3.com)
-[![Lean 4](https://img.shields.io/badge/Lean-v4.35.0-5b6f86)](https://lean-lang.org/)
-[![License](https://img.shields.io/badge/license-Apache--2.0-4caf50)](LICENSE)
+<p align="center"><strong>1-Star Star Battle logic puzzles with Lean 4 soundness and uniqueness proofs</strong></p>
+
+<p align="center">
+  <a href="https://pekopuzzle.conao3.com"><img src="https://img.shields.io/badge/demo-pekopuzzle.conao3.com-3f8fe0" alt="Live Demo"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/lean-pekopuzzle" alt="License: Apache-2.0"></a>
+  <a href="lean-toolchain"><img src="https://img.shields.io/badge/Lean-v4.35.0-blue" alt="Lean v4.35.0"></a>
+  <a href="https://github.com/conao3/lean-pekopuzzle/stargazers"><img src="https://img.shields.io/github/stars/conao3/lean-pekopuzzle?style=flat" alt="GitHub stars"></a>
+</p>
+
+<p align="center">
+  <a href="#problem">Problem</a> |
+  <a href="#quick-start">Quick Start</a> |
+  <a href="#before--after">Before / After</a> |
+  <a href="#web-demo">Web Demo</a> |
+  <a href="#formal-verification-in-lean-4">Formal Verification</a> |
+  <a href="#repository-structure">Structure</a> |
+  <a href="#license">License</a>
+</p>
+
+# pekopuzzle
 
 A Mathlib-free Lean 4 deduction engine for 1-Star Star Battle (LinkedIn Queens) puzzles that formally eliminates ambiguous guessing boards and unsound solver rules, compiled directly to browser TypeScript with [leanfran](https://github.com/conao3/lean-leanfran) and deployed as a 9x9 web puzzle at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com).
 
