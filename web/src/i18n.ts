@@ -325,7 +325,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       "Lv1 基本",
       "Lv2 絞り込み",
       "Lv3 隣り合い",
-      "Lv4 Hall",
+      "Lv4 Hall 理論",
       "Lv5 混合 Hall",
     ],
     statsLvCount: (n) => `${n}回`,
@@ -355,7 +355,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
           "ある色エリアの候補（○）の <strong>どれを選んでも隣り合うマス</strong> には置けません。そこに置くとそのエリアにぺこらが1人も置けなくなるため × です。",
       },
       {
-        badge: "Lv4 組み合わせ（Hall 理論）",
+        badge: "Lv4 Hall 理論",
         pts: "× +40pt / 一撃 +60pt",
         descHtml:
           "<strong>2つの色エリア</strong> の候補が <strong>2つの段</strong> だけに収まっているとき、その2人で2段が満員になります。よって同じ2段の他色はまとめて × にできます（3色×3段なども同様）。",
@@ -467,7 +467,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
         applyLabel: count > 1 ? `${count}マスに × を付ける` : "× を付ける",
       }),
       hallGroup: (s1, s2, groupCount, target, targetCount) => ({
-        tag: "組み合わせ",
+        tag: "Hall 理論",
         message: `${s1}のぺこら${groupCount}人（青枠）は、すべて${s2}の中に入ります。それで満員になるため、他色の${target}には置けません。`,
         applyLabel: targetCount > 1 ? `${targetCount}マスに × を付ける` : "× を付ける",
       }),
@@ -598,7 +598,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       "Lv1 Basic",
       "Lv2 Locked Line",
       "Lv3 Touching",
-      "Lv4 Hall Group",
+      "Lv4 Hall's Theorem",
       "Lv5 Mixed Hall",
     ],
     statsLvCount: (n) => `${n}`,
@@ -628,7 +628,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
           "Any cell that <strong>touches every remaining candidate (○)</strong> of a color region cannot hold Pekora, because placing there would leave that region with zero valid cells.",
       },
       {
-        badge: "Lv4 Combined (Hall's Theorem)",
+        badge: "Lv4 Hall's Theorem",
         pts: "× +40pt / Strike +60pt",
         descHtml:
           "When <strong>2 color regions</strong> fit inside just <strong>2 rows</strong>, those 2 regions fill both rows completely. Mark × on all other colors in those 2 rows (and likewise for 3x3 or larger).",
@@ -747,7 +747,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
         applyLabel: count > 1 ? `Mark ${count} ×` : "Mark ×",
       }),
       hallGroup: (s1, s2, groupCount, target, targetCount) => ({
-        tag: "Hall Group",
+        tag: "Hall's Theorem",
         message: `All ${groupCount} Pekoras from ${s1} (blue) must fit inside ${s2}, filling them completely so ${target} must be ×.`,
         applyLabel: targetCount > 1 ? `Mark ${targetCount} ×` : "Mark ×",
       }),
