@@ -1525,18 +1525,9 @@ function render(): void {
   } else if (isCleared) {
     statusEl.classList.add("clear");
     const msgWrap = document.createElement("div");
-    const headRow = document.createElement("div");
-    headRow.className = "clear-status-head";
     const msg = document.createElement("span");
     msg.textContent = s.statusCleared;
-    headRow.appendChild(msg);
-    if (lastClearSummary) {
-      const timeBadge = document.createElement("span");
-      timeBadge.className = "clear-time-inline";
-      timeBadge.textContent = s.clearTimeLabel(formatSolveTime(lastClearSummary.elapsedMs));
-      headRow.appendChild(timeBadge);
-    }
-    msgWrap.appendChild(headRow);
+    msgWrap.appendChild(msg);
     if (lastClearSummary) {
       const bonus = computeClearBonus(
         lastClearSummary.difficulty,

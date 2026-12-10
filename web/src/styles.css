@@ -1429,26 +1429,6 @@ button {
   text-align: center;
 }
 
-.clear-status-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.clear-time-inline {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.82);
-  border: 1px solid #f2c98a;
-  color: #9a4f00;
-  font-size: 0.74rem;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-}
-
 .clear-bonus-line {
   display: block;
   font-size: 0.76rem;
