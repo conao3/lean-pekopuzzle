@@ -246,8 +246,8 @@ button {
 
 .difficulty-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
   background: #d9e9f7;
   border-radius: 999px;
   padding: 4px;
@@ -258,11 +258,14 @@ button {
   background: transparent;
   color: var(--text-sub);
   border-radius: 999px;
-  padding: 7px 2px;
-  font-size: 0.82rem;
+  padding: 7px 1px;
+  font-size: 0.8rem;
   font-weight: 800;
+  letter-spacing: -0.01em;
   cursor: pointer;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
   transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -270,6 +273,16 @@ button {
   background: #ffffff;
   color: var(--accent-blue-deep);
   box-shadow: 0 2px 6px rgba(47, 88, 130, 0.14);
+}
+
+.diff-tab.diff-peko {
+  color: #17876a;
+}
+
+.diff-tab.diff-peko.active {
+  background: linear-gradient(135deg, #1fa37f, #2fb8a4);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(24, 140, 112, 0.26);
 }
 
 .diff-tab.diff-pekora {
@@ -610,6 +623,16 @@ button {
 
 .x-layer.wave-pop {
   animation: xWavePop 0.24s cubic-bezier(0.22, 1.45, 0.36, 1);
+}
+
+.x-layer.wave-echo {
+  animation: xWaveEcho 0.26s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+@keyframes xWaveEcho {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.16); }
+  100% { transform: scale(1); }
 }
 
 @keyframes xSweepPop {

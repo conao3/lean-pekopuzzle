@@ -221,7 +221,7 @@ export interface UiStrings {
   clearBonusLine: (total: number, parts: string[]) => string;
   remainingCellsPart: (pts: number) => string;
   themeLabels: { pastel: string; cud: string };
-  difficultyLabels: { easy: string; normal: string; hard: string; pekora: string };
+  difficultyLabels: { peko: string; easy: string; normal: string; hard: string; pekora: string };
   regionNames: { pastel: readonly string[]; cud: readonly string[] };
   rankTitles: readonly string[];
   moveLabels: {
@@ -409,6 +409,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       cud: "色覚サポート（CUD）",
     },
     difficultyLabels: {
+      peko: "ぺこ",
       easy: "簡単",
       normal: "普通",
       hard: "難しい",
@@ -693,6 +694,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       cud: "Colorblind-Safe (CUD)",
     },
     difficultyLabels: {
+      peko: "Peko",
       easy: "Easy",
       normal: "Normal",
       hard: "Hard",

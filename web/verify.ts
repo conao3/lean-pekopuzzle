@@ -16,7 +16,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..");
 const leanBin = path.join(repoRoot, ".lake", "build", "bin", "pekopuzzle-verify");
 
-const DIFFS: readonly Difficulty[] = ["easy", "normal", "hard", "pekora"];
+const DIFFS: readonly Difficulty[] = ["peko", "easy", "normal", "hard", "pekora"];
 const PER_DIFF = 5;
 const cases: { diff: Difficulty; maxLevel: number; puzzle: ReturnType<typeof generateVerifiedPuzzle> }[] = [];
 

@@ -16,7 +16,7 @@ export const UNKNOWN = 0;
 export const PLACED = 1;
 export const EXCLUDED = 2;
 
-export type Difficulty = "easy" | "normal" | "hard" | "pekora";
+export type Difficulty = "peko" | "easy" | "normal" | "hard" | "pekora";
 
 export interface RegionMeta {
   id: number;
@@ -77,6 +77,7 @@ export const DIFFICULTY_CONFIG: Record<
   Difficulty,
   { minLevel: number; maxLevel: number }
 > = {
+  peko: { minLevel: 1, maxLevel: 1 },
   easy: { minLevel: 2, maxLevel: 2 },
   normal: { minLevel: 3, maxLevel: 3 },
   hard: { minLevel: 4, maxLevel: 4 },
@@ -329,16 +330,29 @@ function generateValidSolution(n = SIZE): number[] {
   return posByRow;
 }
 
+type RegionProfile = "peko" | "standard" | "compact";
+
+// Region size caps per profile. The "peko" profile seeds one or two single-cell
+// regions so an empty board always offers a Lv1 forced single to start from.
+const REGION_CAPS: Record<RegionProfile, readonly (readonly number[])[]> = {
+  peko: [
+    [1, 1, 2, 3, 5, 8, 12, 20, 29],
+    [1, 2, 2, 3, 5, 8, 13, 18, 29],
+  ],
+  standard: [[2, 3, 4, 6, 8, 10, 12, 15, 21]],
+  compact: [[4, 5, 6, 7, 9, 10, 12, 13, 15]],
+};
+
 function generateConnectedRegions(
   n: number,
   solCols: number[],
-  compact = false,
+  profile: RegionProfile = "standard",
 ): number[][] {
+  const compact = profile === "compact";
   const grid = Array.from({ length: n }, () => Array<number>(n).fill(-1));
   const regOrder = shuffle([...Array(n).keys()]);
-  const caps = shuffle(
-    compact ? [4, 5, 6, 7, 9, 10, 12, 13, 15] : [2, 3, 4, 6, 8, 10, 12, 15, 21],
-  );
+  const capSets = REGION_CAPS[profile];
+  const caps = shuffle([...capSets[Math.floor(Math.random() * capSets.length)]]);
   const counts = Array<number>(n).fill(1);
   const targetCap = Array<number>(n).fill(9);
 
@@ -358,7 +372,9 @@ function generateConnectedRegions(
   let unassigned = n * n - n;
   while (unassigned > 0) {
     const active = shuffle(regOrder.filter((reg) => counts[reg] < targetCap[reg]));
-    const pool = active.length > 0 ? active : shuffle(regOrder);
+    // Once every cap is reached, keep single-cell starter regions intact.
+    const pool =
+      active.length > 0 ? active : shuffle(regOrder.filter((reg) => targetCap[reg] > 1));
     let progressed = false;
 
     for (const reg of pool) {
@@ -399,15 +415,27 @@ function generateConnectedRegions(
       for (let r = 0; r < n; r++) {
         for (let c = 0; c < n; c++) {
           if (grid[r][c] !== -1) continue;
+          // Prefer growing regions whose cap exceeds 1 so single-cell starter
+          // regions are not absorbed; fall back to any assigned neighbor.
+          let fallback = -1;
+          let chosen = -1;
           for (const [dr, dc] of shuffle(dirs)) {
             const nr = r + dr;
             const nc = c + dc;
             if (nr >= 0 && nr < n && nc >= 0 && nc < n && grid[nr][nc] !== -1) {
-              grid[r][c] = grid[nr][nc];
-              counts[grid[nr][nc]]++;
-              unassigned--;
-              break;
+              const reg = grid[nr][nc];
+              if (targetCap[reg] > 1) {
+                chosen = reg;
+                break;
+              }
+              if (fallback < 0) fallback = reg;
             }
+          }
+          if (chosen < 0) chosen = fallback;
+          if (chosen >= 0) {
+            grid[r][c] = chosen;
+            counts[chosen]++;
+            unassigned--;
           }
         }
       }
@@ -664,7 +692,15 @@ export function computeClearBonus(
   clearStyle: ClearStyle = "normal",
 ): { total: number; parts: string[] } {
   const base =
-    difficulty === "pekora" ? 100 : difficulty === "hard" ? 50 : difficulty === "normal" ? 25 : 10;
+    difficulty === "pekora"
+      ? 100
+      : difficulty === "hard"
+        ? 50
+        : difficulty === "normal"
+          ? 25
+          : difficulty === "easy"
+            ? 10
+            : 5;
   const bonus = UI_STRINGS[lang].clearBonus;
   let total = base;
   const parts = [bonus.base(base)];
@@ -1099,14 +1135,19 @@ function fastSolvableUpTo(regionGrid: number[][], maxLevel: number): boolean {
 }
 
 // Always returns a Lean-verified board whose maximum required deduction level
-// strictly matches the difficulty tier (easy=Lv2, normal=Lv3, hard=Lv4, pekora=Lv5).
+// strictly matches the difficulty tier (peko=Lv1, easy=Lv2, normal=Lv3, hard=Lv4, pekora=Lv5).
 export function generateVerifiedPuzzle(difficulty: Difficulty = "normal"): VerifiedPuzzle {
   const cfg = DIFFICULTY_CONFIG[difficulty] ?? DIFFICULTY_CONFIG.normal;
-  const preferCompact = difficulty === "hard" || difficulty === "pekora";
+  const profile: RegionProfile =
+    difficulty === "peko"
+      ? "peko"
+      : difficulty === "hard" || difficulty === "pekora"
+        ? "compact"
+        : "standard";
 
   while (true) {
     const solCols = generateValidSolution(SIZE);
-    const regionGrid = generateConnectedRegions(SIZE, solCols, preferCompact);
+    const regionGrid = generateConnectedRegions(SIZE, solCols, profile);
     if (!repairTowardUnique(regionGrid, solCols)) continue;
 
     if (cfg.minLevel > 1 && fastSolvableUpTo(regionGrid, cfg.minLevel - 1)) continue;
@@ -1131,7 +1172,8 @@ export function generateVerifiedPuzzle(difficulty: Difficulty = "normal"): Verif
 }
 
 export function difficultyFromMaxLevel(maxLevelUsed: number): Difficulty {
-  if (maxLevelUsed <= 2) return "easy";
+  if (maxLevelUsed <= 1) return "peko";
+  if (maxLevelUsed === 2) return "easy";
   if (maxLevelUsed === 3) return "normal";
   if (maxLevelUsed === 4) return "hard";
   return "pekora";

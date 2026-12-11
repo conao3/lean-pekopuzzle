@@ -455,7 +455,9 @@ function setAutoExclude(on: boolean): void {
   autoExcludeToggleEl.checked = on;
 }
 
-// Group basic-rule conflict cells into concentric wave rings radiating outward from (r, c)
+// Group basic-rule conflict cells into concentric wave rings radiating outward from (r, c).
+// Cells already marked x are included so the wave visibly flows across them unbroken;
+// only UNKNOWN cells are ever mutated or scored when a ring fires.
 function collectAutoExcludeWaves(
   r: number,
   c: number,
@@ -466,7 +468,8 @@ function collectAutoExcludeWaves(
   for (let rr = 0; rr < SIZE; rr++) {
     for (let cc = 0; cc < SIZE; cc++) {
       if (rr === r && cc === c) continue;
-      if (stateGrid[rr][cc] !== UNKNOWN) continue;
+      const st = stateGrid[rr][cc];
+      if (st !== UNKNOWN && st !== EXCLUDED) continue;
       const conflicts =
         rr === r ||
         cc === c ||
@@ -551,6 +554,31 @@ function animateAutoExcludeCell(r: number, c: number): boolean {
   return awarded;
 }
 
+// Replays the wave flash on a cell that was already marked x before this sweep, without
+// touching game state, scoring, or the existing x overlay node.
+function echoAutoExcludeCell(r: number, c: number): void {
+  const cellEl = cellEls[r]?.[c];
+  if (!cellEl) return;
+  cellEl.classList.remove("sweep-flash", "sweep-flash-wave");
+  const layer = cellEl.querySelector<HTMLElement>(".x-layer");
+  layer?.classList.remove("wave-echo", "wave-pop", "sweep-pop");
+  // Restart both animations when the classes were already present
+  void cellEl.offsetWidth;
+  cellEl.classList.add("sweep-flash-wave");
+  const clearCellFlash = (e: AnimationEvent) => {
+    if (e.target !== cellEl || e.animationName !== "cellWaveFlash") return;
+    cellEl.classList.remove("sweep-flash-wave");
+    cellEl.removeEventListener("animationend", clearCellFlash);
+  };
+  cellEl.addEventListener("animationend", clearCellFlash);
+  if (layer) {
+    layer.classList.add("wave-echo");
+    layer.addEventListener("animationend", () => layer.classList.remove("wave-echo"), {
+      once: true,
+    });
+  }
+}
+
 // Marks every basic-rule conflict of a freshly placed Pekora as x in concentric wave rings
 function startAutoExcludeSweep(r: number, c: number): void {
   flushAutoExcludeSweepNow();
@@ -563,6 +591,7 @@ function startAutoExcludeSweep(r: number, c: number): void {
     let awarded = 0;
     for (const wave of waves) {
       for (const t of wave.cells) {
+        if (stateGrid[t.r][t.c] !== UNKNOWN) continue;
         stateGrid[t.r][t.c] = EXCLUDED;
         if (awardAutoExcludeCell(t.r, t.c)) awarded += 1;
       }
@@ -588,6 +617,8 @@ function startAutoExcludeSweep(r: number, c: number): void {
     for (const { r: rr, c: cc } of wave.cells) {
       if (stateGrid[rr][cc] === UNKNOWN) {
         if (animateAutoExcludeCell(rr, cc)) awarded += 1;
+      } else if (stateGrid[rr][cc] === EXCLUDED) {
+        echoAutoExcludeCell(rr, cc);
       }
     }
     const isLast = autoExcludeWaves.length === 0;
@@ -712,7 +743,8 @@ function allNonSolutionExcluded(): boolean {
 function checkCleared(): boolean {
   if (!puzzle) return false;
   if (allSolutionPlaced() && countPlaced() === SIZE) return true;
-  return allNonSolutionExcluded();
+  // Auto-clearing by marking all non-solution cells with x applies only to pure x-only runs
+  return countPlaced() === 0 && allNonSolutionExcluded();
 }
 
 function computeClearStyle(): ClearStyle {
