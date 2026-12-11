@@ -77,7 +77,7 @@ let puzzleTimerHasStarted = false;
 let colorTheme: ColorTheme = loadColorTheme();
 let patternMode = loadPatternMode();
 let autoExcludeOnPlace = loadAutoExclude();
-let autoExcludeQueue: { r: number; c: number }[] = [];
+let autoExcludeWaves: { delayMs: number; cells: { r: number; c: number }[] }[] = [];
 let autoExcludeTimer: ReturnType<typeof setTimeout> | null = null;
 let currentLang: Lang = detectInitialLang();
 let lastMistakeCell: { r: number; c: number } | null = null;
@@ -455,11 +455,14 @@ function setAutoExclude(on: boolean): void {
   autoExcludeToggleEl.checked = on;
 }
 
-// Cells that conflict with a Pekora at (r, c) by the basic rules, nearest first
-function collectAutoExcludeTargets(r: number, c: number): { r: number; c: number }[] {
+// Group basic-rule conflict cells into concentric wave rings radiating outward from (r, c)
+function collectAutoExcludeWaves(
+  r: number,
+  c: number,
+): { delayMs: number; cells: { r: number; c: number }[] }[] {
   if (!puzzle) return [];
   const region = puzzle.regionGrid[r][c];
-  const targets: { r: number; c: number; d: number; a: number }[] = [];
+  const byDelay = new Map<number, { r: number; c: number }[]>();
   for (let rr = 0; rr < SIZE; rr++) {
     for (let cc = 0; cc < SIZE; cc++) {
       if (rr === r && cc === c) continue;
@@ -470,16 +473,20 @@ function collectAutoExcludeTargets(r: number, c: number): { r: number; c: number
         puzzle.regionGrid[rr][cc] === region ||
         (Math.abs(rr - r) <= 1 && Math.abs(cc - c) <= 1);
       if (!conflicts) continue;
-      targets.push({
-        r: rr,
-        c: cc,
-        d: (rr - r) ** 2 + (cc - c) ** 2,
-        a: Math.atan2(rr - r, cc - c),
-      });
+      const ring = Math.max(1, Math.round(Math.hypot(rr - r, cc - c)));
+      // Concentric integer-distance rings: ring 1 (8 neighbors) at 0ms, ring 8 at ~145ms
+      const delayMs = Math.round(Math.pow(ring - 1, 0.82) * 29);
+      let bucket = byDelay.get(delayMs);
+      if (!bucket) {
+        bucket = [];
+        byDelay.set(delayMs, bucket);
+      }
+      bucket.push({ r: rr, c: cc });
     }
   }
-  targets.sort((x, y) => x.d - y.d || x.a - y.a);
-  return targets.map(({ r: tr, c: tc }) => ({ r: tr, c: tc }));
+  return Array.from(byDelay.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([delayMs, cells]) => ({ delayMs, cells }));
 }
 
 function cancelAutoExcludeSweep(): void {
@@ -487,7 +494,7 @@ function cancelAutoExcludeSweep(): void {
     clearTimeout(autoExcludeTimer);
     autoExcludeTimer = null;
   }
-  autoExcludeQueue = [];
+  autoExcludeWaves = [];
 }
 
 function finishAutoExcludeSweep(): void {
@@ -509,14 +516,16 @@ function awardAutoExcludeCell(r: number, c: number): boolean {
 }
 
 function flushAutoExcludeSweepNow(): void {
-  if (autoExcludeTimer === null && autoExcludeQueue.length === 0) return;
-  const queue = autoExcludeQueue;
+  if (autoExcludeTimer === null && autoExcludeWaves.length === 0) return;
+  const waves = autoExcludeWaves;
   cancelAutoExcludeSweep();
   let awarded = 0;
-  for (const { r, c } of queue) {
-    if (stateGrid[r][c] === UNKNOWN) {
-      stateGrid[r][c] = EXCLUDED;
-      if (awardAutoExcludeCell(r, c)) awarded += 1;
+  for (const wave of waves) {
+    for (const { r, c } of wave.cells) {
+      if (stateGrid[r][c] === UNKNOWN) {
+        stateGrid[r][c] = EXCLUDED;
+        if (awardAutoExcludeCell(r, c)) awarded += 1;
+      }
     }
   }
   if (awarded > 0) {
@@ -526,37 +535,37 @@ function flushAutoExcludeSweepNow(): void {
   finishAutoExcludeSweep();
 }
 
-function animateAutoExcludeCell(r: number, c: number, bumpPill: boolean): void {
+function animateAutoExcludeCell(r: number, c: number): boolean {
   stateGrid[r][c] = EXCLUDED;
-  if (awardAutoExcludeCell(r, c)) {
-    saveProgress(progress);
-    updateScorePill(bumpPill);
-  }
+  const awarded = awardAutoExcludeCell(r, c);
   const cellEl = cellEls[r]?.[c];
-  if (!cellEl) return;
+  if (!cellEl) return awarded;
   cellEl.dataset.mark = "x";
-  cellEl.classList.remove("sweep-flash");
-  // Restart the flash animation when the class was already present
+  cellEl.classList.remove("sweep-flash", "sweep-flash-wave");
+  // Restart the wave flash animation when the class was already present
   void cellEl.offsetWidth;
-  cellEl.classList.add("mark-x", "sweep-flash");
+  cellEl.classList.add("mark-x", "sweep-flash-wave");
   const overlay = createXOverlay();
-  overlay.classList.add("sweep-pop");
+  overlay.classList.add("wave-pop");
   cellEl.replaceChildren(overlay);
+  return awarded;
 }
 
-// Marks every basic-rule conflict of a freshly placed Pekora as x, rippling outward
+// Marks every basic-rule conflict of a freshly placed Pekora as x in concentric wave rings
 function startAutoExcludeSweep(r: number, c: number): void {
   flushAutoExcludeSweepNow();
-  const targets = collectAutoExcludeTargets(r, c);
-  if (targets.length === 0) {
+  const waves = collectAutoExcludeWaves(r, c);
+  if (waves.length === 0) {
     finishAutoExcludeSweep();
     return;
   }
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
     let awarded = 0;
-    for (const t of targets) {
-      stateGrid[t.r][t.c] = EXCLUDED;
-      if (awardAutoExcludeCell(t.r, t.c)) awarded += 1;
+    for (const wave of waves) {
+      for (const t of wave.cells) {
+        stateGrid[t.r][t.c] = EXCLUDED;
+        if (awardAutoExcludeCell(t.r, t.c)) awarded += 1;
+      }
     }
     if (awarded > 0) {
       saveProgress(progress);
@@ -565,28 +574,36 @@ function startAutoExcludeSweep(r: number, c: number): void {
     finishAutoExcludeSweep();
     return;
   }
-  autoExcludeQueue = targets;
-  const stepMs = Math.max(16, Math.min(34, Math.round(720 / Math.max(targets.length, 24))));
-  let stepIdx = 0;
-  const tick = () => {
+  autoExcludeWaves = waves;
+  let prevDelay = 0;
+  const fireNextWave = () => {
     autoExcludeTimer = null;
-    const next = autoExcludeQueue.shift();
-    if (!next) {
+    const wave = autoExcludeWaves.shift();
+    if (!wave) {
       finishAutoExcludeSweep();
       return;
     }
-    stepIdx += 1;
-    const isLast = autoExcludeQueue.length === 0;
-    if (stateGrid[next.r][next.c] === UNKNOWN) {
-      animateAutoExcludeCell(next.r, next.c, stepIdx % 3 === 1 || isLast);
+    prevDelay = wave.delayMs;
+    let awarded = 0;
+    for (const { r: rr, c: cc } of wave.cells) {
+      if (stateGrid[rr][cc] === UNKNOWN) {
+        if (animateAutoExcludeCell(rr, cc)) awarded += 1;
+      }
+    }
+    const isLast = autoExcludeWaves.length === 0;
+    if (awarded > 0) {
+      saveProgress(progress);
+      updateScorePill(isLast || wave.delayMs === 0);
     }
     if (isLast) {
       finishAutoExcludeSweep();
       return;
     }
-    autoExcludeTimer = setTimeout(tick, stepMs);
+    const waitMs = Math.max(12, autoExcludeWaves[0].delayMs - prevDelay);
+    autoExcludeTimer = setTimeout(fireNextWave, waitMs);
   };
-  autoExcludeTimer = setTimeout(tick, stepMs);
+  // Brief 16ms beat so Pekora's pop registers first, then the wave bursts outward
+  autoExcludeTimer = setTimeout(fireNextWave, 16);
 }
 
 function createRegionBordersSvg(regionGrid: number[][]): SVGSVGElement {
@@ -1800,7 +1817,13 @@ function render(): void {
 
       if (cell.dataset.mark !== desiredMark) {
         cell.dataset.mark = desiredMark;
-        cell.classList.remove("sweep-flash", "sweep-flash-gold", "sweep-flash-xonly", "mark-pekora");
+        cell.classList.remove(
+          "sweep-flash",
+          "sweep-flash-wave",
+          "sweep-flash-gold",
+          "sweep-flash-xonly",
+          "mark-pekora",
+        );
         if (desiredMark === "placed") {
           cell.replaceChildren(
             createPekoraSvg(popCellKey === key ? "pekora-icon pop" : "pekora-icon"),
