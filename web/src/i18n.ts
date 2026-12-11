@@ -1,3 +1,5 @@
+import type { ClearStyle } from "./generator.ts";
+
 export type Lang = "ja" | "en";
 export type RelationKind = "diag" | "ortho" | "row" | "col" | "region";
 
@@ -132,7 +134,12 @@ export interface UiStrings {
   shareCopyFailedToast: string;
   shareInvalidToast: string;
   shareText: (diffLabel: string, level: number) => string;
-  shareClearedText: (diffLabel: string, level: number, timeStr: string) => string;
+  shareClearedText: (
+    diffLabel: string,
+    level: number,
+    timeStr: string,
+    clearStyle?: ClearStyle,
+  ) => string;
   statusSharedPuzzle: (diffLabel: string, level: number) => string;
   loadingBoard: string;
   loadingDiff: (label: string) => string;
@@ -148,6 +155,9 @@ export interface UiStrings {
   statusPlaying: string;
   statusSweeping: string;
   statusCleared: string;
+  statusClearedPekoraOnly: string;
+  statusClearedXOnly: string;
+  clearStyleChip: { pekoraOnly: string; xOnly: string };
   statusGameOver: string;
   nextPuzzleBtn: string;
   retryBtn: string;
@@ -220,6 +230,8 @@ export interface UiStrings {
     base: (pts: number) => string;
     noMiss: string;
     noHint: string;
+    pekoraOnly: (pts: number) => string;
+    xOnly: (pts: number) => string;
   };
   hints: HintStrings;
   explain: ExplainStrings;
@@ -248,8 +260,8 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     shareCopyFailedToast: "コピーに失敗しました",
     shareInvalidToast: "共有リンクを読み込めませんでした",
     shareText: (diffLabel, level) => `ぺこらを探せ (${diffLabel} Lv${level}) に挑戦しよう！`,
-    shareClearedText: (diffLabel, level, timeStr) =>
-      `ぺこらを探せ (${diffLabel} Lv${level}) を ${timeStr} でクリアしました！同じ問題に挑戦しよう！`,
+    shareClearedText: (diffLabel, level, timeStr, clearStyle) =>
+      `${clearStyle === "pekora-only" ? "【ぺこらのみ】" : clearStyle === "x-only" ? "【×のみ】" : ""}ぺこらを探せ (${diffLabel} Lv${level}) を ${timeStr} でクリアしました！同じ問題に挑戦しよう！`,
     statusSharedPuzzle: (diffLabel, level) => `共有された問題 (${diffLabel} Lv${level})`,
     loadingBoard: "問題を用意しています…",
     loadingDiff: (label) => `${label}の問題を用意しています…`,
@@ -265,6 +277,9 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     statusPlaying: "タップで ×、ダブルタップでぺこら",
     statusSweeping: "✨ クリア！残りマスを集計中…",
     statusCleared: "🎉 クリア！ぺこらを全員見つけました！",
+    statusClearedPekoraOnly: "ぺこらのみで全9人を発見!",
+    statusClearedXOnly: "×のみで全9人を発見!",
+    clearStyleChip: { pekoraOnly: "ぺこらのみ達成!", xOnly: "×のみ達成!" },
     statusGameOver: "惜しい！点線のマスにぺこらがいました",
     nextPuzzleBtn: "次の問題へ",
     retryBtn: "もう一度",
@@ -421,6 +436,8 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       base: (pts) => `クリア +${pts}`,
       noMiss: "ノーミス +15",
       noHint: "ノーヒント +15",
+      pekoraOnly: (pts) => `ぺこらのみ +${pts}`,
+      xOnly: (pts) => `×のみ +${pts}`,
     },
     hints: {
       highlightedCell: (coord) => `赤い枠のマス（${coord}）`,
@@ -525,8 +542,8 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     shareCopyFailedToast: "Could not copy link",
     shareInvalidToast: "Could not load shared puzzle link",
     shareText: (diffLabel, level) => `Try this Find Pekora puzzle (${diffLabel} Lv${level})!`,
-    shareClearedText: (diffLabel, level, timeStr) =>
-      `Cleared Find Pekora (${diffLabel} Lv${level}) in ${timeStr}! Try this same puzzle!`,
+    shareClearedText: (diffLabel, level, timeStr, clearStyle) =>
+      `${clearStyle === "pekora-only" ? "[Pekora Only] " : clearStyle === "x-only" ? "[× Only] " : ""}Cleared Find Pekora (${diffLabel} Lv${level}) in ${timeStr}! Try this same puzzle!`,
     statusSharedPuzzle: (diffLabel, level) => `Shared puzzle (${diffLabel} Lv${level})`,
     loadingBoard: "Preparing puzzle...",
     loadingDiff: (label) => `Preparing ${label} puzzle...`,
@@ -542,6 +559,9 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     statusPlaying: "Tap for ×, double-tap for Pekora",
     statusSweeping: "✨ Cleared! Counting remaining cells...",
     statusCleared: "🎉 Cleared! You found every Pekora!",
+    statusClearedPekoraOnly: "Cleared with Pekora only!",
+    statusClearedXOnly: "Cleared with × only!",
+    clearStyleChip: { pekoraOnly: "Pekora Only Clear!", xOnly: "× Only Clear!" },
     statusGameOver: "So close! Pekora was in the dashed cells.",
     nextPuzzleBtn: "Next Puzzle",
     retryBtn: "Try Again",
@@ -698,6 +718,8 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       base: (pts) => `Clear +${pts}`,
       noMiss: "No miss +15",
       noHint: "No hint +15",
+      pekoraOnly: (pts) => `Pekora Only +${pts}`,
+      xOnly: (pts) => `× Only +${pts}`,
     },
     hints: {
       highlightedCell: (coord) => `the highlighted cell (${coord})`,

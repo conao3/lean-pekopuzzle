@@ -20,6 +20,7 @@ import {
   type LastPlayerMove,
   type MoveExplanation,
   type PlayerProgress,
+  type ClearStyle,
 } from "./generator.ts";
 import { PuzzlePool } from "./puzzlePool.ts";
 import { LogicWorkerClient } from "./logicClient.ts";
@@ -67,6 +68,8 @@ let sweepStartedAt = 0;
 let clearSweepTimer: ReturnType<typeof setTimeout> | null = null;
 let clearSweepSeq = 0;
 let clearedAt = 0;
+let renderedStampStyle: ClearStyle = "normal";
+let clearFxTimer: ReturnType<typeof setTimeout> | null = null;
 let puzzleActiveMs = 0;
 let puzzleTimerStartedAt: number | null = null;
 let puzzleTimerHasStarted = false;
@@ -91,6 +94,7 @@ let lastClearSummary: {
   lives: number;
   hintsUsed: number;
   elapsedMs: number;
+  clearStyle: ClearStyle;
 } | null = null;
 
 let pointerDownPos: { x: number; y: number } | null = null;
@@ -112,6 +116,7 @@ const countDisplayEl = document.getElementById("pekoraCountDisplay") as HTMLSpan
 const livesListEl = document.getElementById("livesList") as HTMLSpanElement;
 const clearOverlayEl = document.getElementById("clearStampOverlay") as HTMLDivElement;
 const clearStampBadgeEl = document.getElementById("clearStampBadge") as HTMLDivElement;
+const clearStyleChipEl = document.getElementById("clearStyleChip") as HTMLDivElement;
 const clearTimeValueEl = document.getElementById("clearTimeValue") as HTMLSpanElement;
 const clearActionsEl = document.getElementById("clearActions") as HTMLDivElement;
 const clearShareBtnEl = document.getElementById("clearShareBtn") as HTMLButtonElement;
@@ -132,6 +137,7 @@ const undoBtnEl = document.getElementById("undoBtn") as HTMLButtonElement;
 const scorePillBtnEl = document.getElementById("scorePillBtn") as HTMLButtonElement;
 const scoreDisplayEl = document.getElementById("scoreDisplay") as HTMLSpanElement;
 const floatLayerEl = document.getElementById("floatLayer") as HTMLDivElement;
+const clearFxLayerEl = document.getElementById("clearFxLayer") as HTMLDivElement;
 const loadingOverlayEl = document.getElementById("loadingOverlay") as HTMLDivElement;
 
 function initStaticIcons(): void {
@@ -495,12 +501,87 @@ function countPlaced(): number {
   return cnt;
 }
 
-function checkCleared(): boolean {
+function countExcluded(): number {
+  let cnt = 0;
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      if (stateGrid[r][c] === EXCLUDED) cnt++;
+    }
+  }
+  return cnt;
+}
+
+function allSolutionPlaced(): boolean {
   if (!puzzle) return false;
   for (let r = 0; r < SIZE; r++) {
     if (stateGrid[r][puzzle.solutionCols[r]] !== PLACED) return false;
   }
-  return countPlaced() === SIZE;
+  return true;
+}
+
+// True when every non-solution cell carries an x and no true Pekora cell does
+function allNonSolutionExcluded(): boolean {
+  if (!puzzle) return false;
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const isSolution = puzzle.solutionCols[r] === c;
+      const excluded = stateGrid[r][c] === EXCLUDED;
+      if (isSolution === excluded) return false;
+    }
+  }
+  return true;
+}
+
+function checkCleared(): boolean {
+  if (!puzzle) return false;
+  if (allSolutionPlaced() && countPlaced() === SIZE) return true;
+  return allNonSolutionExcluded();
+}
+
+function computeClearStyle(): ClearStyle {
+  if (allSolutionPlaced() && countExcluded() === 0) return "pekora-only";
+  if (allNonSolutionExcluded() && countPlaced() === 0) return "x-only";
+  return "normal";
+}
+
+function clearClearFx(): void {
+  if (clearFxTimer !== null) {
+    clearTimeout(clearFxTimer);
+    clearFxTimer = null;
+  }
+  clearFxLayerEl.replaceChildren();
+}
+
+const CLEAR_FX_COLORS: Record<Exclude<ClearStyle, "normal">, string[]> = {
+  "pekora-only": ["#ffd84d", "#f59e0b", "#ff8a1f", "#fff3c4", "#ffe066"],
+  "x-only": ["#3b82f6", "#22d3ee", "#a78bfa", "#ffd84d", "#6366f1"],
+};
+
+function spawnClearFx(style: ClearStyle): void {
+  clearClearFx();
+  if (style === "normal") return;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  const colors = CLEAR_FX_COLORS[style];
+  const count = 28;
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement("span");
+    const shape = i % 3 === 0 ? "sparkle" : i % 3 === 1 ? "confetti" : "dot";
+    p.className = `clear-fx-particle ${shape}`;
+    const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+    const dist = 90 + Math.random() * 90;
+    p.style.setProperty("--dx", `${Math.round(Math.cos(angle) * dist)}px`);
+    p.style.setProperty("--dy", `${Math.round(Math.sin(angle) * dist - 20)}px`);
+    p.style.setProperty("--rot", `${Math.round((Math.random() - 0.5) * 540)}deg`);
+    p.style.setProperty("--delay", `${Math.round(Math.random() * 120)}ms`);
+    p.style.setProperty("--fx-color", colors[i % colors.length]);
+    frag.appendChild(p);
+  }
+  clearFxLayerEl.appendChild(frag);
+  clearFxTimer = setTimeout(() => {
+    clearFxTimer = null;
+    clearFxLayerEl.replaceChildren();
+  }, 1700);
 }
 
 const SHARE_ICON_MARKUP =
@@ -634,6 +715,7 @@ async function shareCurrentPuzzle(fromClearOverlay = false): Promise<void> {
               difficultyLabel(puzzle.difficulty),
               puzzle.maxLevelUsed,
               formatSolveTime(lastClearSummary.elapsedMs),
+              lastClearSummary.clearStyle,
             )
           : s.shareText(difficultyLabel(puzzle.difficulty), puzzle.maxLevelUsed);
       await navigator.share({
@@ -823,43 +905,52 @@ function finishClearSweepNow(): void {
   for (let r = 0; r < SIZE; r++) {
     for (let c = 0; c < SIZE; c++) {
       if (stateGrid[r][c] === UNKNOWN) {
-        stateGrid[r][c] = EXCLUDED;
+        stateGrid[r][c] = puzzle && puzzle.solutionCols[r] === c ? PLACED : EXCLUDED;
       }
     }
   }
   clearedAt = performance.now();
   updateScorePill(true);
   render();
+  if (lastClearSummary) spawnClearFx(lastClearSummary.clearStyle);
 }
 
 function triggerPuzzleClear(): void {
   cancelClearSweep();
+  clearClearFx();
   pausePuzzleTimer();
+  const clearStyle = computeClearStyle();
   isCleared = true;
   const elapsedMs = getElapsedSolveMs();
 
-  // Collect all unmarked cells from top-left to bottom-right
-  const sweepCells: { r: number; c: number; awardPoint: boolean }[] = [];
+  // Collect all unmarked cells; true Pekora cells become Pekoras, the rest become x
+  type SweepItem = { r: number; c: number; target: number; awardPoint: boolean };
+  const sweepCells: SweepItem[] = [];
   let sweepPoints = 0;
   let sweepAwardCount = 0;
   for (let r = 0; r < SIZE; r++) {
     for (let c = 0; c < SIZE; c++) {
       if (stateGrid[r][c] === UNKNOWN) {
-        const scoreKey = `2:${r},${c}`;
+        const target = puzzle && puzzle.solutionCols[r] === c ? PLACED : EXCLUDED;
+        const scoreKey = `${target === PLACED ? 1 : 2}:${r},${c}`;
         const awardPoint = !scoredCells.has(scoreKey);
         if (awardPoint) {
           scoredCells.add(scoreKey);
           sweepPoints += UNMARKED_CLEAR_CELL_POINTS;
           sweepAwardCount += 1;
         }
-        sweepCells.push({ r, c, awardPoint });
+        sweepCells.push({ r, c, target, awardPoint });
       }
     }
+  }
+  if (clearStyle === "pekora-only") {
+    // Diagonal wave from the top-left corner
+    sweepCells.sort((a, b) => a.r + a.c - (b.r + b.c) || a.r - b.r);
   }
 
   const clearedDiff = puzzle ? puzzle.difficulty : currentDifficulty;
   const startDisplayedPoints = progress.totalPoints;
-  const bonus = computeClearBonus(clearedDiff, lives, hintsUsedInPuzzle, currentLang);
+  const bonus = computeClearBonus(clearedDiff, lives, hintsUsedInPuzzle, currentLang, clearStyle);
 
   // Persist final total immediately so points are never lost on navigation/reload
   puzzlePointsEarned += sweepPoints + bonus.total;
@@ -881,12 +972,14 @@ function triggerPuzzleClear(): void {
     lives,
     hintsUsed: hintsUsedInPuzzle,
     elapsedMs,
+    clearStyle,
   };
 
   if (sweepCells.length === 0) {
     clearedAt = performance.now();
     updateScorePill(true);
     render();
+    spawnClearFx(clearStyle);
     return;
   }
 
@@ -901,8 +994,13 @@ function triggerPuzzleClear(): void {
     cellMap.set(`${el.dataset.r},${el.dataset.c}`, el);
   });
 
-  // Fast, rhythmic cascade from top-left to bottom-right
-  const stepMs = Math.max(16, Math.min(34, Math.round(720 / sweepCells.length)));
+  // Fast, rhythmic cascade; x-only reveals each hidden Pekora with a slower dramatic beat
+  const stepMs =
+    clearStyle === "x-only"
+      ? 95
+      : clearStyle === "pekora-only"
+        ? 20
+        : Math.max(16, Math.min(34, Math.round(720 / sweepCells.length)));
   let shownPoints = startDisplayedPoints;
   let idx = 0;
 
@@ -916,30 +1014,51 @@ function triggerPuzzleClear(): void {
         clearedAt = performance.now();
         updateScorePill(true);
         render();
-      }, 140);
+        spawnClearFx(clearStyle);
+      }, clearStyle === "x-only" ? 260 : 140);
       return;
     }
 
     const item = sweepCells[idx++];
-    stateGrid[item.r][item.c] = EXCLUDED;
+    stateGrid[item.r][item.c] = item.target;
     const cellEl = cellMap.get(`${item.r},${item.c}`);
     if (cellEl) {
-      cellEl.dataset.mark = "x";
-      cellEl.classList.add("mark-x", "sweep-flash");
-      const overlay = createXOverlay();
-      overlay.classList.add("sweep-pop");
-      cellEl.replaceChildren(overlay);
+      if (item.target === PLACED) {
+        cellEl.dataset.mark = "placed";
+        const reveal = clearStyle === "x-only";
+        cellEl.classList.add("mark-pekora", reveal ? "sweep-flash-xonly" : "sweep-flash");
+        cellEl.replaceChildren(
+          createPekoraSvg(reveal ? "pekora-icon pekora-reveal-pop" : "pekora-icon pop", "clear"),
+        );
+      } else {
+        cellEl.dataset.mark = "x";
+        cellEl.classList.add(
+          "mark-x",
+          clearStyle === "pekora-only" ? "sweep-flash-gold" : "sweep-flash",
+        );
+        const overlay = createXOverlay();
+        overlay.classList.add("sweep-pop");
+        cellEl.replaceChildren(overlay);
+      }
     }
     if (item.awardPoint) {
       shownPoints += UNMARKED_CLEAR_CELL_POINTS;
-      updateScorePill(idx % 3 === 1 || idx === sweepCells.length, shownPoints);
-      showFloatingPoints(item.r, item.c, UNMARKED_CLEAR_CELL_POINTS, "", 1, true);
+      const bump = clearStyle === "x-only" || idx % 3 === 1 || idx === sweepCells.length;
+      updateScorePill(bump, shownPoints);
+      showFloatingPoints(
+        item.r,
+        item.c,
+        UNMARKED_CLEAR_CELL_POINTS,
+        "",
+        1,
+        clearStyle !== "x-only",
+      );
     }
 
     clearSweepTimer = setTimeout(tick, stepMs);
   };
 
-  clearSweepTimer = setTimeout(tick, 90);
+  clearSweepTimer = setTimeout(tick, clearStyle === "x-only" ? 180 : 90);
 }
 
 function openStatsModal(): void {
@@ -996,6 +1115,7 @@ function retryCurrentPuzzle(): void {
   hintsUsedInPuzzle = 0;
   lastClearSummary = null;
   floatLayerEl.innerHTML = "";
+  clearClearFx();
   undoBtnEl.disabled = true;
   wrongFlashGrid = Array.from({ length: SIZE }, () => Array<boolean>(SIZE).fill(false));
   stateGrid = Array.from({ length: SIZE }, () => Array<number>(SIZE).fill(UNKNOWN));
@@ -1072,6 +1192,11 @@ function toggleExcludeAt(r: number, c: number): void {
   } else {
     lastMove = null;
   }
+  if (checkCleared()) {
+    if (nextVal === EXCLUDED) awardMovePoints(prevState, r, c, 2);
+    triggerPuzzleClear();
+    return;
+  }
   render();
   if (nextVal === EXCLUDED) {
     awardMovePoints(prevState, r, c, 2);
@@ -1139,6 +1264,13 @@ function applyMarkDragCell(r: number, c: number): void {
     } else {
       lastMove = null;
     }
+    if (checkCleared()) {
+      isDraggingMark = false;
+      draggedCells.clear();
+      if (dragTargetValue === EXCLUDED) awardMovePoints(prevState, r, c, 2);
+      triggerPuzzleClear();
+      return;
+    }
     render();
     if (dragTargetValue === EXCLUDED) {
       awardMovePoints(prevState, r, c, 2);
@@ -1198,6 +1330,11 @@ function applyActiveHint(): void {
     stateGrid[r][c] = UNKNOWN;
     lastMove = null;
     activeExplanation = null;
+    if (checkCleared()) {
+      activeHint = null;
+      triggerPuzzleClear();
+      return;
+    }
     render();
     return;
   }
@@ -1226,6 +1363,10 @@ function applyActiveHint(): void {
   }
   lastMove = null;
   activeHint = null;
+  if (checkCleared()) {
+    triggerPuzzleClear();
+    return;
+  }
   render();
 }
 
@@ -1479,7 +1620,7 @@ function render(): void {
 
       if (cell.dataset.mark !== desiredMark) {
         cell.dataset.mark = desiredMark;
-        cell.classList.remove("sweep-flash");
+        cell.classList.remove("sweep-flash", "sweep-flash-gold", "sweep-flash-xonly", "mark-pekora");
         if (desiredMark === "placed") {
           cell.replaceChildren(
             createPekoraSvg(popCellKey === key ? "pekora-icon pop" : "pekora-icon"),
@@ -1508,6 +1649,21 @@ function render(): void {
   const clearOverlayVisible = isCleared && !isSweepingClear;
   clearOverlayEl.classList.toggle("active", clearOverlayVisible);
   clearOverlayEl.setAttribute("aria-hidden", String(!clearOverlayVisible));
+  const shownClearStyle: ClearStyle =
+    isCleared && lastClearSummary ? lastClearSummary.clearStyle : "normal";
+  if (isCleared && renderedStampStyle !== shownClearStyle) {
+    clearStampBadgeEl.innerHTML = createClearStampSvg(shownClearStyle);
+    renderedStampStyle = shownClearStyle;
+  }
+  clearOverlayEl.classList.toggle("style-pekora-only", shownClearStyle === "pekora-only");
+  clearOverlayEl.classList.toggle("style-x-only", shownClearStyle === "x-only");
+  clearStyleChipEl.hidden = shownClearStyle === "normal";
+  clearStyleChipEl.textContent =
+    shownClearStyle === "pekora-only"
+      ? s.clearStyleChip.pekoraOnly
+      : shownClearStyle === "x-only"
+        ? s.clearStyleChip.xOnly
+        : "";
   if (lastClearSummary) {
     clearTimeValueEl.textContent = formatSolveTime(lastClearSummary.elapsedMs);
   }
@@ -1595,7 +1751,13 @@ function render(): void {
     statusEl.classList.add("clear");
     const msgWrap = document.createElement("div");
     const msg = document.createElement("span");
-    msg.textContent = s.statusCleared;
+    const style = lastClearSummary ? lastClearSummary.clearStyle : "normal";
+    msg.textContent =
+      style === "pekora-only"
+        ? s.statusClearedPekoraOnly
+        : style === "x-only"
+          ? s.statusClearedXOnly
+          : s.statusCleared;
     msgWrap.appendChild(msg);
     if (lastClearSummary) {
       const bonus = computeClearBonus(
@@ -1603,6 +1765,7 @@ function render(): void {
         lastClearSummary.lives,
         lastClearSummary.hintsUsed,
         currentLang,
+        lastClearSummary.clearStyle,
       );
       const parts =
         lastClearSummary.sweepPoints > 0
@@ -1867,6 +2030,7 @@ declare global {
         isSweepingClear: boolean;
         elapsedMs: number;
         placedCount: number;
+        clearStyle: ClearStyle | null;
         hasHint: boolean;
         hasExplanation: boolean;
         canExplainLast: boolean;
@@ -1902,6 +2066,7 @@ window.__pekopuzzle = {
     isSweepingClear,
     elapsedMs: lastClearSummary ? lastClearSummary.elapsedMs : getElapsedSolveMs(),
     placedCount: countPlaced(),
+    clearStyle: lastClearSummary ? lastClearSummary.clearStyle : null,
     hasHint: Boolean(activeHint),
     hasExplanation: Boolean(activeExplanation),
     canExplainLast: Boolean(lastMove),

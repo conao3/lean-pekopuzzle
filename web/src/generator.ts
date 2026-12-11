@@ -652,12 +652,16 @@ export function awardFromLevel(lv: number, mark: 1 | 2, lang: Lang = "en"): Move
 }
 
 export const UNMARKED_CLEAR_CELL_POINTS = 10;
+export const SPECIAL_CLEAR_BONUS_POINTS = 200;
+
+export type ClearStyle = "normal" | "pekora-only" | "x-only";
 
 export function computeClearBonus(
   difficulty: Difficulty,
   livesRemaining: number,
   hintsUsed: number,
   lang: Lang = "en",
+  clearStyle: ClearStyle = "normal",
 ): { total: number; parts: string[] } {
   const base =
     difficulty === "pekora" ? 100 : difficulty === "hard" ? 50 : difficulty === "normal" ? 25 : 10;
@@ -671,6 +675,13 @@ export function computeClearBonus(
   if (hintsUsed === 0) {
     total += 15;
     parts.push(bonus.noHint);
+  }
+  if (clearStyle === "pekora-only") {
+    total += SPECIAL_CLEAR_BONUS_POINTS;
+    parts.push(bonus.pekoraOnly(SPECIAL_CLEAR_BONUS_POINTS));
+  } else if (clearStyle === "x-only") {
+    total += SPECIAL_CLEAR_BONUS_POINTS;
+    parts.push(bonus.xOnly(SPECIAL_CLEAR_BONUS_POINTS));
   }
   return { total, parts };
 }

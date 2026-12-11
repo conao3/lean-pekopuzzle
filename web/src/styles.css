@@ -623,6 +623,82 @@ button {
   100% { filter: brightness(1) saturate(1); }
 }
 
+.cell.sweep-flash-gold {
+  animation: cellSweepFlashGold 0.42s ease-out;
+}
+
+@keyframes cellSweepFlashGold {
+  0% { filter: brightness(1.3) saturate(1.35) sepia(0.45); box-shadow: inset 0 0 0 3px rgba(255, 200, 40, 0.85); }
+  100% { filter: brightness(1) saturate(1) sepia(0); box-shadow: inset 0 0 0 0 rgba(255, 200, 40, 0); }
+}
+
+.cell.sweep-flash-xonly {
+  animation: cellSweepFlashXOnly 0.7s ease-out;
+}
+
+@keyframes cellSweepFlashXOnly {
+  0% { filter: brightness(1.35) saturate(1.2); box-shadow: inset 0 0 0 4px rgba(34, 211, 238, 0.95), 0 0 14px rgba(79, 70, 229, 0.7); }
+  45% { box-shadow: inset 0 0 0 3px rgba(99, 102, 241, 0.75), 0 0 10px rgba(56, 189, 248, 0.55); }
+  100% { filter: brightness(1) saturate(1); box-shadow: inset 0 0 0 0 rgba(99, 102, 241, 0), 0 0 0 rgba(56, 189, 248, 0); }
+}
+
+.cell .pekora-icon.pekora-reveal-pop {
+  animation: pekoraRevealPop 0.5s cubic-bezier(0.25, 1.6, 0.45, 1);
+}
+
+@keyframes pekoraRevealPop {
+  0% { transform: scale(0.2) rotate(-20deg); opacity: 0; filter: drop-shadow(0 0 0 rgba(56, 189, 248, 0)); }
+  55% { transform: scale(1.22) rotate(6deg); opacity: 1; filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.95)); }
+  100% { transform: scale(1) rotate(0); opacity: 1; filter: drop-shadow(0 0 0 rgba(56, 189, 248, 0)); }
+}
+
+.clear-fx-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  overflow: visible;
+  contain: layout style;
+}
+
+.clear-fx-particle {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  background: var(--fx-color, #ffd84d);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: clearFxBurst 1.3s cubic-bezier(0.15, 0.75, 0.35, 1) var(--delay, 0ms) forwards;
+}
+
+.clear-fx-particle.dot {
+  border-radius: 50%;
+}
+
+.clear-fx-particle.confetti {
+  width: 7px;
+  height: 12px;
+  margin: -6px 0 0 -3.5px;
+  border-radius: 2px;
+}
+
+.clear-fx-particle.sparkle {
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+
+@keyframes clearFxBurst {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.4) rotate(0deg); }
+  12% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--dx), calc(var(--dy) + 40px), 0) scale(1) rotate(var(--rot)); }
+}
+
 .x-svg {
   width: 100%;
   height: 100%;
@@ -717,6 +793,58 @@ button {
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   box-shadow: 0 3px 10px rgba(190, 80, 10, 0.14);
+}
+
+.clear-style-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: #ffffff;
+}
+
+.clear-style-chip[hidden] {
+  display: none;
+}
+
+.clear-stamp-overlay.style-pekora-only {
+  background: radial-gradient(circle at 50% 40%, rgba(255, 236, 160, 0.62), rgba(255, 255, 255, 0.55) 62%);
+}
+
+.clear-stamp-overlay.style-pekora-only .clear-stamp-badge {
+  filter: drop-shadow(0 0 14px rgba(255, 196, 40, 0.75)) drop-shadow(0 6px 10px rgba(180, 110, 0, 0.28));
+}
+
+.clear-stamp-overlay.style-pekora-only .clear-style-chip {
+  background: linear-gradient(135deg, #fbbf24, #d97706);
+  box-shadow: 0 3px 10px rgba(217, 119, 6, 0.35);
+}
+
+.clear-stamp-overlay.style-pekora-only .clear-time-chip {
+  border-color: #f5c842;
+  color: #92400e;
+}
+
+.clear-stamp-overlay.style-x-only {
+  background: radial-gradient(circle at 50% 40%, rgba(186, 214, 255, 0.6), rgba(255, 255, 255, 0.55) 62%);
+}
+
+.clear-stamp-overlay.style-x-only .clear-stamp-badge {
+  filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.7)) drop-shadow(0 6px 10px rgba(49, 46, 129, 0.3));
+}
+
+.clear-stamp-overlay.style-x-only .clear-style-chip {
+  background: linear-gradient(135deg, #6366f1, #4338ca);
+  box-shadow: 0 3px 10px rgba(67, 56, 202, 0.35);
+}
+
+.clear-stamp-overlay.style-x-only .clear-time-chip {
+  border-color: #93c5fd;
+  color: #3730a3;
 }
 
 .clear-time-chip svg {
@@ -1900,6 +2028,10 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .clear-fx-layer {
+    display: none;
+  }
+
   *,
   *::before,
   *::after {
