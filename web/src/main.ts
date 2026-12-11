@@ -39,6 +39,7 @@ const MAX_LIVES = 3;
 const DOUBLE_TAP_MS = 230;
 const PATTERN_MODE_KEY = "lean-pekopuzzle-pattern-v1";
 const COLOR_THEME_KEY = "lean-pekopuzzle-theme-v1";
+const AUTO_EXCLUDE_KEY = "pekopuzzle.autoExclude.v1";
 
 let currentDifficulty: Difficulty = "normal";
 let puzzle: VerifiedPuzzle | null = null;
@@ -75,6 +76,9 @@ let puzzleTimerStartedAt: number | null = null;
 let puzzleTimerHasStarted = false;
 let colorTheme: ColorTheme = loadColorTheme();
 let patternMode = loadPatternMode();
+let autoExcludeOnPlace = loadAutoExclude();
+let autoExcludeQueue: { r: number; c: number }[] = [];
+let autoExcludeTimer: ReturnType<typeof setTimeout> | null = null;
 let currentLang: Lang = detectInitialLang();
 let lastMistakeCell: { r: number; c: number } | null = null;
 let lastMove: LastPlayerMove | null = null;
@@ -138,6 +142,7 @@ const scorePillBtnEl = document.getElementById("scorePillBtn") as HTMLButtonElem
 const scoreDisplayEl = document.getElementById("scoreDisplay") as HTMLSpanElement;
 const floatLayerEl = document.getElementById("floatLayer") as HTMLDivElement;
 const clearFxLayerEl = document.getElementById("clearFxLayer") as HTMLDivElement;
+const autoExcludeToggleEl = document.getElementById("autoExcludeToggle") as HTMLInputElement;
 const loadingOverlayEl = document.getElementById("loadingOverlay") as HTMLDivElement;
 
 function initStaticIcons(): void {
@@ -181,6 +186,7 @@ function pushUndoSnapshot(): void {
 
 function undoLastMove(): void {
   if (gameOver || isCleared || undoStack.length === 0) return;
+  cancelAutoExcludeSweep();
   const prev = undoStack.pop();
   if (!prev) return;
   stateGrid = prev;
@@ -306,6 +312,8 @@ function applyLanguageUI(): void {
   setText("menuProofBtn", s.menuProofBtn);
   setText("menuThemeBtn", s.menuThemeLabel(themeLabel(colorTheme)));
   setText("menuPatternBtn", s.menuPatternLabel(patternMode));
+  setText("autoExcludeToggleLabel", s.autoExcludeLabel);
+  document.querySelector(".auto-x-toggle")?.setAttribute("title", s.autoExcludeTitle);
   setText("menuLangBtn", s.menuLangLabel);
   setText("menuGithubLabel", s.menuGithubLabel);
   setText("menuAboutBtn", s.menuAboutBtn);
@@ -427,6 +435,158 @@ function setPatternMode(on: boolean): void {
   if (btn) {
     btn.textContent = ui().menuPatternLabel(on);
   }
+}
+
+function loadAutoExclude(): boolean {
+  try {
+    return localStorage.getItem(AUTO_EXCLUDE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function setAutoExclude(on: boolean): void {
+  autoExcludeOnPlace = on;
+  try {
+    localStorage.setItem(AUTO_EXCLUDE_KEY, on ? "1" : "0");
+  } catch {
+    // ignore storage quota errors
+  }
+  autoExcludeToggleEl.checked = on;
+}
+
+// Cells that conflict with a Pekora at (r, c) by the basic rules, nearest first
+function collectAutoExcludeTargets(r: number, c: number): { r: number; c: number }[] {
+  if (!puzzle) return [];
+  const region = puzzle.regionGrid[r][c];
+  const targets: { r: number; c: number; d: number; a: number }[] = [];
+  for (let rr = 0; rr < SIZE; rr++) {
+    for (let cc = 0; cc < SIZE; cc++) {
+      if (rr === r && cc === c) continue;
+      if (stateGrid[rr][cc] !== UNKNOWN) continue;
+      const conflicts =
+        rr === r ||
+        cc === c ||
+        puzzle.regionGrid[rr][cc] === region ||
+        (Math.abs(rr - r) <= 1 && Math.abs(cc - c) <= 1);
+      if (!conflicts) continue;
+      targets.push({
+        r: rr,
+        c: cc,
+        d: (rr - r) ** 2 + (cc - c) ** 2,
+        a: Math.atan2(rr - r, cc - c),
+      });
+    }
+  }
+  targets.sort((x, y) => x.d - y.d || x.a - y.a);
+  return targets.map(({ r: tr, c: tc }) => ({ r: tr, c: tc }));
+}
+
+function cancelAutoExcludeSweep(): void {
+  if (autoExcludeTimer !== null) {
+    clearTimeout(autoExcludeTimer);
+    autoExcludeTimer = null;
+  }
+  autoExcludeQueue = [];
+}
+
+function finishAutoExcludeSweep(): void {
+  if (!isCleared && !gameOver && checkCleared()) {
+    triggerPuzzleClear();
+    return;
+  }
+  render();
+}
+
+function awardAutoExcludeCell(r: number, c: number): boolean {
+  const scoreKey = `2:${r},${c}`;
+  if (scoredCells.has(scoreKey)) return false;
+  scoredCells.add(scoreKey);
+  puzzlePointsEarned += 1;
+  progress.totalPoints += 1;
+  progress.levelCounts[0] += 1;
+  return true;
+}
+
+function flushAutoExcludeSweepNow(): void {
+  if (autoExcludeTimer === null && autoExcludeQueue.length === 0) return;
+  const queue = autoExcludeQueue;
+  cancelAutoExcludeSweep();
+  let awarded = 0;
+  for (const { r, c } of queue) {
+    if (stateGrid[r][c] === UNKNOWN) {
+      stateGrid[r][c] = EXCLUDED;
+      if (awardAutoExcludeCell(r, c)) awarded += 1;
+    }
+  }
+  if (awarded > 0) {
+    saveProgress(progress);
+    updateScorePill(true);
+  }
+  finishAutoExcludeSweep();
+}
+
+function animateAutoExcludeCell(r: number, c: number, bumpPill: boolean): void {
+  stateGrid[r][c] = EXCLUDED;
+  if (awardAutoExcludeCell(r, c)) {
+    saveProgress(progress);
+    updateScorePill(bumpPill);
+  }
+  const cellEl = cellEls[r]?.[c];
+  if (!cellEl) return;
+  cellEl.dataset.mark = "x";
+  cellEl.classList.remove("sweep-flash");
+  // Restart the flash animation when the class was already present
+  void cellEl.offsetWidth;
+  cellEl.classList.add("mark-x", "sweep-flash");
+  const overlay = createXOverlay();
+  overlay.classList.add("sweep-pop");
+  cellEl.replaceChildren(overlay);
+}
+
+// Marks every basic-rule conflict of a freshly placed Pekora as x, rippling outward
+function startAutoExcludeSweep(r: number, c: number): void {
+  flushAutoExcludeSweepNow();
+  const targets = collectAutoExcludeTargets(r, c);
+  if (targets.length === 0) {
+    finishAutoExcludeSweep();
+    return;
+  }
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    let awarded = 0;
+    for (const t of targets) {
+      stateGrid[t.r][t.c] = EXCLUDED;
+      if (awardAutoExcludeCell(t.r, t.c)) awarded += 1;
+    }
+    if (awarded > 0) {
+      saveProgress(progress);
+      updateScorePill(true);
+    }
+    finishAutoExcludeSweep();
+    return;
+  }
+  autoExcludeQueue = targets;
+  const stepMs = Math.max(16, Math.min(34, Math.round(720 / Math.max(targets.length, 24))));
+  let stepIdx = 0;
+  const tick = () => {
+    autoExcludeTimer = null;
+    const next = autoExcludeQueue.shift();
+    if (!next) {
+      finishAutoExcludeSweep();
+      return;
+    }
+    stepIdx += 1;
+    const isLast = autoExcludeQueue.length === 0;
+    if (stateGrid[next.r][next.c] === UNKNOWN) {
+      animateAutoExcludeCell(next.r, next.c, stepIdx % 3 === 1 || isLast);
+    }
+    if (isLast) {
+      finishAutoExcludeSweep();
+      return;
+    }
+    autoExcludeTimer = setTimeout(tick, stepMs);
+  };
+  autoExcludeTimer = setTimeout(tick, stepMs);
 }
 
 function createRegionBordersSvg(regionGrid: number[][]): SVGSVGElement {
@@ -753,6 +913,7 @@ async function startNewPuzzle(diff: Difficulty = currentDifficulty): Promise<voi
   isSharedArrival = false;
   clearBoardUrlParam();
   updateDifficultyTabs();
+  cancelAutoExcludeSweep();
   cancelClearSweep();
   clearPendingTap();
   lastMove = null;
@@ -805,6 +966,7 @@ async function loadInitialPuzzle(): Promise<void> {
       currentDifficulty = shared.difficulty;
       isSharedArrival = true;
       updateDifficultyTabs();
+      cancelAutoExcludeSweep();
       puzzle = shared;
       retryCurrentPuzzle();
       puzzlePool.warmAll(shared.difficulty);
@@ -916,6 +1078,8 @@ function finishClearSweepNow(): void {
 }
 
 function triggerPuzzleClear(): void {
+  flushAutoExcludeSweepNow();
+  if (isCleared) return;
   cancelClearSweep();
   clearClearFx();
   pausePuzzleTimer();
@@ -1093,6 +1257,7 @@ function retryCurrentPuzzle(): void {
   hintSeq += 1;
   explainSeq += 1;
   logicClient.clearPendingClassifications();
+  cancelAutoExcludeSweep();
   cancelClearSweep();
   clearPendingTap();
   resetClearShareButton();
@@ -1125,6 +1290,7 @@ function retryCurrentPuzzle(): void {
 }
 
 function togglePekoraAt(r: number, c: number): void {
+  flushAutoExcludeSweepNow();
   if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
   ensurePuzzleTimerStarted();
   isSharedArrival = false;
@@ -1155,6 +1321,7 @@ function togglePekoraAt(r: number, c: number): void {
     }
     render();
     awardMovePoints(prevState, r, c, 1);
+    if (autoExcludeOnPlace) startAutoExcludeSweep(r, c);
     return;
   } else {
     lives = Math.max(0, lives - 1);
@@ -1175,6 +1342,7 @@ function togglePekoraAt(r: number, c: number): void {
 }
 
 function toggleExcludeAt(r: number, c: number): void {
+  flushAutoExcludeSweepNow();
   if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
   if (stateGrid[r][c] === PLACED) return;
   ensurePuzzleTimerStarted();
@@ -1235,6 +1403,7 @@ function handleTapCandidate(r: number, c: number): void {
 }
 
 function beginMarkDrag(r: number, c: number, targetVal: number): void {
+  flushAutoExcludeSweepNow();
   if (gameOver || isCleared) return;
   if (stateGrid[r][c] === PLACED) return;
   ensurePuzzleTimerStarted();
@@ -1251,6 +1420,7 @@ function beginMarkDrag(r: number, c: number, targetVal: number): void {
 }
 
 function applyMarkDragCell(r: number, c: number): void {
+  flushAutoExcludeSweepNow();
   if (!isDraggingMark || gameOver || isCleared) return;
   if (stateGrid[r][c] === PLACED) return;
   const key = `${r},${c}`;
@@ -1287,6 +1457,7 @@ function getCellFromPoint(clientX: number, clientY: number): { r: number; c: num
 }
 
 async function requestHint(): Promise<void> {
+  flushAutoExcludeSweepNow();
   if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
   const reqSeq = ++hintSeq;
   const runSeq = puzzleRunSeq;
@@ -1304,6 +1475,7 @@ async function requestHint(): Promise<void> {
 }
 
 async function requestExplainLastMove(): Promise<void> {
+  flushAutoExcludeSweepNow();
   if (!puzzle || !lastMove || isLoadingPuzzle || gameOver || isCleared) return;
   const reqSeq = ++explainSeq;
   const runSeq = puzzleRunSeq;
@@ -1320,6 +1492,7 @@ async function requestExplainLastMove(): Promise<void> {
 }
 
 function applyActiveHint(): void {
+  flushAutoExcludeSweepNow();
   if (gameOver || isCleared) return;
   ensurePuzzleTimerStarted();
   isSharedArrival = false;
@@ -1353,6 +1526,13 @@ function applyActiveHint(): void {
     if (checkCleared()) {
       activeHint = null;
       triggerPuzzleClear();
+      return;
+    }
+    if (autoExcludeOnPlace) {
+      lastMove = null;
+      activeHint = null;
+      render();
+      startAutoExcludeSweep(r, c);
       return;
     }
   } else {
@@ -2039,6 +2219,7 @@ declare global {
         isLoading: boolean;
         colorTheme: ColorTheme;
         patternMode: boolean;
+        autoExclude: boolean;
         language: Lang;
       };
       startNewPuzzle: (diff?: Difficulty) => Promise<void>;
@@ -2051,6 +2232,7 @@ declare global {
       togglePekoraAt: (r: number, c: number) => void;
       setColorTheme: (theme: ColorTheme) => void;
       setPatternMode: (on: boolean) => void;
+      setAutoExclude: (on: boolean) => void;
       setLanguage: (lang: Lang) => void;
     };
   }
@@ -2075,6 +2257,7 @@ window.__pekopuzzle = {
     isLoading: isLoadingPuzzle,
     colorTheme,
     patternMode,
+    autoExclude: autoExcludeOnPlace,
     language: currentLang,
   }),
   startNewPuzzle,
@@ -2087,12 +2270,17 @@ window.__pekopuzzle = {
   togglePekoraAt,
   setColorTheme,
   setPatternMode,
+  setAutoExclude,
   setLanguage,
 };
 
 initStaticIcons();
 setColorTheme(colorTheme);
 setPatternMode(patternMode);
+setAutoExclude(autoExcludeOnPlace);
+autoExcludeToggleEl.addEventListener("change", () => {
+  setAutoExclude(autoExcludeToggleEl.checked);
+});
 applyLanguageUI();
 updateScorePill(false);
 void loadInitialPuzzle();

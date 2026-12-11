@@ -153,6 +153,8 @@ export interface UiStrings {
   newPuzzleBtn: string;
   hintCloseBtn: string;
   statusPlaying: string;
+  autoExcludeLabel: string;
+  autoExcludeTitle: string;
   statusSweeping: string;
   statusCleared: string;
   statusClearedPekoraOnly: string;
@@ -275,6 +277,8 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     newPuzzleBtn: "新しい問題",
     hintCloseBtn: "閉じる",
     statusPlaying: "タップで ×、ダブルタップでぺこら",
+    autoExcludeLabel: "確定時自動×",
+    autoExcludeTitle: "ぺこらを置いたとき、同じ段、筋、色、周囲8マスを自動で×にする",
     statusSweeping: "✨ クリア！残りマスを集計中…",
     statusCleared: "🎉 クリア！ぺこらを全員見つけました！",
     statusClearedPekoraOnly: "ぺこらのみで全9人を発見!",
@@ -557,6 +561,8 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     newPuzzleBtn: "New Puzzle",
     hintCloseBtn: "Close",
     statusPlaying: "Tap for ×, double-tap for Pekora",
+    autoExcludeLabel: "Auto ×",
+    autoExcludeTitle: "When a Pekora is placed, auto-mark × on its row, column, color region, and 8 neighbors",
     statusSweeping: "✨ Cleared! Counting remaining cells...",
     statusCleared: "🎉 Cleared! You found every Pekora!",
     statusClearedPekoraOnly: "Cleared with Pekora only!",

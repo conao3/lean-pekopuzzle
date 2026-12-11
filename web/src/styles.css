@@ -1342,6 +1342,105 @@ button {
   transform: scale(0.96);
 }
 
+/* ---------- Status row with auto-x toggle ---------- */
+
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+}
+
+.status-row > .message-banner {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.status-row > .message-banner.clear,
+.status-row > .message-banner.gameover {
+  flex: 1 0 100%;
+}
+
+.auto-x-toggle {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px 4px 6px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--text-sub);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.auto-x-toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
+
+.auto-x-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid #b7c9db;
+  border-radius: 5px;
+  background: #ffffff;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.auto-x-box svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.auto-x-toggle:has(input:checked) {
+  border-color: var(--accent-blue);
+  background: #eaf3fd;
+  color: var(--accent-blue-deep);
+}
+
+.auto-x-toggle input:checked + .auto-x-box {
+  border-color: var(--accent-blue);
+  background: var(--accent-blue);
+}
+
+.auto-x-toggle input:checked + .auto-x-box svg {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.auto-x-toggle:has(input:focus-visible) {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+}
+
+.auto-x-toggle:active {
+  transform: scale(0.97);
+}
+
 /* ---------- Footer ---------- */
 
 .status-label:empty {

@@ -154,7 +154,16 @@
       </div>
     </div>
 
-    <div id="status" class="message-banner playing" role="status" aria-live="polite">Preparing puzzle...</div>
+    <div class="status-row">
+      <div id="status" class="message-banner playing" role="status" aria-live="polite">Preparing puzzle...</div>
+      <label class="auto-x-toggle" for="autoExcludeToggle">
+        <input id="autoExcludeToggle" type="checkbox" />
+        <span class="auto-x-box" aria-hidden="true">
+          <svg viewBox="0 0 16 16"><path d="M3.5 8.4l3 3 6-6.4" /></svg>
+        </span>
+        <span id="autoExcludeToggleLabel" class="auto-x-label">Auto ×</span>
+      </label>
+    </div>
 
     <footer class="footer-credit">
       <button id="aboutBtn" class="footer-link">About (Unofficial Fan-Made)</button>
