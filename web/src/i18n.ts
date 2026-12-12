@@ -32,7 +32,7 @@ function capitalize(s: string): string {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
 
-const LANG_STORAGE_NAME = "lean-pekopuzzle-lang-v1";
+export const LANG_STORAGE_NAME = "lean-pekopuzzle-lang-v1";
 
 const EN_COL_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H", "I"] as const;
 const JA_COL_LABELS = ["9", "8", "7", "6", "5", "4", "3", "2", "1"] as const;
@@ -57,14 +57,6 @@ export function detectInitialLang(): Lang {
     return nav.startsWith("ja") ? "ja" : "en";
   } catch {
     return "ja";
-  }
-}
-
-export function saveLang(lang: Lang): void {
-  try {
-    localStorage.setItem(LANG_STORAGE_NAME, lang);
-  } catch {
-    // ignore storage quota errors
   }
 }
 
@@ -127,6 +119,7 @@ export interface UiStrings {
   scoreAria: string;
   diffAria: string;
   boardAria: string;
+  cellLabel: (coord: string, region: number, mark: "empty" | "placed" | "x" | "revealed") => string;
   clearShareBtn: string;
   clearShareCopiedBtn: string;
   sharePuzzleBtn: string;
@@ -196,6 +189,8 @@ export interface UiStrings {
   statsLvCount: (n: number) => string;
   openLogicGuideBtn: string;
   statsNote: string;
+  exportBtn: string;
+  saveWarning: string;
   guideTitle: string;
   guideIntro: string;
   guideSections: {
@@ -255,6 +250,8 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     scoreAria: "累計論理ポイント",
     diffAria: "難易度",
     boardAria: "パズル盤面",
+    cellLabel: (coord, region, mark) =>
+      `${coord}, エリア${region}, ${({ empty: "空き", placed: "ぺこら", x: "バツ", revealed: "正解のぺこら" })[mark]}`,
     clearShareBtn: "シェア",
     clearShareCopiedBtn: "コピー済み",
     sharePuzzleBtn: "この問題をシェア",
@@ -314,6 +311,11 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
         html: "<strong>ダブルタップ</strong>（PC は右クリックでも）で、ぺこらを置きます。",
       },
       {
+        mark: "キー",
+        cls: "rule",
+        html: "矢印キーで移動し、スペースで ×、Enter でぺこらを置きます。",
+      },
+      {
         mark: "ライフ",
         cls: "life",
         html: "置く場所を間違えると、にんじんが1本減ります。3本なくなると終了です。",
@@ -350,6 +352,8 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     openLogicGuideBtn: "論理の例と Hall 理論を見る",
     statsNote:
       "高度な論理を使うほど高ポイント。最後まで開かずに残したマスはクリア時に 1 マス +10pt、ノーミスやノーヒントでもボーナスが付きます。",
+    exportBtn: "成績と設定を保存する (JSON)",
+    saveWarning: "成績や設定を保存できません。ページを閉じる前に、★から記録をダウンロードしてください。",
     guideTitle: "論理のテクニック図鑑",
     guideIntro:
       "各難易度では、その最大レベルの論理が必ず1回以上登場します。自力で使うとレベルに応じた論理ポイントが貯まります。",
@@ -540,6 +544,8 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     scoreAria: "Total logic points",
     diffAria: "Difficulty",
     boardAria: "Puzzle board",
+    cellLabel: (coord, region, mark) =>
+      `${coord}, Region ${region}, ${({ empty: "empty", placed: "Pekora", x: "cross", revealed: "revealed Pekora" })[mark]}`,
     clearShareBtn: "Share",
     clearShareCopiedBtn: "Copied",
     sharePuzzleBtn: "Share This Puzzle",
@@ -599,6 +605,11 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
         html: "<strong>Double-tap</strong> (or right-click on desktop) to place Pekora.",
       },
       {
+        mark: "Keys",
+        cls: "rule",
+        html: "Use arrow keys to move, Space to mark × and Enter to place Pekora.",
+      },
+      {
         mark: "Lives",
         cls: "life",
         html: "A wrong placement costs 1 carrot. Losing all 3 carrots ends the puzzle.",
@@ -635,6 +646,8 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     openLogicGuideBtn: "Logic Guide & Hall's Theorem",
     statsNote:
       "Higher-level deductions earn more points. Unopened cells left at clear award +10pt each, plus bonuses for no misses and no hints.",
+    exportBtn: "Download scores and settings (JSON)",
+    saveWarning: "Scores or settings could not be saved. Download your records from ★ before closing this page.",
     guideTitle: "Logic Technique Guide",
     guideIntro:
       "Each difficulty guarantees its maximum logic level appears at least once. Solving moves on your own earns points by level.",

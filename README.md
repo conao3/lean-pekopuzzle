@@ -36,7 +36,7 @@ By filtering boards with human deduction rules and formally proving those rules 
 
 ## Quick Start
 
-Verify all Lean 4 proofs, audit axioms against `audit.expected`, build the Vite production bundle, and cross-check 20 generated puzzles (5 per difficulty) between the `leanfran`-generated TypeScript solver and the native Lean CLI:
+Verify all Lean 4 proofs, audit axioms against `audit.expected`, build the Vite production bundle, run the score and puzzle pool tests, and cross-check 25 generated puzzles (5 per difficulty) between the `leanfran`-generated TypeScript solver and the native Lean CLI:
 
 ```bash
 nix develop -c make check
@@ -69,9 +69,9 @@ Each line outputs a JSON object containing `solved`, `maxLevelUsed`, `steps`, `s
 
 | Metric | Naive random generator + self-adjacency bug | `lean-pekopuzzle` (Lean 4 proofs + `leanfran` TS) |
 |---|---|---|
-| Unique solution rate | ~90% (unchecked fallback admits multiple solutions) | **100% (20 / 20, guaranteed by `solveFlat_unique`)** |
-| Guess-free solvability | ~60% (false contradictions + bifurcation boards) | **100% (20 / 20; `hard` uses Lv4 Hall, `pekora` uses Lv5 Mixed Hall)** |
-| Browser runtime code | Hand-written duplicate implementation | **Generated directly from Lean 4 via `leanfran` (Vite `index.js` 52.9 kB gzip)** |
+| Unique solution rate | ~90% (unchecked fallback admits multiple solutions) | **100% (25 / 25, guaranteed by `solveFlat_unique`)** |
+| Guess-free solvability | ~60% (false contradictions + bifurcation boards) | **100% (25 / 25, `hard` uses Lv4 Hall, `pekora` uses Lv5 Mixed Hall)** |
+| Browser runtime code | Hand-written duplicate implementation | **Generated directly from Lean 4 via `leanfran`** |
 | Rule soundness guarantee | None (self-adjacency silently rejects valid boards) | **Universal Lean 4 theorems `step_sound` and `solveFlat_unique`** |
 
 ## Web Demo
@@ -93,9 +93,11 @@ Live at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com/?lang=en) (support
 ### Key Features
 
 - **Fast, tactile controls**: Single tap to mark `×`, drag across cells to paint or clear `×`, double-tap or right-click to place a piece, undo (`Z`), and a confirmation modal before discarding in-progress boards.
+- **Keyboard controls**. Tab to the board, use the arrow keys to move, press Space to toggle `×`, and press Enter to place or remove a piece. Each cell announces its coordinates, region and mark.
+- **Local scores and settings**. Open the star button to download a JSON copy of the saved records and current values. This file does not include the board in play. If a save warning appears, download the file before closing the tab. The game keeps the original score record under `pekopuzzle_progress_v1.original` before updating an existing save. Unreadable records stay untouched.
 - **Permalink puzzle sharing**: Both the clear overlay and menu generate a 44-character Base64url link (`?b=...`) for the current board while keeping normal play URLs clean. Opening a shared link verifies the board directly in Lean (`solveFlat`) and selects the matching difficulty tier.
 - **Localized coordinates, zero-leap hints, and last-move explanation**: Supports both English grid coordinates (`A` to `I`, `1` to `9`) and Japanese shogi file-and-rank coordinates on a 9x9 board, with a one-tap language switch in the footer and menu. The hint finder (`findHintBatch_sound`) returns all targets justified by a single rule from the exact marks visible on screen (`H`), and the reverse-inference button (`explainExclude_sound` / `explainMoveFlat`, shortcut `E`) explains why the player's most recent move is logically valid (single step or pruned multi-step lookahead chain).
-- **Five strict difficulty levels with Web Worker prefetch**: Every generated board is guaranteed to require its target deduction tier (`peko`: Lv1 only, `easy`: Lv2, `normal`: Lv3, `hard`: Lv4 Hall elimination, `pekora`: Lv5 Mixed Hall with 2x2 boxes). A Web Worker pre-generates upcoming puzzles in the background for instant switching, while a dedicated logic Web Worker handles move scoring and reverse-inference off the main thread.
+- **Five strict difficulty levels with Web Worker prefetch**: Every generated board is guaranteed to require its target deduction tier (`peko`: Lv1 only, `easy`: Lv2, `normal`: Lv3, `hard`: Lv4 Hall elimination, `pekora`: Lv5 Mixed Hall with 2x2 boxes). A Web Worker prepares puzzles in the background. If generation takes longer than 2.5 seconds or the worker fails, the game verifies a reserve board of the requested difficulty using the shared puzzle loader. Each tier has three reserve boards. A separate worker handles scoring and explanations.
 - **Real-time logic scoring and technique guide**: Every player move is classified by `classifyMoveFlat` (Lv1 through Lv5) to award points and update ranks. On clearing the 9th piece, any remaining unopened cells cascade open from top-left to bottom-right for `+10pt` each. An in-game guide illustrates Lv1 through Lv5 including Hall's Marriage Theorem and Mixed Hall with 2x2 boxes.
 - **Accessible visuals**: Modern pastel 9-color default theme rendered with a single SVG border overlay (no CSS border corner notches), plus a Color Universal Design (CUD) 9-color palette optimized to `min ΔE00 >= 12` under Machado-2009 Protan, Deutan, and Tritan simulations alongside toggleable geometric region patterns.
 - **Zero-cost static hosting**: Deployed to Cloudflare via `web/cloudflare.config.ts` in an assets-only configuration (`Total Upload: 0.00 KiB`), serving static files with zero Worker invocations.
@@ -123,7 +125,7 @@ All proofs are written in pure Lean 4 (`v4.35.0`) without Mathlib and hold unive
 ### Trusted Computing Base
 
 - **Lean 4 kernel and standard axioms**: `[propext, Classical.choice, Quot.sound]` (pinned in `audit.expected`).
-- **`leanfran` transpiler and runtime (`leanfran@0.17.0`)**: Trusted for IR-to-TypeScript translation, cross-checked across 20 puzzles (5 per difficulty) against the native Lean binary (`pekopuzzle-verify`) in `web/verify.ts`.
+- **`leanfran` transpiler and runtime (`leanfran@0.17.0`)**: Trusted for IR-to-TypeScript translation, cross-checked across 25 puzzles (5 per difficulty) against the native Lean binary (`pekopuzzle-verify`) in `web/verify.ts`.
 - **Board generation heuristics**: Region growth and local repair in `web/src/generator.ts` only propose candidates; uniqueness and guess-free solvability are enforced by the Lean-generated `Pekopuzzle.solveFlat`.
 
 ## Repository Structure

@@ -52,6 +52,8 @@
       </button>
     </div>
 
+    <div id="saveWarning" role="alert" hidden></div>
+
     <div class="difficulty-tabs" role="tablist" aria-label="Difficulty">
       <button class="diff-tab diff-peko" data-diff="peko" role="tab" aria-selected="false">Peko</button>
       <button class="diff-tab" data-diff="easy" role="tab" aria-selected="false">Easy</button>
@@ -67,7 +69,7 @@
         </div>
         <div class="coord-corner" aria-hidden="true"></div>
         <div class="board-stage">
-          <div id="board" class="board" aria-label="Puzzle board"></div>
+          <div id="board" role="group" class="board" aria-label="Puzzle board"></div>
           <div id="sharedChip" class="shared-chip" aria-hidden="true"></div>
           <div id="floatLayer" class="float-layer" aria-hidden="true"></div>
           <div id="clearFxLayer" class="clear-fx-layer" aria-hidden="true"></div>
@@ -270,6 +272,7 @@
       </div>
       <button id="openLogicGuideBtn" class="modal-btn">Logic Guide &amp; Hall's Theorem</button>
       <p id="statsNote" class="howto-note">Higher-level deductions earn more points. Unopened cells left at clear award +10pt each, plus bonuses for no misses and no hints.</p>
+      <button id="exportBtn" class="modal-btn">Download scores and settings (JSON)</button>
       <button id="statsCloseBtn" class="modal-btn primary">Close</button>
     </div>
   </div>

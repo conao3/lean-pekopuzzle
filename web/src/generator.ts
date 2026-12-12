@@ -594,20 +594,10 @@ export interface MoveAward {
   label: string;
 }
 
-export interface PlayerProgress {
-  totalPoints: number;
-  clearedCount: number;
-  streak: number;
-  bestStreak: number;
-  levelCounts: [number, number, number, number, number]; // Lv1..Lv5 moves scored
-}
-
 export interface RankInfo {
   title: string;
   nextPoints: number | null;
 }
-
-const PROGRESS_STORAGE_KEY = "pekopuzzle_progress_v1";
 
 const RANK_THRESHOLDS: readonly number[] = [0, 50, 150, 400, 800, 1500];
 
@@ -619,46 +609,6 @@ export function getRankInfo(totalPoints: number, lang: Lang = "en"): RankInfo {
   const next = idx + 1 < RANK_THRESHOLDS.length ? RANK_THRESHOLDS[idx + 1] : null;
   const titles = UI_STRINGS[lang].rankTitles;
   return { title: titles[idx] ?? titles[0], nextPoints: next };
-}
-
-export function loadProgress(): PlayerProgress {
-  const fallback: PlayerProgress = {
-    totalPoints: 0,
-    clearedCount: 0,
-    streak: 0,
-    bestStreak: 0,
-    levelCounts: [0, 0, 0, 0, 0],
-  };
-  try {
-    const raw = localStorage.getItem(PROGRESS_STORAGE_KEY);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as Partial<PlayerProgress>;
-    const rawCounts = Array.isArray(parsed.levelCounts) ? parsed.levelCounts : [];
-    const levelCounts: [number, number, number, number, number] = [
-      Number(rawCounts[0]) || 0,
-      Number(rawCounts[1]) || 0,
-      Number(rawCounts[2]) || 0,
-      Number(rawCounts[3]) || 0,
-      Number(rawCounts[4]) || 0,
-    ];
-    return {
-      totalPoints: Number(parsed.totalPoints) || 0,
-      clearedCount: Number(parsed.clearedCount) || 0,
-      streak: Number(parsed.streak) || 0,
-      bestStreak: Number(parsed.bestStreak) || 0,
-      levelCounts,
-    };
-  } catch {
-    return fallback;
-  }
-}
-
-export function saveProgress(prog: PlayerProgress): void {
-  try {
-    localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(prog));
-  } catch {
-    // Ignore storage quota or private mode errors
-  }
 }
 
 export function awardFromLevel(lv: number, mark: 1 | 2, lang: Lang = "en"): MoveAward {
