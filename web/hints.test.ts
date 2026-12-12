@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Pekopuzzle } from "./src/_lean/Pekopuzzle/Api.ts";
+import { EXCLUDED, PLACED, SIZE, UNKNOWN, findHumanHint, loadSharedPuzzle } from "./src/generator.ts";
+
+const { regionGrid, flatRegions, solutionCols } = loadSharedPuzzle(
+  "ARW8AagiAYZz2FSqRwIpUo3zboQj-7Yh6iV6dc5IH6Q0",
+)!;
+const position = [
+  "200000200",
+  "022202200",
+  "022200200",
+  "002220200",
+  "002220200",
+  "000000200",
+  "002000200",
+  "202022222",
+  "222222122",
+].map(row => [...row].map(Number));
+
+function hint(state: number[][]) {
+  const result = findHumanHint(regionGrid, flatRegions, state, solutionCols);
+  assert.ok(result);
+  return result;
+}
+
+function batch(level: number, state: number[][]) {
+  return Pekopuzzle.findHintBatchFlat(SIZE, level, flatRegions, state.flat());
+}
+
+test("a six-cell Hall deduction beats a one-cell common conflict", () => {
+  const smaller = batch(3, position)!;
+  assert.equal(Number(smaller.action.rule), 6);
+  assert.deepEqual(smaller.targets.map(t => [Number(t.row), Number(t.col)]), [[5, 8]]);
+  const best = hint(position);
+  assert.equal(Number(best.action?.rule), 4);
+  assert.deepEqual(best.targets, [[3, 0], [3, 5], [4, 0], [4, 5], [5, 0], [6, 0]]);
+  assert.deepEqual(batch(4, position), batch(5, position));
+  assert.deepEqual(Pekopuzzle.findHintFlat(SIZE, 5, flatRegions, position.flat()), best.action);
+});
+
+test("recompute mixed Hall covers after each visible batch without counting marked cells twice", () => {
+  const state = position.map(row => row.slice());
+  for (const [rule, count] of [[4, 6], [5, 4], [5, 7]]) {
+    const next = hint(state);
+    assert.equal(Number(next.action?.rule), rule);
+    assert.equal(next.targets.length, count);
+    assert.ok(next.targets.some(([r, c]) => r === next.target[0] && c === next.target[1]));
+    for (const [r, c] of next.targets) {
+      assert.equal(state[r][c], UNKNOWN);
+      assert.notEqual(solutionCols[r], c);
+      state[r][c] = EXCLUDED;
+    }
+  }
+});
+
+test("compare different placements within the same rule", () => {
+  const state = regionGrid.map(row => row.map((): number => UNKNOWN));
+  state[0][2] = PLACED;
+  state[1][0] = PLACED;
+  const best = hint(state);
+  assert.equal(Number(best.action?.rule), 1);
+  assert.deepEqual(best.premiseCells, [[1, 0]]);
+  assert.equal(best.targets.length, 26);
+});
+
+test("prefer the simpler rule on a tie and place only when there are no exclusions", () => {
+  const state = regionGrid.map(row => row.map(() => UNKNOWN));
+  assert.equal(Number(batch(1, state)!.action.rule), 0);
+  const two = batch(2, state)!;
+  assert.equal(Number(two.action.rule), 2);
+  assert.equal(two.targets.length, 12);
+  assert.deepEqual(batch(3, state), two);
+  const singles = regionGrid.map((row, r) => row.map((_, c) => solutionCols[r] === c ? UNKNOWN : EXCLUDED));
+  assert.equal(Number(hint(singles).action?.rule), 0);
+});
+
+test("correct a mistaken cross before suggesting any deduction", () => {
+  const state = position.map(row => row.slice());
+  state[0][solutionCols[0]] = EXCLUDED;
+  const result = hint(state);
+  assert.equal(result.kind, "mistakeX");
+  assert.deepEqual(result.targets, [[0, solutionCols[0]]]);
+});

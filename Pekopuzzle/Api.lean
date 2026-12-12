@@ -141,21 +141,150 @@ theorem solveFlat_unique (n : Nat) (maxLevel : Nat) (flatRegions : Array Nat)
       exact ⟨cand, solveBoard_unique maxLevel (boardOfFlat n hpos flatRegions) cand hsol⟩
   · cases hsolved
 
-/-- Find the next verified single deduction step strictly from the actual player board state `st`
-    (no hidden mental propagation, so hints never skip visible unmarked conflicts). -/
+private def subsetsOfSizeApi {α : Type} : Nat → List α → List (List α)
+  | 0, _ => [[]]
+  | _ + 1, [] => []
+  | k + 1, x :: xs =>
+    (subsetsOfSizeApi k xs).map (fun s => x :: s) ++ subsetsOfSizeApi (k + 1) xs
+
+private def dedupListApi {α : Type} [DecidableEq α] : List α → List α
+  | [] => []
+  | x :: xs =>
+    let rest := dedupListApi xs
+    if rest.any (fun y => decide (y = x)) then rest else x :: rest
+
+private abbrev HintChoice (n : Nat) := Option (Action n × Nat)
+
+private def preferHint {n : Nat} (best : HintChoice n) (targets : List (Coord n))
+    (make : Coord n → Action n) : HintChoice n :=
+  match targets with
+  | [] => best
+  | q :: _ =>
+    let count := targets.length
+    match best with
+    | none => some (make q, count)
+    | some (_, size) => if count > size then some (make q, count) else best
+
+private abbrev HintGroup (n : Nat) := Group n × List (Coord n)
+
+private def bestHall {n : Nat} (b : Board n) (unknown : List (Coord n))
+    (active : List (HintGroup n)) (proj : Coord n → Group n) (best : HintChoice n) :
+    HintChoice n :=
+  let projected := active.map fun (g, ps) => (g, dedupListApi (ps.map proj))
+  [2, 3, 4].foldl (fun best k =>
+    let eligible := projected.filter fun pair => pair.2.length ≤ k
+    (subsetsOfSizeApi k eligible).foldl (fun best pairs =>
+      let dst := dedupListApi (pairs.flatMap Prod.snd)
+      if dst.length != k then best else
+      let src := pairs.map Prod.fst
+      let targets := unknown.filter fun q =>
+        dst.contains (proj q) && src.all (fun g => !inGroupB b g q)
+      preferHint best targets fun q => .subsetExclusion src dst (proj q) q
+    ) best
+  ) best
+
+private def bestCover {n : Nat} (b : Board n) (unknown : List (Coord n))
+    (src : List (Group n)) (options : Array (List (Slot n))) :
+    Nat → List (Coord n) → List (Slot n) → HintChoice n → HintChoice n
+  | 0, [], acc, best =>
+    let dst := acc.reverse
+    let targets := unknown.filter fun q =>
+      dst.any (fun s => inSlotB b s q) && src.all (fun g => !inGroupB b g q)
+    match targets with
+    | [] => best
+    | q :: _ =>
+      match dst.find? (fun s => inSlotB b s q) with
+      | none => best
+      | some slot => preferHint best targets fun p => .mixedHall src dst slot p
+  | 0, _ :: _, _, best => best
+  | _ + 1, [], _, best => best
+  | k + 1, p :: ps, acc, best =>
+    (options.getD (cellIdx p) []).foldl (fun best s =>
+      if k == 0 then
+        if ps.all (inSlotB b s) then bestCover b unknown src options 0 [] (s :: acc) best
+        else best
+      else
+        let rest := ps.filter fun q => !inSlotB b s q
+        bestCover b unknown src options k rest (s :: acc) best
+    ) best
+
+private def bestMixedHall {n : Nat} (b : Board n) (unknown : List (Coord n))
+    (active : List (HintGroup n)) (allowRow allowCol allowReg : Bool)
+    (k : Nat) (best : HintChoice n) : HintChoice n :=
+  if active.length < k then best else
+  let options := ((allCoords n).map (slotsContainingCell b allowRow allowCol allowReg)).toArray
+  (subsetsOfSizeApi k active).foldl (fun best pairs =>
+    let src := pairs.map Prod.fst
+    bestCover b unknown src options k (pairs.flatMap Prod.snd) [] best
+  ) best
+
+private def selectHint {n : Nat} (maxLevel : Nat) (b : Board n) (st : BoardState n) :
+    Option (Action n) :=
+  let unknown := (allCoords n).filter fun q => st q.1 q.2 == .unknown
+  let placed := (allCoords n).filter fun p => st p.1 p.2 == .placed
+  let best := placed.foldl (fun best p =>
+    preferHint best (unknown.filter (conflictsB b p)) (.excludeConflict p)) none
+  let active (mk : Fin n → Group n) := (allFins n).filterMap fun i =>
+    let g := mk i
+    let ps := openCells b st g
+    if ps.isEmpty || ps.any (fun p => st p.1 p.2 == .placed) then none else some (g, ps)
+  let rows := active .row
+  let cols := active .col
+  let regs := active .reg
+  let groups := rows ++ cols ++ regs
+  let placement := groups.findSome? fun (g, ps) =>
+    match ps with
+    | [p] => some (Action.placeSingle g p)
+    | _ => none
+  if best.isNone && groups.all (fun pair => pair.2.length == 1) then placement else
+  let region := fun (p : Coord n) => Group.reg (b.region p.1 p.2)
+  let locked (dst : Coord n → Group n) (best : HintChoice n) (pair : HintGroup n) :=
+    match pair.2 with
+    | p :: q :: rest =>
+      let g := dst p
+      if (q :: rest).all (inGroupB b g) then
+        preferHint best (unknown.filter fun t => inGroupB b g t && !inGroupB b pair.1 t)
+          (.groupContainment pair.1 g)
+      else best
+    | _ => best
+  let best := if maxLevel < 2 then best else
+    let best := regs.foldl (fun best pair =>
+      locked (fun p => .col p.2) (locked (fun p => .row p.1) best pair) pair) best
+    (rows ++ cols).foldl (locked region) best
+  let common (rel : Coord n → Coord n → Bool) (mk : Group n → Coord n → Action n)
+      (best : HintChoice n) (pair : HintGroup n) :=
+    if pair.2.length < 2 then best else
+    preferHint best (unknown.filter fun q => pair.2.all (fun p => rel p q)) (mk pair.1)
+  let best := if maxLevel < 3 then best else
+    let best := groups.foldl (common isAdjacentB .commonNeighbor) best
+    groups.foldl (common (conflictsB b) .commonConflict) best
+  let best := if maxLevel < 4 then best else
+    let best := bestHall b unknown regs (fun p => .row p.1) best
+    let best := bestHall b unknown regs (fun p => .col p.2) best
+    let best := bestHall b unknown rows region best
+    bestHall b unknown cols region best
+  let best := if maxLevel < 5 then best else
+    let best := bestMixedHall b unknown regs true true false 2 best
+    let best := bestMixedHall b unknown rows false true true 2 best
+    let best := bestMixedHall b unknown cols true false true 2 best
+    bestMixedHall b unknown regs true true false 3 best
+  match best with
+  | some (act, _) => some act
+  | none => placement
+
+/-- Select the largest visible exclusion batch, breaking ties by rule order.
+    When no exclusion is available, suggest a forced placement. -/
 def findHintAction {n : Nat} (maxLevel : Nat) (b : Board n) (st : BoardState n) :
     Option (Action n) :=
-  match findNextAction maxLevel b st with
+  match selectHint maxLevel b st with
   | none => none
   | some act => if checkActionB b st act then some act else none
 
-/-- Soundness theorem for hints: every action returned by `findHintAction` is a valid
-    single deduction step directly on the player's actual visible board state `st`. -/
-theorem findHintAction_sound {n : Nat} {maxLevel : Nat} {b : Board n} {st : BoardState n}
+private theorem findHintAction_checked {n : Nat} {maxLevel : Nat} {b : Board n} {st : BoardState n}
     {act : Action n} (h : findHintAction maxLevel b st = some act) :
-    Step b st (applyAction st act) := by
+    checkActionB b st act = true := by
   unfold findHintAction at h
-  cases hfind : findNextAction maxLevel b st with
+  cases hfind : selectHint maxLevel b st with
   | none =>
     rw [hfind] at h
     cases h
@@ -166,8 +295,14 @@ theorem findHintAction_sound {n : Nat} {maxLevel : Nat} {b : Board n} {st : Boar
     · rename_i hchk
       injection h with hEq
       subst hEq
-      exact checkActionB_sound hchk
+      exact hchk
     · cases h
+
+/-- Every hint is a valid single deduction step on the visible board state. -/
+theorem findHintAction_sound {n : Nat} {maxLevel : Nat} {b : Board n} {st : BoardState n}
+    {act : Action n} (h : findHintAction maxLevel b st = some act) :
+    Step b st (applyAction st act) :=
+  checkActionB_sound (findHintAction_checked h)
 
 /-- Find the next verified deduction step strictly from the current visible player state. -/
 def findHintFlat (n : Nat) (maxLevel : Nat) (flatRegions : Array Nat) (flatState : Array Nat) :
@@ -200,11 +335,11 @@ def collectBatchTargets {n : Nat} (b : Board n) (st : BoardState n) :
   | .subsetExclusion Gs₁ Gs₂ _ _ =>
     (allCoords n).filter fun q =>
       decide (st q.1 q.2 = .unknown) &&
-      Gs₂.any fun H => checkActionB b st (.subsetExclusion Gs₁ Gs₂ H q)
+      Gs₁.all (fun G => !inGroupB b G q) && Gs₂.any (fun H => inGroupB b H q)
   | .mixedHall Gs₁ Ss₂ _ _ =>
     (allCoords n).filter fun q =>
       decide (st q.1 q.2 = .unknown) &&
-      Ss₂.any fun S => checkActionB b st (.mixedHall Gs₁ Ss₂ S q)
+      Gs₁.all (fun G => !inGroupB b G q) && Ss₂.any (fun S => inSlotB b S q)
 
 /-- Find the next verified deduction rule firing and every currently open target cell
     justified by that single rule on the visible board state `st`. -/
@@ -235,7 +370,8 @@ theorem findHintBatch_sound {n : Nat} {maxLevel : Nat} {b : Board n} {st : Board
     injection hPair with hAct hTargets
     subst hAct
     subst hTargets
-    have hStep := findHintAction_sound hfind
+    have hvalid := findHintAction_checked hfind
+    have hStep := checkActionB_sound hvalid
     refine ⟨hStep, ?_⟩
     intro q hq
     cases a with
@@ -257,12 +393,16 @@ theorem findHintBatch_sound {n : Nat} {maxLevel : Nat} {b : Board n} {st : Board
       exact checkActionB_sound hq.2.2
     | subsetExclusion Gs₁ Gs₂ H₀ r0 =>
       simp only [collectBatchTargets, List.mem_filter, Bool.and_eq_true, List.any_eq_true] at hq
-      obtain ⟨H, _, hchk⟩ := hq.2.2
-      exact checkActionB_sound hchk
+      obtain ⟨H, hmem, hin⟩ := hq.2.2
+      apply checkActionB_sound (act := .subsetExclusion Gs₁ Gs₂ H q)
+      simp only [checkActionB, Bool.and_eq_true] at hvalid ⊢
+      exact ⟨⟨⟨hvalid.1.1.1, List.any_eq_true.mpr ⟨H, hmem, by simp⟩⟩, hin⟩, hq.2.1.2⟩
     | mixedHall Gs₁ Ss₂ S₀ r0 =>
       simp only [collectBatchTargets, List.mem_filter, Bool.and_eq_true, List.any_eq_true] at hq
-      obtain ⟨S, _, hchk⟩ := hq.2.2
-      exact checkActionB_sound hchk
+      obtain ⟨S, hmem, hin⟩ := hq.2.2
+      apply checkActionB_sound (act := .mixedHall Gs₁ Ss₂ S q)
+      simp only [checkActionB, Bool.and_eq_true] at hvalid ⊢
+      exact ⟨⟨⟨hvalid.1.1.1, List.any_eq_true.mpr ⟨S, hmem, by simp⟩⟩, hin⟩, hq.2.1.2⟩
 
 /-- Find the next verified batched hint directly from the flat visible player state. -/
 def findHintBatchFlat (n : Nat) (maxLevel : Nat) (flatRegions : Array Nat) (flatState : Array Nat) :
@@ -334,18 +474,6 @@ private def findExcludeLv3 {n : Nat} (b : Board n) (st : BoardState n) (q : Coor
   | none =>
     (allGroups n).findSome? fun G =>
       if checkActionB b st (.commonConflict G q) then some (.commonConflict G q) else none
-
-private def subsetsOfSizeApi {α : Type} : Nat → List α → List (List α)
-  | 0, _ => [[]]
-  | _ + 1, [] => []
-  | k + 1, x :: xs =>
-    (subsetsOfSizeApi k xs).map (fun s => x :: s) ++ subsetsOfSizeApi (k + 1) xs
-
-private def dedupListApi {α : Type} [DecidableEq α] : List α → List α
-  | [] => []
-  | x :: xs =>
-    let rest := dedupListApi xs
-    if rest.any (fun y => decide (y = x)) then rest else x :: rest
 
 private def findExcludeLv4Family {n : Nat} (b : Board n) (st : BoardState n) (q : Coord n)
     (srcGroups : List (Group n)) (proj : Coord n → Group n) : Option (Action n) :=

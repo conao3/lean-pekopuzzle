@@ -483,7 +483,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       }),
       lockedLine: (g1, g2, target, count) => ({
         tag: "絞り込み",
-        message: `${g1 ?? ""}のぺこら（青枠）は必ず${g2 ?? ""}のどこかに入ります。そのため${g2 ?? ""}の他色である${target}には置けません。`,
+        message: `${g1 ?? ""}のぺこら（青枠）は必ず${g2 ?? ""}のどこかに入ります。そのため、青枠の外にある${target}には置けません。`,
         applyLabel: count > 1 ? `${count}マスに × を付ける` : "× を付ける",
       }),
       touching: (group, target, count) => ({
@@ -498,12 +498,12 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       }),
       hallGroup: (s1, s2, groupCount, target, targetCount) => ({
         tag: "Hall 理論",
-        message: `${s1}のぺこら${groupCount}人（青枠）は、すべて${s2}の中に入ります。それで満員になるため、他色の${target}には置けません。`,
+        message: `${s1}のぺこら${groupCount}人（青枠）は、すべて${s2}の中に入ります。これで満員になるため、青枠の外にある${target}には置けません。`,
         applyLabel: targetCount > 1 ? `${targetCount}マスに × を付ける` : "× を付ける",
       }),
       mixedHall: (s1, s2, groupCount, target, targetCount) => ({
         tag: "混合 Hall",
-        message: `${s1}のぺこら${groupCount}人（青枠）は、すべて${s2}（各定員1）の中に収まります。それで満員になるため、他色の${target}には置けません。`,
+        message: `${s1}のぺこら${groupCount}人（青枠）は、すべて${s2}（各定員1）の中に収まります。これで満員になるため、青枠の外にある${target}には置けません。`,
         applyLabel: targetCount > 1 ? `${targetCount}マスに × を付ける` : "× を付ける",
       }),
     },
