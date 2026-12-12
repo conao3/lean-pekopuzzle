@@ -92,14 +92,16 @@ export interface VerifiedPuzzle {
   difficulty: Difficulty;
 }
 
-export interface HumanHint {
-  kind: "mistakeX" | "deduction";
-  action?: Pekopuzzle_ApiAction;
-  target: [number, number];
-  targets: [number, number][];
-  premiseCells: [number, number][];
-  scopeCells: [number, number][];
-}
+type Cell = [number, number];
+
+export type HumanHint = {
+  targets: [Cell, ...Cell[]];
+  premiseCells: Cell[];
+  scopeCells: Cell[];
+} & (
+  | { kind: "mistakeX"; action?: never }
+  | { kind: "deduction"; action: Pekopuzzle_ApiAction }
+);
 
 export interface LastPlayerMove {
   r: number;
@@ -207,7 +209,6 @@ export function findHumanHint(
     if (playerStateGrid[r][sc] === EXCLUDED) {
       return {
         kind: "mistakeX",
-        target: [r, sc],
         targets: [[r, sc]],
         premiseCells: [],
         scopeCells: [],
@@ -215,17 +216,14 @@ export function findHumanHint(
     }
   }
 
-  // Call the Lean-verified batched hint finder compiled via leanfran (Levels 1-5)
-  const flatState = playerStateGrid.flat();
-  const batch = Pekopuzzle.findHintBatchFlat(n, maxLevel, flatRegions, flatState);
+  const batch = Pekopuzzle.findHintBatchFlat(n, maxLevel, flatRegions, playerStateGrid.flat());
   if (!batch) return null;
 
   const act = batch.action;
-  const primaryTarget: [number, number] = [Number(act.targetRow), Number(act.targetCol)];
-  const targets: [number, number][] =
-    batch.targets.length > 0
-      ? batch.targets.map((t) => [Number(t.row), Number(t.col)])
-      : [primaryTarget];
+  const [first, ...rest] = batch.targets;
+  if (!first) return null;
+  const toCell = (t: typeof first): Cell => [Number(t.row), Number(t.col)];
+  const targets: HumanHint["targets"] = [toCell(first), ...rest.map(toCell)];
 
   const { premiseCells, scopeCells } = computeActionHighlights(
     regionGrid,
@@ -237,7 +235,6 @@ export function findHumanHint(
   return {
     kind: "deduction",
     action: act,
-    target: primaryTarget,
     targets,
     premiseCells,
     scopeCells,

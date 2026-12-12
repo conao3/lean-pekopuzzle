@@ -121,13 +121,13 @@ export function describeMoveExplanation(
 }
 
 export function describeHint(hint: HumanHint, regionGrid: number[][], lang: Lang = "en"): HintView {
-  const [r, c] = hint.target;
+  const [r, c] = hint.targets[0];
   const count = hint.targets.length;
   const coord = formatCoordForLang(r, c, regionGrid.length, lang);
   const h = UI_STRINGS[lang].hints;
   const here = count > 1 ? h.highlightedCells(count) : h.highlightedCell(coord);
 
-  if (hint.kind === "mistakeX" || !hint.action) {
+  if (hint.kind === "mistakeX") {
     return { level: null, legend: "", ...h.mistake(here) };
   }
 

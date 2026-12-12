@@ -1,4 +1,5 @@
 import "./styles.css";
+import { createRegionBordersSvg, renderCellMark } from "./boardView.ts";
 import {
   SIZE,
   getRegionMeta,
@@ -29,7 +30,6 @@ import {
   detectInitialLang,
   LANG_STORAGE_NAME,
   getCoordHeaders,
-  formatCoordForLang,
   UI_STRINGS,
   type Lang,
 } from "./i18n.ts";
@@ -579,19 +579,16 @@ function applyAutoExcludeWaves(elapsed: number, animate: boolean): void {
     for (const { r, c } of wave.cells) {
       if (stateGrid[r][c] === PLACED) continue;
       const cell = cellEls[r][c];
-      if (animate) cell.classList.add("sweep-flash-wave");
       if (stateGrid[r][c] === EXCLUDED) {
-        if (animate) cell.querySelector(".x-layer:not(.wave-pop)")?.classList.add("wave-echo");
+        if (animate) {
+          cell.classList.add("sweep-flash-wave");
+          cell.querySelector(".x-layer:not(.wave-pop)")?.classList.add("wave-echo");
+        }
         continue;
       }
       stateGrid[r][c] = EXCLUDED;
       if (awardAutoExcludeCell(r, c)) awarded = true;
-      cell.dataset.mark = "x";
-      cell.classList.add("mark-x");
-      updateCellLabel(cell, r, c, "x");
-      const overlay = createXOverlay();
-      if (animate) overlay.classList.add("wave-pop");
-      cell.replaceChildren(overlay);
+      renderCellMark(cell, "x", currentLang, animate ? "wave" : undefined);
     }
   }
   if (awarded) {
@@ -623,74 +620,6 @@ function startAutoExcludeSweep(r: number, c: number): void {
     if (autoExcludeWaves.length) autoExcludeFrame = requestAnimationFrame(advance);
   };
   autoExcludeFrame = requestAnimationFrame(advance);
-}
-
-function createRegionBordersSvg(regionGrid: number[][]): SVGSVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("class", "region-borders-svg");
-  svg.setAttribute("viewBox", `0 0 ${SIZE} ${SIZE}`);
-  svg.setAttribute("preserveAspectRatio", "none");
-  svg.setAttribute("aria-hidden", "true");
-
-  // Layer 1: crisp uniform interior cell grid lines
-  const gridParts: string[] = [];
-  for (let i = 1; i < SIZE; i++) {
-    gridParts.push(`M${i},0V${SIZE}`);
-    gridParts.push(`M0,${i}H${SIZE}`);
-  }
-  const gridPath = document.createElementNS(ns, "path");
-  gridPath.setAttribute("d", gridParts.join(""));
-  gridPath.setAttribute("fill", "none");
-  gridPath.setAttribute("stroke", "rgba(91, 111, 134, 0.14)");
-  gridPath.setAttribute("stroke-width", "1");
-  gridPath.setAttribute("vector-effect", "non-scaling-stroke");
-  svg.appendChild(gridPath);
-
-  // Layer 2: thick region boundary segments with clean rounded joints at every vertex
-  const borderParts: string[] = [];
-  for (let r = 0; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      const reg = regionGrid[r][c];
-      if (r > 0 && regionGrid[r - 1][c] !== reg) {
-        borderParts.push(`M${c},${r}h1`);
-      }
-      if (c > 0 && regionGrid[r][c - 1] !== reg) {
-        borderParts.push(`M${c},${r}v1`);
-      }
-    }
-  }
-  const borderPath = document.createElementNS(ns, "path");
-  borderPath.setAttribute("d", borderParts.join(""));
-  borderPath.setAttribute("fill", "none");
-  borderPath.setAttribute("stroke", colorTheme === "cud" ? "#3c4f66" : "#5b6f86");
-  borderPath.setAttribute("stroke-width", "2.1");
-  borderPath.setAttribute("stroke-linecap", "round");
-  borderPath.setAttribute("stroke-linejoin", "round");
-  borderPath.setAttribute("vector-effect", "non-scaling-stroke");
-  svg.appendChild(borderPath);
-
-  return svg;
-}
-
-const xTemplate = createXTemplate();
-
-function createXOverlay(): HTMLSpanElement {
-  return xTemplate.cloneNode(true) as HTMLSpanElement;
-}
-
-function createXTemplate(): HTMLSpanElement {
-  const layer = document.createElement("span");
-  layer.className = "x-layer";
-  layer.innerHTML = `
-    <svg class="x-svg" viewBox="0 0 24 24" aria-hidden="true">
-      <line x1="4.8" y1="4.8" x2="19.2" y2="19.2" stroke="#5b6f86" stroke-width="6.0" stroke-opacity="0.48" stroke-linecap="round" />
-      <line x1="19.2" y1="4.8" x2="4.8" y2="19.2" stroke="#5b6f86" stroke-width="6.0" stroke-opacity="0.48" stroke-linecap="round" />
-      <line x1="4.8" y1="4.8" x2="19.2" y2="19.2" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" />
-      <line x1="19.2" y1="4.8" x2="4.8" y2="19.2" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" />
-    </svg>
-  `;
-  return layer;
 }
 
 function countPlaced(): number {
@@ -1058,7 +987,6 @@ function awardMovePoints(
   r: number,
   c: number,
   mark: 1 | 2,
-  showFloatForLv1 = false,
 ): void {
   const scoreKey = `${mark}:${r},${c}`;
   if (!puzzle || scoredCells.has(scoreKey)) return;
@@ -1086,7 +1014,7 @@ function awardMovePoints(
       }
     }
 
-    if (mark === 1 || award.level >= 2 || showFloatForLv1) {
+    if (mark === PLACED || award.level >= 2) {
       showFloatingPoints(r, c, award.points, award.label, award.level);
     }
   });
@@ -1185,12 +1113,6 @@ function triggerPuzzleClear(): void {
   render();
   updateScorePill(false, startDisplayedPoints);
 
-  const cellMap = new Map<string, HTMLElement>();
-  boardEl.querySelectorAll<HTMLElement>(".cell").forEach((el) => {
-    cellMap.set(`${el.dataset.r},${el.dataset.c}`, el);
-  });
-
-  // Fast, rhythmic cascade; x-only reveals each hidden Pekora with a slower dramatic beat
   const stepMs =
     clearStyle === "x-only"
       ? 95
@@ -1217,26 +1139,12 @@ function triggerPuzzleClear(): void {
 
     const item = sweepCells[idx++];
     stateGrid[item.r][item.c] = item.target;
-    const cellEl = cellMap.get(`${item.r},${item.c}`);
-    if (cellEl) {
-      if (item.target === PLACED) {
-        cellEl.dataset.mark = "placed";
-        const reveal = clearStyle === "x-only";
-        cellEl.classList.add("mark-pekora", reveal ? "sweep-flash-xonly" : "sweep-flash");
-        cellEl.replaceChildren(
-          createPekoraSvg(reveal ? "pekora-icon pekora-reveal-pop" : "pekora-icon pop", "clear"),
-        );
-      } else {
-        cellEl.dataset.mark = "x";
-        cellEl.classList.add(
-          "mark-x",
-          clearStyle === "pekora-only" ? "sweep-flash-gold" : "sweep-flash",
-        );
-        const overlay = createXOverlay();
-        overlay.classList.add("sweep-pop");
-        cellEl.replaceChildren(overlay);
-      }
-    }
+    renderCellMark(
+      cellEls[item.r][item.c],
+      item.target === PLACED ? "placed" : "x",
+      currentLang,
+      clearStyle === "x-only" ? "reveal" : clearStyle === "pekora-only" ? "gold" : "sweep",
+    );
     if (item.awardPoint) {
       shownPoints += UNMARKED_CLEAR_CELL_POINTS;
       const bump = clearStyle === "x-only" || idx % 3 === 1 || idx === sweepCells.length;
@@ -1534,13 +1442,13 @@ function applyActiveHint(): void {
     return;
   }
   if (!activeHint) return;
-  const targets = activeHint.targets.length > 0 ? activeHint.targets : [activeHint.target];
+  const { targets } = activeHint;
   pushUndoSnapshot();
   if (activeHint.kind === "mistakeX") {
     for (const [r, c] of targets) {
       stateGrid[r][c] = UNKNOWN;
     }
-  } else if (activeHint.action && Number(activeHint.action.rule) === 0) {
+  } else if (Number(activeHint.action.rule) === 0) {
     const [r, c] = targets[0];
     scoredCells.add(`1:${r},${c}`);
     stateGrid[r][c] = PLACED;
@@ -1747,21 +1655,10 @@ function rebuildBoardDom(p: VerifiedPuzzle): void {
     }
     cellEls.push(rowEls);
   }
-  borderSvgEl = createRegionBordersSvg(p.regionGrid);
+  borderSvgEl = createRegionBordersSvg(p.regionGrid, colorTheme);
   boardEl.appendChild(borderSvgEl);
   renderedPuzzleRef = p;
   renderedThemeRef = colorTheme;
-}
-
-function updateCellLabel(
-  cell: HTMLElement,
-  r: number,
-  c: number,
-  mark: "empty" | "placed" | "x" | "revealed",
-): void {
-  const coord = formatCoordForLang(r, c, SIZE, currentLang);
-  const label = ui().cellLabel(coord, Number(cell.dataset.reg) + 1, mark);
-  if (cell.getAttribute("aria-label") !== label) cell.setAttribute("aria-label", label);
 }
 
 function render(): void {
@@ -1785,7 +1682,7 @@ function render(): void {
     }
     if (activeHint.kind === "mistakeX") {
       hintTargetKind = "mistake";
-    } else if (activeHint.action && Number(activeHint.action.rule) === 0) {
+    } else if (Number(activeHint.action.rule) === 0) {
       hintTargetKind = "place";
     } else {
       hintTargetKind = "exclude";
@@ -1821,7 +1718,7 @@ function render(): void {
         cellEls[r][c].style.backgroundColor = getRegionMeta(reg)?.color || "#e0e0e0";
       }
     }
-    const nextBorderSvg = createRegionBordersSvg(puzzle.regionGrid);
+    const nextBorderSvg = createRegionBordersSvg(puzzle.regionGrid, colorTheme);
     if (borderSvgEl) {
       borderSvgEl.replaceWith(nextBorderSvg);
     } else {
@@ -1866,36 +1763,13 @@ function render(): void {
       );
       cell.classList.toggle("hint-target-place", isHintTarget && hintTargetKind === "place");
       cell.classList.toggle("revealed-pekora", isRevealed);
-      cell.classList.toggle("mark-x", val === EXCLUDED);
 
       const desiredMark =
         val === PLACED ? "placed" : isRevealed ? "revealed" : val === EXCLUDED ? "x" : "empty";
 
-      updateCellLabel(cell, r, c, desiredMark);
+      renderCellMark(cell, desiredMark, currentLang, popCellKey === key ? "pop" : undefined);
       if (cell.getAttribute("aria-disabled") !== String(endedOrLoading)) {
         cell.setAttribute("aria-disabled", String(endedOrLoading));
-      }
-
-      if (cell.dataset.mark !== desiredMark) {
-        cell.dataset.mark = desiredMark;
-        cell.classList.remove(
-          "sweep-flash",
-          "sweep-flash-wave",
-          "sweep-flash-gold",
-          "sweep-flash-xonly",
-          "mark-pekora",
-        );
-        if (desiredMark === "placed") {
-          cell.replaceChildren(
-            createPekoraSvg(popCellKey === key ? "pekora-icon pop" : "pekora-icon"),
-          );
-        } else if (desiredMark === "revealed") {
-          cell.replaceChildren(createPekoraSvg("pekora-icon"));
-        } else if (desiredMark === "x") {
-          cell.replaceChildren(createXOverlay());
-        } else {
-          cell.replaceChildren();
-        }
       }
     }
   }
