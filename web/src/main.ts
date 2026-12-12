@@ -77,7 +77,7 @@ let colorTheme: ColorTheme = loadColorTheme();
 let patternMode = loadPatternMode();
 let autoExcludeOnPlace = loadAutoExclude();
 let autoExcludeWaves: { delayMs: number; cells: { r: number; c: number }[] }[] = [];
-let autoExcludeTimer: ReturnType<typeof setTimeout> | null = null;
+let autoExcludeFrame: number | null = null;
 let currentLang: Lang = detectInitialLang();
 let lastMistakeCell: { r: number; c: number } | null = null;
 let lastMove: LastPlayerMove | null = null;
@@ -550,19 +550,11 @@ function collectAutoExcludeWaves(
 }
 
 function cancelAutoExcludeSweep(): void {
-  if (autoExcludeTimer !== null) {
-    clearTimeout(autoExcludeTimer);
-    autoExcludeTimer = null;
+  if (autoExcludeFrame !== null) {
+    cancelAnimationFrame(autoExcludeFrame);
+    autoExcludeFrame = null;
   }
   autoExcludeWaves = [];
-}
-
-function finishAutoExcludeSweep(): void {
-  if (!isCleared && !gameOver && checkCleared()) {
-    triggerPuzzleClear();
-    return;
-  }
-  render();
 }
 
 function awardAutoExcludeCell(r: number, c: number): boolean {
@@ -575,122 +567,63 @@ function awardAutoExcludeCell(r: number, c: number): boolean {
 }
 
 function flushAutoExcludeSweepNow(): void {
-  if (autoExcludeTimer === null && autoExcludeWaves.length === 0) return;
-  const waves = autoExcludeWaves;
-  cancelAutoExcludeSweep();
-  let awarded = 0;
-  for (const wave of waves) {
+  if (!autoExcludeWaves.length) return;
+  if (autoExcludeFrame !== null) cancelAnimationFrame(autoExcludeFrame);
+  autoExcludeFrame = null;
+  applyAutoExcludeWaves(Infinity, false);
+}
+
+function applyAutoExcludeWaves(elapsed: number, animate: boolean): void {
+  let awarded = false;
+  while (autoExcludeWaves.length && autoExcludeWaves[0].delayMs <= elapsed) {
+    const wave = autoExcludeWaves.shift()!;
     for (const { r, c } of wave.cells) {
-      if (stateGrid[r][c] === UNKNOWN) {
-        stateGrid[r][c] = EXCLUDED;
-        if (awardAutoExcludeCell(r, c)) awarded += 1;
+      if (stateGrid[r][c] === PLACED) continue;
+      const cell = cellEls[r][c];
+      if (animate) cell.classList.add("sweep-flash-wave");
+      if (stateGrid[r][c] === EXCLUDED) {
+        if (animate) cell.querySelector(".x-layer:not(.wave-pop)")?.classList.add("wave-echo");
+        continue;
       }
+      stateGrid[r][c] = EXCLUDED;
+      if (awardAutoExcludeCell(r, c)) awarded = true;
+      cell.dataset.mark = "x";
+      cell.classList.add("mark-x");
+      updateCellLabel(cell, r, c, "x");
+      const overlay = createXOverlay();
+      if (animate) overlay.classList.add("wave-pop");
+      cell.replaceChildren(overlay);
     }
   }
-  if (awarded > 0) {
+  if (awarded) {
     saveProgress();
     updateScorePill(true);
   }
-  finishAutoExcludeSweep();
+  if (!autoExcludeWaves.length && !isCleared && !gameOver && checkCleared()) triggerPuzzleClear();
 }
 
-function animateAutoExcludeCell(r: number, c: number): boolean {
-  stateGrid[r][c] = EXCLUDED;
-  const awarded = awardAutoExcludeCell(r, c);
-  const cellEl = cellEls[r]?.[c];
-  if (!cellEl) return awarded;
-  cellEl.dataset.mark = "x";
-  cellEl.classList.remove("sweep-flash", "sweep-flash-wave");
-  // Restart the wave flash animation when the class was already present
-  void cellEl.offsetWidth;
-  cellEl.classList.add("mark-x", "sweep-flash-wave");
-  const overlay = createXOverlay();
-  overlay.classList.add("wave-pop");
-  cellEl.replaceChildren(overlay);
-  return awarded;
-}
+boardEl.addEventListener("animationend", (e) => {
+  const target = e.target as Element;
+  if (e.animationName === "cellWaveFlash") target.classList.remove("sweep-flash-wave");
+  if (e.animationName === "xWavePop") target.classList.remove("wave-pop");
+  if (e.animationName === "xWaveEcho") target.classList.remove("wave-echo");
+});
 
-// Replays the wave flash on a cell that was already marked x before this sweep, without
-// touching game state, scoring, or the existing x overlay node.
-function echoAutoExcludeCell(r: number, c: number): void {
-  const cellEl = cellEls[r]?.[c];
-  if (!cellEl) return;
-  cellEl.classList.remove("sweep-flash", "sweep-flash-wave");
-  const layer = cellEl.querySelector<HTMLElement>(".x-layer");
-  layer?.classList.remove("wave-echo", "wave-pop", "sweep-pop");
-  // Restart both animations when the classes were already present
-  void cellEl.offsetWidth;
-  cellEl.classList.add("sweep-flash-wave");
-  const clearCellFlash = (e: AnimationEvent) => {
-    if (e.target !== cellEl || e.animationName !== "cellWaveFlash") return;
-    cellEl.classList.remove("sweep-flash-wave");
-    cellEl.removeEventListener("animationend", clearCellFlash);
-  };
-  cellEl.addEventListener("animationend", clearCellFlash);
-  if (layer) {
-    layer.classList.add("wave-echo");
-    layer.addEventListener("animationend", () => layer.classList.remove("wave-echo"), {
-      once: true,
-    });
-  }
-}
-
-// Marks every basic-rule conflict of a freshly placed Pekora as x in concentric wave rings
 function startAutoExcludeSweep(r: number, c: number): void {
   flushAutoExcludeSweepNow();
-  const waves = collectAutoExcludeWaves(r, c);
-  if (waves.length === 0) {
-    finishAutoExcludeSweep();
+  autoExcludeWaves = collectAutoExcludeWaves(r, c);
+  if (!autoExcludeWaves.length) return;
+  if (document.hidden || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    flushAutoExcludeSweepNow();
     return;
   }
-  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-    let awarded = 0;
-    for (const wave of waves) {
-      for (const t of wave.cells) {
-        if (stateGrid[t.r][t.c] !== UNKNOWN) continue;
-        stateGrid[t.r][t.c] = EXCLUDED;
-        if (awardAutoExcludeCell(t.r, t.c)) awarded += 1;
-      }
-    }
-    if (awarded > 0) {
-      saveProgress();
-      updateScorePill(true);
-    }
-    finishAutoExcludeSweep();
-    return;
-  }
-  autoExcludeWaves = waves;
-  let prevDelay = 0;
-  const fireNextWave = () => {
-    autoExcludeTimer = null;
-    const wave = autoExcludeWaves.shift();
-    if (!wave) {
-      finishAutoExcludeSweep();
-      return;
-    }
-    prevDelay = wave.delayMs;
-    let awarded = 0;
-    for (const { r: rr, c: cc } of wave.cells) {
-      if (stateGrid[rr][cc] === UNKNOWN) {
-        if (animateAutoExcludeCell(rr, cc)) awarded += 1;
-      } else if (stateGrid[rr][cc] === EXCLUDED) {
-        echoAutoExcludeCell(rr, cc);
-      }
-    }
-    const isLast = autoExcludeWaves.length === 0;
-    if (awarded > 0) {
-      saveProgress();
-      updateScorePill(isLast || wave.delayMs === 0);
-    }
-    if (isLast) {
-      finishAutoExcludeSweep();
-      return;
-    }
-    const waitMs = Math.max(12, autoExcludeWaves[0].delayMs - prevDelay);
-    autoExcludeTimer = setTimeout(fireNextWave, waitMs);
+  const start = performance.now();
+  const advance = (now: number) => {
+    autoExcludeFrame = null;
+    applyAutoExcludeWaves(Math.max(0, now - start), true);
+    if (autoExcludeWaves.length) autoExcludeFrame = requestAnimationFrame(advance);
   };
-  // Brief 16ms beat so Pekora's pop registers first, then the wave bursts outward
-  autoExcludeTimer = setTimeout(fireNextWave, 16);
+  autoExcludeFrame = requestAnimationFrame(advance);
 }
 
 function createRegionBordersSvg(regionGrid: number[][]): SVGSVGElement {
@@ -741,7 +674,13 @@ function createRegionBordersSvg(regionGrid: number[][]): SVGSVGElement {
   return svg;
 }
 
+const xTemplate = createXTemplate();
+
 function createXOverlay(): HTMLSpanElement {
+  return xTemplate.cloneNode(true) as HTMLSpanElement;
+}
+
+function createXTemplate(): HTMLSpanElement {
   const layer = document.createElement("span");
   layer.className = "x-layer";
   layer.innerHTML = `
@@ -1085,13 +1024,14 @@ async function loadInitialPuzzle(): Promise<void> {
 
 function updateScorePill(bump = false, overridePoints?: number): void {
   const shown = overridePoints ?? scores.value.totalPoints;
-  scoreDisplayEl.textContent = `${shown}pt`;
-  if (bump) {
-    scorePillBtnEl.classList.remove("bump");
-    void scorePillBtnEl.offsetWidth;
-    scorePillBtnEl.classList.add("bump");
-  }
+  const text = `${shown}pt`;
+  if (scoreDisplayEl.textContent !== text) scoreDisplayEl.textContent = text;
+  if (bump) scorePillBtnEl.classList.add("bump");
 }
+
+scorePillBtnEl.addEventListener("animationend", (e) => {
+  if (e.animationName === "scoreBump") scorePillBtnEl.classList.remove("bump");
+});
 
 function showFloatingPoints(
   r: number,
@@ -1831,6 +1771,17 @@ function rebuildBoardDom(p: VerifiedPuzzle): void {
   renderedThemeRef = colorTheme;
 }
 
+function updateCellLabel(
+  cell: HTMLElement,
+  r: number,
+  c: number,
+  mark: "empty" | "placed" | "x" | "revealed",
+): void {
+  const coord = formatCoordForLang(r, c, SIZE, currentLang);
+  const label = ui().cellLabel(coord, Number(cell.dataset.reg) + 1, mark);
+  if (cell.getAttribute("aria-label") !== label) cell.setAttribute("aria-label", label);
+}
+
 function render(): void {
   if (!puzzle) return;
   const activeHint = hintPanel?.hint;
@@ -1934,10 +1885,10 @@ function render(): void {
       const desiredMark =
         val === PLACED ? "placed" : isRevealed ? "revealed" : val === EXCLUDED ? "x" : "empty";
 
-      const coord = formatCoordForLang(r, c, SIZE, currentLang);
-      const label = ui().cellLabel(coord, puzzle.regionGrid[r][c] + 1, desiredMark);
-      if (cell.getAttribute("aria-label") !== label) cell.setAttribute("aria-label", label);
-      cell.setAttribute("aria-disabled", String(endedOrLoading));
+      updateCellLabel(cell, r, c, desiredMark);
+      if (cell.getAttribute("aria-disabled") !== String(endedOrLoading)) {
+        cell.setAttribute("aria-disabled", String(endedOrLoading));
+      }
 
       if (cell.dataset.mark !== desiredMark) {
         cell.dataset.mark = desiredMark;
