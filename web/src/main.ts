@@ -35,7 +35,7 @@ import {
 } from "./i18n.ts";
 
 const MAX_LIVES = 3;
-const DOUBLE_TAP_MS = 230;
+const DOUBLE_TAP_MS = 300;
 const PATTERN_MODE_KEY = "lean-pekopuzzle-pattern-v1";
 const COLOR_THEME_KEY = "lean-pekopuzzle-theme-v1";
 const AUTO_EXCLUDE_KEY = "pekopuzzle.autoExclude.v1";
@@ -110,16 +110,19 @@ let activePointer: {
   r: number;
   c: number;
   moved: boolean;
+  doubleTap: boolean;
 } | null = null;
 let pressedAfterClear = false;
 let isDraggingMark = false;
 let dragTargetValue = EXCLUDED;
 const draggedCells = new Set<string>();
 
-let pendingTapTimer: ReturnType<typeof setTimeout> | null = null;
-let pendingTapCell: { r: number; c: number } | null = null;
-let lastTapTime = 0;
-let lastTapCellKey = "";
+let pendingTap: {
+  r: number;
+  c: number;
+  releasedAt: number;
+  timer: ReturnType<typeof setTimeout>;
+} | null = null;
 
 const boardCardEl = document.querySelector(".board-card") as HTMLElement;
 const boardEl = document.getElementById("board") as HTMLDivElement;
@@ -180,11 +183,8 @@ function initStaticIcons(): void {
 }
 
 function clearPendingTap(): void {
-  if (pendingTapTimer !== null) {
-    clearTimeout(pendingTapTimer);
-    pendingTapTimer = null;
-  }
-  pendingTapCell = null;
+  if (pendingTap) clearTimeout(pendingTap.timer);
+  pendingTap = null;
 }
 
 function pushUndoSnapshot(): void {
@@ -1286,15 +1286,13 @@ function openStatsModal(): void {
 }
 
 function retryCurrentPuzzle(): void {
+  clearPendingTap();
   resetPointer();
   puzzleRunSeq += 1;
   logicClient.clearPendingClassifications();
   cancelAutoExcludeSweep();
   cancelClearSweep();
-  clearPendingTap();
   resetClearShareButton();
-  lastTapTime = 0;
-  lastTapCellKey = "";
   lives = MAX_LIVES;
   gameOver = false;
   isCleared = false;
@@ -1395,35 +1393,20 @@ function toggleExcludeAt(r: number, c: number): void {
 }
 
 function commitPendingTap(): void {
-  const target = pendingTapCell;
+  const target = pendingTap;
   clearPendingTap();
   if (target) toggleExcludeAt(target.r, target.c);
 }
 
-function handleTapCandidate(r: number, c: number): void {
-  const now = performance.now();
-  const key = `${r},${c}`;
-
-  if (
-    pendingTapTimer !== null &&
-    pendingTapCell &&
-    lastTapCellKey === key &&
-    now - lastTapTime <= DOUBLE_TAP_MS
-  ) {
-    clearPendingTap();
-    lastTapTime = 0;
-    lastTapCellKey = "";
-    togglePekoraAt(r, c);
-    return;
+function reserveDoubleTap(r: number, c: number, pressedAt: number): boolean {
+  if (!pendingTap) return false;
+  const elapsed = pressedAt - pendingTap.releasedAt;
+  if (pendingTap.r === r && pendingTap.c === c && elapsed >= 0 && elapsed <= DOUBLE_TAP_MS) {
+    clearTimeout(pendingTap.timer);
+    return true;
   }
-
   commitPendingTap();
-  if (gameOver || isCleared) return;
-  lastTapTime = now;
-  lastTapCellKey = key;
-  pendingTapCell = { r, c };
-
-  pendingTapTimer = setTimeout(commitPendingTap, DOUBLE_TAP_MS);
+  return false;
 }
 
 function beginMarkDrag(r: number, c: number, targetVal: number): void {
@@ -1740,14 +1723,16 @@ function rebuildBoardDom(p: VerifiedPuzzle): void {
         resetPointer();
         if (e.pointerType === "mouse" && e.button === 2) {
           e.preventDefault();
-          if (pendingTapCell?.r === r && pendingTapCell.c === c) clearPendingTap();
+          if (pendingTap?.r === r && pendingTap.c === c) clearPendingTap();
           else commitPendingTap();
           togglePekoraAt(r, c);
           return;
         }
         if (e.button !== 0) return;
         e.preventDefault();
-        activePointer = { id: e.pointerId, x: e.clientX, y: e.clientY, r, c, moved: false };
+        const doubleTap = reserveDoubleTap(r, c, e.timeStamp);
+        if (isCleared || gameOver) return;
+        activePointer = { id: e.pointerId, x: e.clientX, y: e.clientY, r, c, moved: false, doubleTap };
         try {
           cell.setPointerCapture(e.pointerId);
         } catch {
@@ -2127,6 +2112,7 @@ document.addEventListener("pointermove", (e) => {
 });
 
 function resetPointer(): void {
+  if (activePointer?.doubleTap) commitPendingTap();
   activePointer = null;
   isDraggingMark = false;
   draggedCells.clear();
@@ -2137,10 +2123,19 @@ function finishPointerInteraction(e: PointerEvent): void {
   if (!pointer || e.pointerId !== pointer.id) return;
   const { r, c } = pointer;
   if (e.type === "lostpointercapture" && e.target !== cellEls[r][c]) return;
+  const target = e.type === "pointerup" && !pointer.moved
+    ? getCellFromPoint(e.clientX, e.clientY)
+    : null;
+  const tapped = target?.r === r && target.c === c && !gameOver && !isCleared && !isLoadingPuzzle;
+  const doubleTap = tapped && pointer.doubleTap && pendingTap !== null;
+  if (doubleTap) clearPendingTap();
   resetPointer();
-  if (e.type !== "pointerup" || pointer.moved || gameOver || isCleared || isLoadingPuzzle) return;
-  const target = getCellFromPoint(e.clientX, e.clientY);
-  if (target?.r === r && target.c === c) handleTapCandidate(r, c);
+  if (!tapped) return;
+  if (doubleTap) {
+    togglePekoraAt(r, c);
+  } else {
+    pendingTap = { r, c, releasedAt: e.timeStamp, timer: setTimeout(commitPendingTap, DOUBLE_TAP_MS) };
+  }
 }
 
 clearActionsEl.addEventListener("pointerdown", (e) => {
