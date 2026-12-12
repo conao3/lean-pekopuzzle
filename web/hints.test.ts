@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Pekopuzzle } from "./src/_lean/Pekopuzzle/Api.ts";
 import { EXCLUDED, PLACED, SIZE, UNKNOWN, findHumanHint, loadSharedPuzzle } from "./src/generator.ts";
+import type { LastPlayerMove } from "./src/generator.ts";
 import { LogicWorkerClient } from "./src/logicClient.ts";
 import type { LogicWorkerRequest } from "./src/logicWorker.ts";
 
@@ -57,6 +58,34 @@ test("the synchronous logic client respects the hint level cap", async () => {
     hint(position, 3),
   );
   assert.equal(await client.findHint(regionGrid, flatRegions, position, solutionCols, 2), null);
+});
+
+test("the synchronous logic client caches only the latest move explanation until cleared", async () => {
+  const client = new LogicWorkerClient();
+  const move: LastPlayerMove = { r: 0, c: solutionCols[0], mark: EXCLUDED, prevState: position };
+  const request = (lastMove: LastPlayerMove = move) =>
+    client.explainMove(regionGrid, flatRegions, solutionCols, lastMove);
+
+  const original = request();
+  assert.equal(request({ ...move }), original);
+  assert.equal((await original).kind, "mistakeX");
+  assert.equal(request(), original);
+
+  const changedMove = request({ ...move, r: 1, c: solutionCols[1] });
+  assert.notEqual(changedMove, original);
+  const restored = request();
+  assert.notEqual(restored, original);
+  assert.notEqual(restored, changedMove);
+
+  const prevState = position.map(row => row.slice());
+  prevState[0][0] = UNKNOWN;
+  const changedState = { ...move, prevState };
+  const latest = request(changedState);
+  assert.notEqual(latest, restored);
+  assert.equal(request(changedState), latest);
+
+  client.clearHelpCache();
+  assert.notEqual(request(changedState), latest);
 });
 
 test("the logic client reuses hint promises for the same puzzle, marks, and cap", async (t) => {

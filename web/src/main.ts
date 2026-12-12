@@ -1463,7 +1463,7 @@ function getCellFromPoint(clientX: number, clientY: number): { r: number; c: num
 
 function invalidateBoardHelp(): void {
   helpPanel = null;
-  logicClient.clearHintCache();
+  logicClient.clearHelpCache();
 }
 
 function closeHelp(): void {
@@ -1501,7 +1501,9 @@ async function requestExplainLastMove(): Promise<void> {
   if (!puzzle || !lastMove || isLoadingPuzzle || gameOver || isCleared) return;
   const panel: HelpPanel = { kind: "explain", explanation: null };
   helpPanel = panel;
-  render();
+  requestAnimationFrame(() => {
+    if (helpPanel === panel && !panel.explanation) render();
+  });
   const { regionGrid, flatRegions, solutionCols } = puzzle;
   const exp = await logicClient.explainMove(regionGrid, flatRegions, solutionCols, lastMove);
   if (helpPanel !== panel || gameOver || isCleared) return;

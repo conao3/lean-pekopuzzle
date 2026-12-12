@@ -28,6 +28,7 @@ export class LogicWorkerClient {
   private inFlight: QueuedTask | null = null;
   private priorityQueue: QueuedTask[] = [];
   private classifyQueue: QueuedTask[] = [];
+  private explanationCache: { key: string; result: Promise<MoveExplanation> } | null = null;
   private hintBoard = "";
   private hintCache = new Map<number, Promise<HumanHint | null>>();
 
@@ -87,6 +88,25 @@ export class LogicWorkerClient {
     solutionCols: number[],
     move: LastPlayerMove,
   ): Promise<MoveExplanation> {
+    const { r, c, mark, prevState } = move;
+    const key = JSON.stringify([regionGrid, flatRegions, solutionCols, r, c, mark, prevState]);
+    if (this.explanationCache?.key === key) return this.explanationCache.result;
+
+    const snapshot = { r, c, mark, prevState: prevState.map(row => row.slice()) };
+    const result = this.computeExplanation(regionGrid, flatRegions, solutionCols, snapshot);
+    this.explanationCache = { key, result };
+    void result.catch(() => {
+      if (this.explanationCache?.result === result) this.explanationCache = null;
+    });
+    return result;
+  }
+
+  private computeExplanation(
+    regionGrid: number[][],
+    flatRegions: number[],
+    solutionCols: number[],
+    move: LastPlayerMove,
+  ): Promise<MoveExplanation> {
     if (!this.worker) {
       return Promise.resolve(explainPlayerMove(regionGrid, flatRegions, solutionCols, move));
     }
@@ -109,7 +129,8 @@ export class LogicWorkerClient {
     });
   }
 
-  clearHintCache(): void {
+  clearHelpCache(): void {
+    this.explanationCache = null;
     this.hintBoard = "";
     this.hintCache.clear();
   }
