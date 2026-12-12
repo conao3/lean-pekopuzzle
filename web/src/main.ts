@@ -51,7 +51,6 @@ const puzzlePool = new PuzzlePool();
 const logicClient = new LogicWorkerClient();
 let loadSeq = 0;
 let puzzleRunSeq = 0;
-let helpSeq = 0;
 let isLoadingPuzzle = false;
 let isSharedArrival = false;
 let logicGuideReturnTarget: "stats" | "tutorial" = "stats";
@@ -82,8 +81,10 @@ let currentLang: Lang = detectInitialLang();
 let lastMistakeCell: { r: number; c: number } | null = null;
 let lastMove: LastPlayerMove | null = null;
 let hintLimit = loadHintLimit();
-let hintPanel: { hint: HumanHint | null; pending: boolean; counted: boolean } | null = null;
-let activeExplanation: MoveExplanation | null = null;
+type HelpPanel =
+  | { kind: "hint"; hint: HumanHint | null; pending: boolean; counted: boolean }
+  | { kind: "explain"; explanation: MoveExplanation | null };
+let helpPanel: HelpPanel | null = null;
 let activeExplainStepIdx = 0;
 let undoStack: number[][][] = [];
 let popCellKey: string | null = null;
@@ -199,9 +200,7 @@ function undoLastMove(): void {
   if (!prev) return;
   stateGrid = prev;
   lastMove = null;
-  hintPanel = null;
-  activeExplanation = null;
-  helpSeq += 1;
+  invalidateBoardHelp();
   undoBtnEl.disabled = undoStack.length === 0;
   render();
 }
@@ -961,9 +960,7 @@ async function startNewPuzzle(diff: Difficulty = currentDifficulty): Promise<voi
   cancelClearSweep();
   clearPendingTap();
   lastMove = null;
-  hintPanel = null;
-  activeExplanation = null;
-  helpSeq += 1;
+  invalidateBoardHelp();
 
   const needsWait = !puzzlePool.hasCached(diff);
   if (needsWait) {
@@ -1291,7 +1288,6 @@ function openStatsModal(): void {
 function retryCurrentPuzzle(): void {
   resetPointer();
   puzzleRunSeq += 1;
-  helpSeq += 1;
   logicClient.clearPendingClassifications();
   cancelAutoExcludeSweep();
   cancelClearSweep();
@@ -1305,8 +1301,7 @@ function retryCurrentPuzzle(): void {
   clearedAt = 0;
   lastMistakeCell = null;
   lastMove = null;
-  hintPanel = null;
-  activeExplanation = null;
+  invalidateBoardHelp();
   activeExplainStepIdx = 0;
   undoStack = [];
   scoredCells = new Set<string>();
@@ -1328,9 +1323,7 @@ function togglePekoraAt(r: number, c: number): void {
   if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
   ensurePuzzleTimerStarted();
   isSharedArrival = false;
-  helpSeq += 1;
-  hintPanel = null;
-  activeExplanation = null;
+  invalidateBoardHelp();
 
   if (stateGrid[r][c] === PLACED) {
     pushUndoSnapshot();
@@ -1380,9 +1373,7 @@ function toggleExcludeAt(r: number, c: number): void {
   if (stateGrid[r][c] === PLACED) return;
   ensurePuzzleTimerStarted();
   isSharedArrival = false;
-  helpSeq += 1;
-  hintPanel = null;
-  activeExplanation = null;
+  invalidateBoardHelp();
   const prevState = stateGrid.map((row) => row.slice());
   pushUndoSnapshot();
   const nextVal = stateGrid[r][c] === EXCLUDED ? UNKNOWN : EXCLUDED;
@@ -1441,9 +1432,7 @@ function beginMarkDrag(r: number, c: number, targetVal: number): void {
   if (stateGrid[r][c] === PLACED) return;
   ensurePuzzleTimerStarted();
   isSharedArrival = false;
-  helpSeq += 1;
-  hintPanel = null;
-  activeExplanation = null;
+  invalidateBoardHelp();
   pushUndoSnapshot();
   isDraggingMark = true;
   draggedCells.clear();
@@ -1459,9 +1448,7 @@ function applyMarkDragCell(r: number, c: number): void {
   if (draggedCells.has(key)) return;
   draggedCells.add(key);
   if (stateGrid[r][c] !== dragTargetValue) {
-    helpSeq += 1;
-    hintPanel = null;
-    activeExplanation = null;
+    invalidateBoardHelp();
     const prevState = stateGrid.map((row) => row.slice());
     stateGrid[r][c] = dragTargetValue;
     if (dragTargetValue === EXCLUDED) {
@@ -1491,59 +1478,70 @@ function getCellFromPoint(clientX: number, clientY: number): { r: number; c: num
   return { r: Number(cellEl.dataset.r), c: Number(cellEl.dataset.c) };
 }
 
+function invalidateBoardHelp(): void {
+  helpPanel = null;
+  logicClient.clearHintCache();
+}
+
+function closeHelp(): void {
+  helpPanel = null;
+  render();
+}
+
+function toggleHelp(kind: HelpPanel["kind"]): void {
+  if (helpPanel?.kind === kind) closeHelp();
+  else if (kind === "hint") void requestHint();
+  else void requestExplainLastMove();
+}
+
 async function requestHint(): Promise<void> {
   flushAutoExcludeSweepNow();
   if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
-  const reqSeq = ++helpSeq;
-  const runSeq = puzzleRunSeq;
-  const regionGrid = puzzle.regionGrid;
-  const flatRegions = puzzle.flatRegions;
-  const solutionCols = puzzle.solutionCols;
-  activeExplanation = null;
-  const counted = hintPanel?.counted ?? false;
-  hintPanel = { hint: null, pending: true, counted };
-  render();
+  const counted = helpPanel?.kind === "hint" && helpPanel.counted;
+  const panel: HelpPanel = { kind: "hint", hint: null, pending: true, counted };
+  helpPanel = panel;
+  requestAnimationFrame(() => {
+    if (helpPanel === panel && panel.pending) render();
+  });
+  const { regionGrid, flatRegions, solutionCols } = puzzle;
   const hint = await logicClient.findHint(regionGrid, flatRegions, stateGrid, solutionCols, hintLimit);
-  if (reqSeq !== helpSeq || runSeq !== puzzleRunSeq || gameOver || isCleared) return;
+  if (helpPanel !== panel || gameOver || isCleared) return;
   if (hint && !counted) hintsUsedInPuzzle += 1;
-  hintPanel = { hint, pending: false, counted: counted || Boolean(hint) };
+  panel.hint = hint;
+  panel.pending = false;
+  panel.counted = counted || Boolean(hint);
   render();
 }
 
 async function requestExplainLastMove(): Promise<void> {
   flushAutoExcludeSweepNow();
   if (!puzzle || !lastMove || isLoadingPuzzle || gameOver || isCleared) return;
-  const reqSeq = ++helpSeq;
-  const runSeq = puzzleRunSeq;
-  const move = lastMove;
-  const regionGrid = puzzle.regionGrid;
-  const flatRegions = puzzle.flatRegions;
-  const solutionCols = puzzle.solutionCols;
-  hintPanel = null;
+  const panel: HelpPanel = { kind: "explain", explanation: null };
+  helpPanel = panel;
   render();
-  const exp = await logicClient.explainMove(regionGrid, flatRegions, solutionCols, move);
-  if (reqSeq !== helpSeq || runSeq !== puzzleRunSeq || gameOver || isCleared) return;
-  activeExplanation = exp;
+  const { regionGrid, flatRegions, solutionCols } = puzzle;
+  const exp = await logicClient.explainMove(regionGrid, flatRegions, solutionCols, lastMove);
+  if (helpPanel !== panel || gameOver || isCleared) return;
+  panel.explanation = exp;
   activeExplainStepIdx = Math.max(0, exp.steps.length - 1);
   render();
 }
 
 function applyActiveHint(): void {
-  const activeHint = hintPanel?.hint;
+  const activeHint = helpPanel?.kind === "hint" ? helpPanel.hint : null;
+  const activeExplanation = helpPanel?.kind === "explain" ? helpPanel.explanation : null;
   if (!activeHint && activeExplanation?.kind !== "mistakeX") return;
   flushAutoExcludeSweepNow();
   if (gameOver || isCleared) return;
   ensurePuzzleTimerStarted();
   isSharedArrival = false;
-  helpSeq += 1;
+  invalidateBoardHelp();
   if (activeExplanation && activeExplanation.kind === "mistakeX") {
     const { r, c } = activeExplanation.move;
     pushUndoSnapshot();
     stateGrid[r][c] = UNKNOWN;
     lastMove = null;
-    activeExplanation = null;
     if (checkCleared()) {
-      hintPanel = null;
       triggerPuzzleClear();
       return;
     }
@@ -1563,13 +1561,11 @@ function applyActiveHint(): void {
     stateGrid[r][c] = PLACED;
     popCellKey = `${r},${c}`;
     if (checkCleared()) {
-      hintPanel = null;
       triggerPuzzleClear();
       return;
     }
     if (autoExcludeOnPlace) {
       lastMove = null;
-      hintPanel = null;
       render();
       startAutoExcludeSweep(r, c);
       return;
@@ -1581,7 +1577,6 @@ function applyActiveHint(): void {
     }
   }
   lastMove = null;
-  hintPanel = null;
   if (checkCleared()) {
     triggerPuzzleClear();
     return;
@@ -1784,7 +1779,9 @@ function updateCellLabel(
 
 function render(): void {
   if (!puzzle) return;
+  const hintPanel = helpPanel?.kind === "hint" ? helpPanel : null;
   const activeHint = hintPanel?.hint;
+  const activeExplanation = helpPanel?.kind === "explain" ? helpPanel.explanation : null;
   const hintPremiseSet = new Set<string>();
   const hintScopeSet = new Set<string>();
   const hintTargetSet = new Set<string>();
@@ -1852,6 +1849,8 @@ function render(): void {
   boardCardEl.classList.toggle("cleared-board", canTapNext);
   const endedOrLoading = isLoadingPuzzle || gameOver || isCleared;
   hintBtnEl.disabled = endedOrLoading;
+  hintBtnEl.setAttribute("aria-expanded", String(Boolean(hintPanel)));
+  explainLastBtnEl.setAttribute("aria-expanded", String(Boolean(activeExplanation)));
   undoBtnEl.disabled = undoStack.length === 0 || endedOrLoading;
   explainLastBtnEl.disabled = !lastMove || endedOrLoading;
   boardEl.classList.toggle("theme-cud", colorTheme === "cud");
@@ -2201,8 +2200,8 @@ document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.target === hintLimitEl) return;
   if (document.querySelector(".modal-backdrop.open")) return;
   if (e.repeat) return;
-  if (e.key === "h" || e.key === "H") void requestHint();
-  if (e.key === "e" || e.key === "E") void requestExplainLastMove();
+  if (e.key === "h" || e.key === "H") toggleHelp("hint");
+  if (e.key === "e" || e.key === "E") toggleHelp("explain");
   if (e.key === "z" || e.key === "Z") {
     commitPendingTap();
     undoLastMove();
@@ -2217,19 +2216,10 @@ hintLimitEl.onchange = () => {
   saveSetting(HINT_LIMIT_KEY, hintLimitEl.value);
   void requestHint();
 };
-hintBtnEl.onclick = () => {
-  void requestHint();
-};
-explainLastBtnEl.onclick = () => {
-  void requestExplainLastMove();
-};
+hintBtnEl.onclick = () => toggleHelp("hint");
+explainLastBtnEl.onclick = () => toggleHelp("explain");
 document.getElementById("hintApplyBtn")!.onclick = () => applyActiveHint();
-document.getElementById("hintCloseBtn")!.onclick = () => {
-  helpSeq += 1;
-  hintPanel = null;
-  activeExplanation = null;
-  render();
-};
+document.getElementById("hintCloseBtn")!.onclick = closeHelp;
 document.getElementById("newPuzzleBtn")!.onclick = () => requestNewPuzzleWithConfirm(currentDifficulty);
 
 document.querySelectorAll<HTMLButtonElement>(".diff-tab").forEach((btn) => {
@@ -2413,8 +2403,8 @@ window.__pekopuzzle = {
     elapsedMs: lastClearSummary ? lastClearSummary.elapsedMs : getElapsedSolveMs(),
     placedCount: countPlaced(),
     clearStyle: lastClearSummary ? lastClearSummary.clearStyle : null,
-    hasHint: Boolean(hintPanel?.hint),
-    hasExplanation: Boolean(activeExplanation),
+    hasHint: helpPanel?.kind === "hint" && Boolean(helpPanel.hint),
+    hasExplanation: helpPanel?.kind === "explain" && Boolean(helpPanel.explanation),
     canExplainLast: Boolean(lastMove),
     totalPoints: scores.value.totalPoints,
     rankTitle: getRankInfo(scores.value.totalPoints, currentLang).title,

@@ -28,6 +28,8 @@ export class LogicWorkerClient {
   private inFlight: QueuedTask | null = null;
   private priorityQueue: QueuedTask[] = [];
   private classifyQueue: QueuedTask[] = [];
+  private hintBoard = "";
+  private hintCache = new Map<number, Promise<HumanHint | null>>();
 
   constructor() {
     if (typeof Worker !== "undefined") {
@@ -107,12 +109,40 @@ export class LogicWorkerClient {
     });
   }
 
+  clearHintCache(): void {
+    this.hintBoard = "";
+    this.hintCache.clear();
+  }
+
   findHint(
     regionGrid: number[][],
     flatRegions: number[],
     playerStateGrid: number[][],
     solutionCols: number[],
     maxLevel = 5,
+  ): Promise<HumanHint | null> {
+    const board = JSON.stringify([regionGrid, flatRegions, solutionCols, playerStateGrid]);
+    if (board !== this.hintBoard) {
+      this.hintCache.clear();
+      this.hintBoard = board;
+    }
+    const cached = this.hintCache.get(maxLevel);
+    if (cached) return cached;
+
+    const result = this.computeHint(regionGrid, flatRegions, playerStateGrid, solutionCols, maxLevel);
+    this.hintCache.set(maxLevel, result);
+    void result.catch(() => {
+      if (this.hintCache.get(maxLevel) === result) this.hintCache.delete(maxLevel);
+    });
+    return result;
+  }
+
+  private computeHint(
+    regionGrid: number[][],
+    flatRegions: number[],
+    playerStateGrid: number[][],
+    solutionCols: number[],
+    maxLevel: number,
   ): Promise<HumanHint | null> {
     const snapshot = playerStateGrid.map((row) => row.slice());
     if (!this.worker) {

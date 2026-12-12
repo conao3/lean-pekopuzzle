@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { Pekopuzzle } from "./src/_lean/Pekopuzzle/Api.ts";
 import { EXCLUDED, PLACED, SIZE, UNKNOWN, findHumanHint, loadSharedPuzzle } from "./src/generator.ts";
 import { LogicWorkerClient } from "./src/logicClient.ts";
+import type { LogicWorkerRequest } from "./src/logicWorker.ts";
 
 const { regionGrid, flatRegions, solutionCols } = loadSharedPuzzle(
   "ARW8AagiAYZz2FSqRwIpUo3zboQj-7Yh6iV6dc5IH6Q0",
@@ -56,6 +57,59 @@ test("the synchronous logic client respects the hint level cap", async () => {
     hint(position, 3),
   );
   assert.equal(await client.findHint(regionGrid, flatRegions, position, solutionCols, 2), null);
+});
+
+test("the logic client reuses hint promises for the same puzzle, marks, and cap", async (t) => {
+  class FakeWorker extends EventTarget {
+    postMessage(req: Extract<LogicWorkerRequest, { kind: "hint" }>) {
+      queueMicrotask(() => {
+        const { id, kind, regionGrid, flatRegions, playerStateGrid, solutionCols, maxLevel } = req;
+        const hint = findHumanHint(regionGrid, flatRegions, playerStateGrid, solutionCols, maxLevel);
+        this.dispatchEvent(new MessageEvent("message", { data: { id, kind, hint } }));
+      });
+    }
+  }
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "Worker");
+  Object.defineProperty(globalThis, "Worker", { configurable: true, value: FakeWorker });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "Worker", previous);
+    else Reflect.deleteProperty(globalThis, "Worker");
+  });
+
+  const client = new LogicWorkerClient();
+  const state = position.map(row => row.slice());
+  const request = (marks: number[][], cap?: number) =>
+    client.findHint(regionGrid, flatRegions, marks, solutionCols, cap);
+
+  const original = request(state);
+  assert.equal(request(state, 5), original);
+  assert.deepEqual(await original, hint(position));
+  assert.equal(request(state), original);
+
+  const capped = request(state, 2);
+  assert.notEqual(capped, original);
+  assert.equal(request(state, 2), capped);
+  assert.equal(await capped, null);
+  assert.equal(request(state), original);
+  assert.equal(request(state, 2), capped);
+
+  state[0][solutionCols[0]] = EXCLUDED;
+  const changed = request(state);
+  assert.notEqual(changed, original);
+  assert.equal((await changed)?.kind, "mistakeX");
+
+  const restored = state.map(row => row.slice());
+  restored[0][solutionCols[0]] = position[0][solutionCols[0]];
+  const fresh = request(restored);
+  assert.notEqual(fresh, original);
+  assert.deepEqual(await fresh, await original);
+  assert.equal(request(position), fresh);
+
+  const mirroredRegions = regionGrid.map(row => row.slice().reverse());
+  const mirroredSolution = solutionCols.map(c => SIZE - 1 - c);
+  const mirrored = client.findHint(mirroredRegions, mirroredRegions.flat(), restored, mirroredSolution);
+  assert.notEqual(mirrored, fresh);
+  assert.equal((await mirrored)?.kind, "mistakeX");
 });
 
 test("recompute mixed Hall covers after each visible batch without counting marked cells twice", () => {
