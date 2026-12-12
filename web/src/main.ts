@@ -1899,7 +1899,6 @@ function render(): void {
   const canTapNext = isCleared && !isSweepingClear;
   boardEl.classList.toggle("cleared-board", canTapNext);
   boardCardEl.classList.toggle("cleared-board", canTapNext);
-  boardEl.classList.toggle("has-hint", Boolean(activeHint || activeExplanation));
   const endedOrLoading = isLoadingPuzzle || gameOver || isCleared;
   hintBtnEl.disabled = endedOrLoading;
   undoBtnEl.disabled = undoStack.length === 0 || endedOrLoading;
