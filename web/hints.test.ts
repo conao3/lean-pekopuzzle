@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Pekopuzzle } from "./src/_lean/Pekopuzzle/Api.ts";
 import { EXCLUDED, PLACED, SIZE, UNKNOWN, findHumanHint, loadSharedPuzzle } from "./src/generator.ts";
+import { LogicWorkerClient } from "./src/logicClient.ts";
 
 const { regionGrid, flatRegions, solutionCols } = loadSharedPuzzle(
   "ARW8AagiAYZz2FSqRwIpUo3zboQj-7Yh6iV6dc5IH6Q0",
@@ -18,8 +19,8 @@ const position = [
   "222222122",
 ].map(row => [...row].map(Number));
 
-function hint(state: number[][]) {
-  const result = findHumanHint(regionGrid, flatRegions, state, solutionCols);
+function hint(state: number[][], maxLevel?: number) {
+  const result = findHumanHint(regionGrid, flatRegions, state, solutionCols, maxLevel);
   assert.ok(result);
   return result;
 }
@@ -29,14 +30,32 @@ function batch(level: number, state: number[][]) {
 }
 
 test("a six-cell Hall deduction beats a one-cell common conflict", () => {
-  const smaller = batch(3, position)!;
-  assert.equal(Number(smaller.action.rule), 6);
-  assert.deepEqual(smaller.targets.map(t => [Number(t.row), Number(t.col)]), [[5, 8]]);
+  const smaller = hint(position, 3);
+  assert.equal(smaller.kind, "deduction");
+  assert.equal(Number(smaller.action?.rule), 6);
+  assert.deepEqual(smaller.targets, [[5, 8]]);
   const best = hint(position);
   assert.equal(Number(best.action?.rule), 4);
   assert.deepEqual(best.targets, [[3, 0], [3, 5], [4, 0], [4, 5], [5, 0], [6, 0]]);
   assert.deepEqual(batch(4, position), batch(5, position));
   assert.deepEqual(Pekopuzzle.findHintFlat(SIZE, 5, flatRegions, position.flat()), best.action);
+});
+
+test("return no hint when the cap excludes all available deductions", () => {
+  assert.equal(findHumanHint(regionGrid, flatRegions, position, solutionCols, 2), null);
+});
+
+test("the synchronous logic client respects the hint level cap", async () => {
+  const client = new LogicWorkerClient();
+  assert.deepEqual(
+    await client.findHint(regionGrid, flatRegions, position, solutionCols),
+    hint(position),
+  );
+  assert.deepEqual(
+    await client.findHint(regionGrid, flatRegions, position, solutionCols, 3),
+    hint(position, 3),
+  );
+  assert.equal(await client.findHint(regionGrid, flatRegions, position, solutionCols, 2), null);
 });
 
 test("recompute mixed Hall covers after each visible batch without counting marked cells twice", () => {
@@ -78,7 +97,7 @@ test("prefer the simpler rule on a tie and place only when there are no exclusio
 test("correct a mistaken cross before suggesting any deduction", () => {
   const state = position.map(row => row.slice());
   state[0][solutionCols[0]] = EXCLUDED;
-  const result = hint(state);
+  const result = hint(state, 3);
   assert.equal(result.kind, "mistakeX");
   assert.deepEqual(result.targets, [[0, solutionCols[0]]]);
 });

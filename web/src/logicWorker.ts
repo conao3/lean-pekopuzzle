@@ -35,6 +35,7 @@ export type LogicWorkerRequest =
       flatRegions: number[];
       playerStateGrid: number[][];
       solutionCols: number[];
+      maxLevel: number;
     }
   | {
       id: number;
@@ -77,6 +78,7 @@ self.addEventListener("message", (e: MessageEvent<LogicWorkerRequest>) => {
       req.flatRegions,
       req.playerStateGrid,
       req.solutionCols,
+      req.maxLevel,
     );
     const res: LogicWorkerResponse = { id: req.id, kind: "hint", hint };
     self.postMessage(res);

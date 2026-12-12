@@ -112,10 +112,13 @@ export class LogicWorkerClient {
     flatRegions: number[],
     playerStateGrid: number[][],
     solutionCols: number[],
+    maxLevel = 5,
   ): Promise<HumanHint | null> {
     const snapshot = playerStateGrid.map((row) => row.slice());
     if (!this.worker) {
-      return Promise.resolve(findHumanHint(regionGrid, flatRegions, snapshot, solutionCols));
+      return Promise.resolve(
+        findHumanHint(regionGrid, flatRegions, snapshot, solutionCols, maxLevel),
+      );
     }
     return new Promise<HumanHint | null>((resolve) => {
       const req: LogicWorkerRequest = {
@@ -125,6 +128,7 @@ export class LogicWorkerClient {
         flatRegions,
         playerStateGrid: snapshot,
         solutionCols,
+        maxLevel,
       };
       this.priorityQueue.push({
         req,
@@ -211,6 +215,7 @@ export class LogicWorkerClient {
           req.flatRegions,
           req.playerStateGrid,
           req.solutionCols,
+          req.maxLevel,
         );
         task.resolve({ id: req.id, kind: "hint", hint });
       } else {

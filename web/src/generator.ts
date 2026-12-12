@@ -200,6 +200,7 @@ export function findHumanHint(
   flatRegions: number[],
   playerStateGrid: number[][],
   solutionCols: number[],
+  maxLevel = 5,
 ): HumanHint | null {
   const n = regionGrid.length;
   for (let r = 0; r < n; r++) {
@@ -217,7 +218,7 @@ export function findHumanHint(
 
   // Call the Lean-verified batched hint finder compiled via leanfran (Levels 1-5)
   const flatState = playerStateGrid.flat();
-  const batch = Pekopuzzle.findHintBatchFlat(n, 5, flatRegions, flatState);
+  const batch = Pekopuzzle.findHintBatchFlat(n, maxLevel, flatRegions, flatState);
   if (!batch) return null;
 
   const act = batch.action;

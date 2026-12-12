@@ -141,6 +141,9 @@ export interface UiStrings {
   ruleLine: string;
   ruleNoTouch: string;
   hintBtn: string;
+  hintLimit: string;
+  hintSearching: string;
+  hintUnavailable: (maxLevel: number) => string;
   explainLastBtn: string;
   explainLastTitle: string;
   newPuzzleBtn: string;
@@ -269,6 +272,11 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     ruleLine: "縦と横に1人",
     ruleNoTouch: "隣り合わない",
     hintBtn: "ヒント",
+    hintLimit: "ヒントの上限",
+    hintSearching: "ヒントを探しています…",
+    hintUnavailable: (level) => level < 5
+      ? `Lv${level} 以下で使えるヒントはありません。上限を上げてみてください。`
+      : "今の盤面で使えるヒントはありません。",
     explainLastBtn: "直前の根拠",
     explainLastTitle: "直前に開けた1手の論理根拠を逆推論 (E)",
     newPuzzleBtn: "新しい問題",
@@ -563,6 +571,11 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     ruleLine: "1 per row & col",
     ruleNoTouch: "No touching",
     hintBtn: "Hint",
+    hintLimit: "Hint limit",
+    hintSearching: "Looking for a hint...",
+    hintUnavailable: (level) => level < 5
+      ? `No hint is available at Lv${level} or below. Try raising the limit.`
+      : "No hint is available on this board right now.",
     explainLastBtn: "Explain Last",
     explainLastTitle: "Reverse-infer why your last move works (E)",
     newPuzzleBtn: "New Puzzle",

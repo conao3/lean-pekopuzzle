@@ -1191,6 +1191,36 @@ button {
   flex-wrap: wrap;
 }
 
+.hint-limit {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  gap: 6px;
+  color: #80531b;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.hint-limit select {
+  font: inherit;
+  font-size: 1rem;
+  color: inherit;
+  background-color: #fff;
+  border: 1px solid var(--hint-border);
+  border-radius: 10px;
+  padding: 5px 7px;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.hint-card.explain-mode .hint-limit {
+  display: none;
+}
+
+.hint-card:not(.explain-mode) .hint-legend {
+  flex-basis: 100%;
+}
+
 .hint-legend {
   font-size: 0.68rem;
   font-weight: 800;
