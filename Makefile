@@ -4,7 +4,7 @@ LEANFRAN ?= leanfran
 check:
 	lake build
 	lake env lean Audit.lean | diff -u audit.expected -
-	cd web && npm run build && node verify.ts
+	cd web && npm run build && node --test *.test.ts && node verify.ts
 
 .PHONY: generate
 generate:

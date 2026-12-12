@@ -74,12 +74,9 @@ if (leanLines.length !== cases.length) {
   throw new Error(`Expected ${cases.length} results from Lean, got ${leanLines.length}`);
 }
 
-const levelDist: Record<Difficulty, Record<string, number>> = {
-  easy: {},
-  normal: {},
-  hard: {},
-  pekora: {},
-};
+const levelDist: Record<string, Record<string, number>> = Object.fromEntries(
+  DIFFS.map((diff) => [diff, {}]),
+);
 let nativeMatches = 0;
 
 for (let i = 0; i < cases.length; i++) {
