@@ -1,15 +1,9 @@
-import { Pekopuzzle } from "./_lean/Pekopuzzle/Api.ts";
+import type { HumanHint, LastPlayerMove, MoveExplanation, VerifiedPuzzle } from "./generator.ts";
 import {
-  SIZE,
-  explainPlayerMove,
-  findHumanHint,
-  loadSharedPuzzle,
-  type HumanHint,
-  type LastPlayerMove,
-  type MoveExplanation,
-  type VerifiedPuzzle,
-} from "./generator.ts";
-import type { LogicWorkerRequest, LogicWorkerResponse } from "./logicWorker.ts";
+  dispatchLogicRequest,
+  type LogicWorkerRequest,
+  type LogicWorkerResponse,
+} from "./logicDispatch.ts";
 
 interface QueuedTask {
   req: LogicWorkerRequest;
@@ -24,7 +18,6 @@ interface QueuedTask {
 export class LogicWorkerClient {
   private worker: Worker | null = null;
   private nextId = 1;
-  private busy = false;
   private inFlight: QueuedTask | null = null;
   private priorityQueue: QueuedTask[] = [];
   private classifyQueue: QueuedTask[] = [];
@@ -51,6 +44,18 @@ export class LogicWorkerClient {
     }
   }
 
+  private request<T extends LogicWorkerRequest>(
+    req: T,
+  ): Promise<Extract<LogicWorkerResponse, { kind: T["kind"] }>>;
+  private request(req: LogicWorkerRequest): Promise<LogicWorkerResponse> {
+    if (!this.worker) return Promise.resolve(dispatchLogicRequest(req));
+    return new Promise((resolve) => {
+      const queue = req.kind === "classify" ? this.classifyQueue : this.priorityQueue;
+      queue.push({ req, resolve });
+      this.pump();
+    });
+  }
+
   classifyMove(
     flatRegions: number[],
     prevState: number[][],
@@ -58,28 +63,15 @@ export class LogicWorkerClient {
     c: number,
     mark: 1 | 2,
   ): Promise<number> {
-    const prevFlat = prevState.flat();
-    if (!this.worker) {
-      return Promise.resolve(
-        Number(Pekopuzzle.classifyMoveFlat(SIZE, flatRegions, prevFlat, r, c, mark)),
-      );
-    }
-    return new Promise<number>((resolve) => {
-      const req: LogicWorkerRequest = {
-        id: this.nextId++,
-        kind: "classify",
-        flatRegions,
-        prevFlat,
-        r,
-        c,
-        mark,
-      };
-      this.classifyQueue.push({
-        req,
-        resolve: (res) => resolve(res.kind === "classify" ? res.level : 0),
-      });
-      this.pump();
-    });
+    return this.request({
+      id: this.nextId++,
+      kind: "classify",
+      flatRegions,
+      prevFlat: prevState.flat(),
+      r,
+      c,
+      mark,
+    }).then(res => res.level);
   }
 
   explainMove(
@@ -92,41 +84,19 @@ export class LogicWorkerClient {
     const key = JSON.stringify([regionGrid, flatRegions, solutionCols, r, c, mark, prevState]);
     if (this.explanationCache?.key === key) return this.explanationCache.result;
 
-    const snapshot = { r, c, mark, prevState: prevState.map(row => row.slice()) };
-    const result = this.computeExplanation(regionGrid, flatRegions, solutionCols, snapshot);
+    const result = this.request({
+      id: this.nextId++,
+      kind: "explain",
+      regionGrid,
+      flatRegions,
+      solutionCols,
+      move: { r, c, mark, prevState: prevState.map(row => row.slice()) },
+    }).then(res => res.explanation);
     this.explanationCache = { key, result };
     void result.catch(() => {
       if (this.explanationCache?.result === result) this.explanationCache = null;
     });
     return result;
-  }
-
-  private computeExplanation(
-    regionGrid: number[][],
-    flatRegions: number[],
-    solutionCols: number[],
-    move: LastPlayerMove,
-  ): Promise<MoveExplanation> {
-    if (!this.worker) {
-      return Promise.resolve(explainPlayerMove(regionGrid, flatRegions, solutionCols, move));
-    }
-    return new Promise<MoveExplanation>((resolve) => {
-      const req: LogicWorkerRequest = {
-        id: this.nextId++,
-        kind: "explain",
-        regionGrid,
-        flatRegions,
-        solutionCols,
-        move,
-      };
-      this.priorityQueue.push({
-        req,
-        resolve: (res) => {
-          if (res.kind === "explain") resolve(res.explanation);
-        },
-      });
-      this.pump();
-    });
   }
 
   clearHelpCache(): void {
@@ -150,7 +120,15 @@ export class LogicWorkerClient {
     const cached = this.hintCache.get(maxLevel);
     if (cached) return cached;
 
-    const result = this.computeHint(regionGrid, flatRegions, playerStateGrid, solutionCols, maxLevel);
+    const result = this.request({
+      id: this.nextId++,
+      kind: "hint",
+      regionGrid,
+      flatRegions,
+      playerStateGrid: playerStateGrid.map(row => row.slice()),
+      solutionCols,
+      maxLevel,
+    }).then(res => res.hint);
     this.hintCache.set(maxLevel, result);
     void result.catch(() => {
       if (this.hintCache.get(maxLevel) === result) this.hintCache.delete(maxLevel);
@@ -158,57 +136,8 @@ export class LogicWorkerClient {
     return result;
   }
 
-  private computeHint(
-    regionGrid: number[][],
-    flatRegions: number[],
-    playerStateGrid: number[][],
-    solutionCols: number[],
-    maxLevel: number,
-  ): Promise<HumanHint | null> {
-    const snapshot = playerStateGrid.map((row) => row.slice());
-    if (!this.worker) {
-      return Promise.resolve(
-        findHumanHint(regionGrid, flatRegions, snapshot, solutionCols, maxLevel),
-      );
-    }
-    return new Promise<HumanHint | null>((resolve) => {
-      const req: LogicWorkerRequest = {
-        id: this.nextId++,
-        kind: "hint",
-        regionGrid,
-        flatRegions,
-        playerStateGrid: snapshot,
-        solutionCols,
-        maxLevel,
-      };
-      this.priorityQueue.push({
-        req,
-        resolve: (res) => {
-          if (res.kind === "hint") resolve(res.hint);
-        },
-      });
-      this.pump();
-    });
-  }
-
   loadShared(code: string): Promise<VerifiedPuzzle | null> {
-    if (!this.worker) {
-      return Promise.resolve(loadSharedPuzzle(code));
-    }
-    return new Promise<VerifiedPuzzle | null>((resolve) => {
-      const req: LogicWorkerRequest = {
-        id: this.nextId++,
-        kind: "loadShared",
-        code,
-      };
-      this.priorityQueue.push({
-        req,
-        resolve: (res) => {
-          if (res.kind === "loadShared") resolve(res.puzzle);
-        },
-      });
-      this.pump();
-    });
+    return this.request({ id: this.nextId++, kind: "loadShared", code }).then(res => res.puzzle);
   }
 
   clearPendingClassifications(): void {
@@ -219,26 +148,22 @@ export class LogicWorkerClient {
   }
 
   private pump(): void {
-    if (!this.worker || this.busy) return;
+    if (!this.worker || this.inFlight) return;
     const next = this.priorityQueue.shift() ?? this.classifyQueue.shift();
     if (!next) return;
-    this.busy = true;
     this.inFlight = next;
     this.worker.postMessage(next.req);
   }
 
   private onResponse(res: LogicWorkerResponse): void {
-    this.busy = false;
     const current = this.inFlight;
+    if (!current || current.req.id !== res.id) return;
     this.inFlight = null;
-    if (current && current.req.id === res.id) {
-      current.resolve(res);
-    }
+    current.resolve(res.kind === current.req.kind ? res : dispatchLogicRequest(current.req));
     this.pump();
   }
 
   private flushSync(): void {
-    this.busy = false;
     const tasks: QueuedTask[] = [];
     if (this.inFlight) {
       tasks.push(this.inFlight);
@@ -246,33 +171,7 @@ export class LogicWorkerClient {
     }
     tasks.push(...this.priorityQueue.splice(0), ...this.classifyQueue.splice(0));
     for (const task of tasks) {
-      const req = task.req;
-      if (req.kind === "classify") {
-        const lv = Number(
-          Pekopuzzle.classifyMoveFlat(SIZE, req.flatRegions, req.prevFlat, req.r, req.c, req.mark),
-        );
-        task.resolve({ id: req.id, kind: "classify", level: lv });
-      } else if (req.kind === "explain") {
-        const explanation = explainPlayerMove(
-          req.regionGrid,
-          req.flatRegions,
-          req.solutionCols,
-          req.move,
-        );
-        task.resolve({ id: req.id, kind: "explain", explanation });
-      } else if (req.kind === "hint") {
-        const hint = findHumanHint(
-          req.regionGrid,
-          req.flatRegions,
-          req.playerStateGrid,
-          req.solutionCols,
-          req.maxLevel,
-        );
-        task.resolve({ id: req.id, kind: "hint", hint });
-      } else {
-        const puzzle = loadSharedPuzzle(req.code);
-        task.resolve({ id: req.id, kind: "loadShared", puzzle });
-      }
+      task.resolve(dispatchLogicRequest(task.req));
     }
   }
 }
