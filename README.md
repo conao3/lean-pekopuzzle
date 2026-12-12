@@ -14,7 +14,7 @@
 <p align="center">
   <a href="#problem">Problem</a> |
   <a href="#quick-start">Quick Start</a> |
-  <a href="#before--after">Before / After</a> |
+  <a href="#puzzle-verification">Puzzle Verification</a> |
   <a href="#web-demo">Web Demo</a> |
   <a href="#formal-verification-in-lean-4">Formal Verification</a> |
   <a href="#repository-structure">Structure</a> |
@@ -23,20 +23,15 @@
 
 # pekopuzzle
 
-A Mathlib-free Lean 4 deduction engine for 1-Star Star Battle (LinkedIn Queens) puzzles that formally eliminates ambiguous guessing boards and unsound solver rules, compiled directly to browser TypeScript with [leanfran](https://github.com/conao3/lean-leanfran) and deployed as a 9x9 web puzzle at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com).
+The [9x9 web puzzle](https://pekopuzzle.conao3.com) runs a Lean 4 deduction engine compiled to TypeScript by [leanfran](https://github.com/conao3/lean-leanfran). The proofs use Lean's standard library without Mathlib.
 
 ## Problem
 
-Building a 1-Star Star Battle generator that never hands the player an ambiguous endgame or a trial-and-error board runs into two separate challenges:
-
-1. **Generating playable unique-solution boards is hard**: Random colored partitions rarely have a unique solution, so skipping uniqueness checks leaves multiple valid placements and turns the endgame into a coin flip. Brute-force backtracking can test uniqueness, but it also accepts boards that require deep mental trial-and-error; ensuring a human-solvable board requires filtering with explicit human deduction rules.
-2. **Hand-written deduction solvers are easy to get wrong**: Implementing those deduction rules manually invites subtle bugs. For example, omitting `q ≠ p` in the common-neighbor elimination rule (Level 3) makes a cell count as adjacent to itself, eliminating valid solution cells and falsely rejecting solvable boards.
-
-By filtering boards with human deduction rules and formally proving those rules sound in Lean 4, `lean-pekopuzzle` eliminates ambiguous endgames, forced guessing, and solver bugs together.
+Place one piece in every row, column and colored region. Pieces cannot touch, even diagonally. A puzzle needs a unique solution and a sequence of deductions that a player can follow without guessing.
 
 ## Quick Start
 
-Verify all Lean 4 proofs, audit axioms against `audit.expected`, build the Vite production bundle, run the score and puzzle pool tests, and cross-check 25 generated puzzles (5 per difficulty) between the `leanfran`-generated TypeScript solver and the native Lean CLI:
+Run `make check` to build Lean, audit axioms against `audit.expected`, build the web app, run all Node tests and compare the browser solver with native Lean on 25 generated puzzles.
 
 ```bash
 nix develop -c make check
@@ -65,14 +60,13 @@ Each line outputs a JSON object containing `solved`, `maxLevelUsed`, `steps`, `s
 {"solved":true,"maxLevelUsed":1,"steps":16,"solution":[1,3,0,2],"trace":[{"level":1,"rule":"placeSingle","group":"G0","target":[0,1]}, ...]}
 ```
 
-## Before / After
+## Puzzle Verification
 
-| Metric | Naive random generator + self-adjacency bug | `lean-pekopuzzle` (Lean 4 proofs + `leanfran` TS) |
-|---|---|---|
-| Unique solution rate | ~90% (unchecked fallback admits multiple solutions) | **100% (25 / 25, guaranteed by `solveFlat_unique`)** |
-| Guess-free solvability | ~60% (false contradictions + bifurcation boards) | **100% (25 / 25, `hard` uses Lv4 Hall, `pekora` uses Lv5 Mixed Hall)** |
-| Browser runtime code | Hand-written duplicate implementation | **Generated directly from Lean 4 via `leanfran`** |
-| Rule soundness guarantee | None (self-adjacency silently rejects valid boards) | **Universal Lean 4 theorems `step_sound` and `solveFlat_unique`** |
+The generator grows connected regions around a solution. It searches for alternative solutions to guide local repairs. For the two hardest tiers, Lean screens candidate boards using conflict masks and the Hall rule finders.
+
+Both generated boards and shared links must pass `solveFlat`. Lean checks each deduction and validates the final solution. The theorem `solveFlat_unique` guarantees uniqueness for every accepted board. The highest deduction level in the solver trace determines the difficulty.
+
+The automated comparison runs five puzzles per tier. It checks solved status, solution coordinates, maximum level and trace length against the native executable. It also checks each generated board with an independent solution search.
 
 ## Web Demo
 
@@ -92,19 +86,19 @@ Live at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com/?lang=en) (support
 
 ### Key Features
 
-- **Fast, tactile controls**: Single tap to mark `×`, drag across cells to paint or clear `×`, double-tap or right-click to place a piece, undo (`Z`), and a confirmation modal before discarding in-progress boards.
-- **Keyboard controls**. Tab to the board, use the arrow keys to move, press Space to toggle `×`, and press Enter to place or remove a piece. Each cell announces its coordinates, region and mark.
-- **Local scores and settings**. Open the star button to download a JSON copy of the saved records and current values. This file does not include the board in play. If a save warning appears, download the file before closing the tab. The game keeps the original score record under `pekopuzzle_progress_v1.original` before updating an existing save. Unreadable records stay untouched.
-- **Permalink puzzle sharing**: Both the clear overlay and menu generate a 44-character Base64url link (`?b=...`) for the current board while keeping normal play URLs clean. Opening a shared link verifies the board directly in Lean (`solveFlat`) and selects the matching difficulty tier.
-- **Localized coordinates, zero-leap hints, and last-move explanation**: Supports both English grid coordinates (`A` to `I`, `1` to `9`) and Japanese shogi file-and-rank coordinates on a 9x9 board, with a one-tap language switch in the footer and menu. Hint (`H`) first flags a mistaken cross. Otherwise it compares the supported Lv1 through Lv5 deductions on the visible board and chooses the single explanation that rules out the most unmarked cells. Ties favor the lower level. When no exclusion is available, it suggests a forced placement. Lean proves each target is justified (`findHintBatch_sound`). The reverse-inference button (`explainExclude_sound` / `explainMoveFlat`, shortcut `E`) explains why the player's most recent move is logically valid (single step or pruned multi-step lookahead chain).
-- **Five strict difficulty levels with Web Worker prefetch**: Every generated board is guaranteed to require its target deduction tier (`peko`: Lv1 only, `easy`: Lv2, `normal`: Lv3, `hard`: Lv4 Hall elimination, `pekora`: Lv5 Mixed Hall with 2x2 boxes). A Web Worker prepares puzzles in the background. If generation takes longer than 2.5 seconds or the worker fails, the game verifies a reserve board of the requested difficulty using the shared puzzle loader. Each tier has three reserve boards. A separate worker handles scoring and explanations.
-- **Real-time logic scoring and technique guide**: Every player move is classified by `classifyMoveFlat` (Lv1 through Lv5) to award points and update ranks. On clearing the 9th piece, any remaining unopened cells cascade open from top-left to bottom-right for `+10pt` each. An in-game guide illustrates Lv1 through Lv5 including Hall's Marriage Theorem and Mixed Hall with 2x2 boxes.
-- **Accessible visuals**: Modern pastel 9-color default theme rendered with a single SVG border overlay (no CSS border corner notches), plus a Color Universal Design (CUD) 9-color palette optimized to `min ΔE00 >= 12` under Machado-2009 Protan, Deutan, and Tritan simulations alongside toggleable geometric region patterns.
-- **Zero-cost static hosting**: Deployed to Cloudflare via `web/cloudflare.config.ts` in an assets-only configuration (`Total Upload: 0.00 KiB`), serving static files with zero Worker invocations.
+- **Touch and mouse.** Tap to toggle × or drag to mark or erase multiple cells. Double-tap or right-click to place or remove a piece. The second tap must start on the same cell within 300 ms of releasing the first. Automatic crosses are optional.
+- **Keyboard.** Tab to the board, move with the arrow keys, toggle × with Space and place or remove a piece with Enter. Press Z to undo. Each cell announces its coordinates, region and mark.
+- **Hints (H).** A mistaken cross takes priority. Otherwise the game chooses the deduction that rules out the most unmarked cells within the selected level limit. Ties favor simpler rules. A forced placement is suggested when there is no exclusion. The hint card saves its level limit in the browser.
+- **Last move (E).** The game shows a direct deduction, a sequence of steps, a mistaken cross or a message that no explanation was found. Press H or E again to close the corresponding card. The game caches hints by level limit for the current board and explanations for the last move.
+- **Scoring.** A placement earns points for the level of its explanation, including when it replaces a cross. A manual cross earns points only for a direct deduction. Each mark on each cell earns points at most once per attempt. Clearing the board awards 10 points for each remaining unmarked cell eligible for credit.
+- **Local records.** The star button downloads scores and settings as JSON. The file excludes the board in play. If a save warning appears, download the file before closing the tab. The game preserves the original score record under `pekopuzzle_progress_v1.original` before updating an existing save. Unreadable records stay untouched.
+- **Sharing.** The menu and clear overlay offer a link containing a 44-character Base64url board code (`?b=...`).
+- **Difficulty.** The five tiers are `peko` (Lv1), `easy` (Lv2), `normal` (Lv3), `hard` (Lv4 Hall) and `pekora` (Lv5 Mixed Hall). A worker prepares puzzles in the background. After 2.5 seconds or a worker failure, the game verifies one of three reserve boards for the requested tier. A separate worker handles scoring, hints, explanations and shared links.
+- **Display.** Choose English or Japanese coordinates, a pastel or Color Universal Design palette and optional geometric region patterns.
 
 ## Formal Verification in Lean 4
 
-All proofs are written in pure Lean 4 (`v4.35.0`) without Mathlib and hold universally for arbitrary board size `n : Nat` and arbitrary region partition `b : Board n`. `Audit.lean` verifies that all 13 audited theorems depend only on standard Lean axioms (`[propext, Classical.choice, Quot.sound]`), with neither `sorryAx` nor `Lean.ofReduceBool`.
+The deduction and uniqueness theorems apply to arbitrary board sizes and region partitions. A separate 4x4 counterexample demonstrates why a cell must be distinct from its neighbors. `Audit.lean` verifies that all 13 audited theorems depend only on standard Lean axioms (`[propext, Classical.choice, Quot.sound]`), with neither `sorryAx` nor `Lean.ofReduceBool`.
 
 | Theorem | File | Statement |
 |---|---|---|
@@ -126,7 +120,7 @@ All proofs are written in pure Lean 4 (`v4.35.0`) without Mathlib and hold unive
 
 - **Lean 4 kernel and standard axioms**: `[propext, Classical.choice, Quot.sound]` (pinned in `audit.expected`).
 - **`leanfran` transpiler and runtime (`leanfran@0.17.0`)**: Trusted for IR-to-TypeScript translation, cross-checked across 25 puzzles (5 per difficulty) against the native Lean binary (`pekopuzzle-verify`) in `web/verify.ts`.
-- **Board generation heuristics**: Region growth and local repair in `web/src/generator.ts` only propose candidates; uniqueness and guess-free solvability are enforced by the Lean-generated `Pekopuzzle.solveFlat`.
+- **Board generation heuristics**: Region growth, local repair and candidate screening only propose boards. The Lean-generated `Pekopuzzle.solveFlat` enforces uniqueness and deduction-only solvability.
 
 ## Repository Structure
 
@@ -135,7 +129,7 @@ All proofs are written in pure Lean 4 (`v4.35.0`) without Mathlib and hold unive
 - `Pekopuzzle/Rules.lean`: Level 1 through Level 5 deduction rules (`Step`) and buggy Level 3 rule (`BuggyCommonNeighborStep`)
 - `Pekopuzzle/Soundness.lean`: Soundness theorems, Pigeonhole/Hall/Mixed-Hall elimination proofs, uniqueness corollaries, and the 4x4 counterexample
 - `Pekopuzzle/Solver.lean`: `Array CellMark` executable solver with verified action checker (`solveBoard`, `solveBoard_unique`)
-- `Pekopuzzle/Api.lean`: Flat array API exported via `leanfran` (`solveFlat`, `findHintFlat`, `findHintBatchFlat`, `explainMoveFlat`, `classifyMoveFlat`, `isValidSolutionFlat`)
+- `Pekopuzzle/Api.lean`: Flat array API exported via `leanfran` (`solveFlat`, `mayRequireHallFlat`, `findHintFlat`, `findHintBatchFlat`, `explainMoveFlat`, `classifyMoveFlat`, `isValidSolutionFlat`)
 - `leanfran.toml`: Code generation config (`Pekopuzzle.Api` -> `web/src/_lean/Pekopuzzle/Api.ts`)
 - `VerifyCli.lean`: Native Lean verification CLI (`pekopuzzle-verify`)
 - `Audit.lean` / `audit.expected`: Automated axiom audit
