@@ -603,12 +603,17 @@ button {
   100% { transform: scale(1) rotate(0); opacity: 1; }
 }
 
-.cell.revealed-pekora {
-  outline: 2.2px dashed var(--board-line);
-  outline-offset: -4px;
+.cell.revealed-pekora::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 2px dashed var(--board-line);
+  z-index: 3;
+  pointer-events: none;
 }
 
 .cell.revealed-pekora .pekora-icon {
+  inset: 5px;
   opacity: 0.78;
 }
 
