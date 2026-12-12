@@ -100,10 +100,15 @@ let lastClearSummary: {
   clearStyle: ClearStyle;
 } | null = null;
 
-let activePointerId: number | null = null;
-let pointerDownPos: { x: number; y: number } | null = null;
-let pointerDownCell: { r: number; c: number } | null = null;
-let hasMovedBeyondTap = false;
+let activePointer: {
+  id: number;
+  x: number;
+  y: number;
+  r: number;
+  c: number;
+  moved: boolean;
+} | null = null;
+let pressedAfterClear = false;
 let isDraggingMark = false;
 let dragTargetValue = EXCLUDED;
 const draggedCells = new Set<string>();
@@ -1777,22 +1782,23 @@ function rebuildBoardDom(p: VerifiedPuzzle): void {
       cell.style.backgroundColor = getRegionMeta(reg)?.color || "#e0e0e0";
 
       cell.addEventListener("pointerdown", (e) => {
-        if (gameOver || isCleared || isLoadingPuzzle || activePointerId !== null || e.button !== 0) return;
-        activePointerId = e.pointerId;
-        if (e.cancelable) e.preventDefault();
-        pointerDownPos = { x: e.clientX, y: e.clientY };
-        pointerDownCell = { r, c };
-        hasMovedBeyondTap = false;
-        isDraggingMark = false;
-      });
-
-      cell.addEventListener("contextmenu", (e) => {
-        e.preventDefault();
-        if (gameOver || isCleared) return;
+        if (gameOver || isCleared || isLoadingPuzzle || !e.isPrimary) return;
         resetPointer();
-        if (pendingTapCell?.r === r && pendingTapCell.c === c) clearPendingTap();
-        else commitPendingTap();
-        togglePekoraAt(r, c);
+        if (e.pointerType === "mouse" && e.button === 2) {
+          e.preventDefault();
+          if (pendingTapCell?.r === r && pendingTapCell.c === c) clearPendingTap();
+          else commitPendingTap();
+          togglePekoraAt(r, c);
+          return;
+        }
+        if (e.button !== 0) return;
+        e.preventDefault();
+        activePointer = { id: e.pointerId, x: e.clientX, y: e.clientY, r, c, moved: false };
+        try {
+          cell.setPointerCapture(e.pointerId);
+        } catch {
+          return;
+        }
       });
 
       boardEl.appendChild(cell);
@@ -2103,22 +2109,40 @@ function render(): void {
   }
 }
 
+boardCardEl.addEventListener("selectstart", (e) => {
+  e.preventDefault();
+  resetPointer();
+});
+
+boardEl.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  resetPointer();
+});
+
 document.addEventListener("pointerdown", (e) => {
-  if (!boardEl.contains(e.target as Node)) commitPendingTap();
+  if (!e.isPrimary) return;
+  pressedAfterClear = isCleared;
+  if (!boardEl.contains(e.target as Node)) {
+    resetPointer();
+    commitPendingTap();
+  }
 }, true);
 
 document.addEventListener("pointermove", (e) => {
-  if (e.pointerId !== activePointerId) return;
-  if (!pointerDownPos || !pointerDownCell || gameOver || isCleared) return;
-  const dx = e.clientX - pointerDownPos.x;
-  const dy = e.clientY - pointerDownPos.y;
-  if (!hasMovedBeyondTap && dx * dx + dy * dy > 64) {
-    hasMovedBeyondTap = true;
+  const pointer = activePointer;
+  if (!pointer || e.pointerId !== pointer.id || gameOver || isCleared) return;
+  if (e.pointerType === "mouse" && !(e.buttons & 1)) {
+    resetPointer();
+    return;
+  }
+  const { r, c } = pointer;
+  const dx = e.clientX - pointer.x;
+  const dy = e.clientY - pointer.y;
+  if (!pointer.moved && dx * dx + dy * dy > 64) {
+    pointer.moved = true;
     commitPendingTap();
-    if (stateGrid[pointerDownCell.r][pointerDownCell.c] !== PLACED) {
-      const targetVal =
-        stateGrid[pointerDownCell.r][pointerDownCell.c] === EXCLUDED ? UNKNOWN : EXCLUDED;
-      beginMarkDrag(pointerDownCell.r, pointerDownCell.c, targetVal);
+    if (stateGrid[r][c] !== PLACED) {
+      beginMarkDrag(r, c, stateGrid[r][c] === EXCLUDED ? UNKNOWN : EXCLUDED);
     }
   }
   if (isDraggingMark) {
@@ -2128,22 +2152,20 @@ document.addEventListener("pointermove", (e) => {
 });
 
 function resetPointer(): void {
-  activePointerId = null;
-  pointerDownPos = null;
-  pointerDownCell = null;
+  activePointer = null;
   isDraggingMark = false;
-  hasMovedBeyondTap = false;
   draggedCells.clear();
 }
 
 function finishPointerInteraction(e: PointerEvent): void {
-  if (e.pointerId !== activePointerId) return;
-  const cell = pointerDownCell;
-  const tapped = !isDraggingMark && !hasMovedBeyondTap && e.type === "pointerup";
+  const pointer = activePointer;
+  if (!pointer || e.pointerId !== pointer.id) return;
+  const { r, c } = pointer;
+  if (e.type === "lostpointercapture" && e.target !== cellEls[r][c]) return;
   resetPointer();
-  if (tapped && cell && !gameOver && !isCleared && !isLoadingPuzzle) {
-    handleTapCandidate(cell.r, cell.c);
-  }
+  if (e.type !== "pointerup" || pointer.moved || gameOver || isCleared || isLoadingPuzzle) return;
+  const target = getCellFromPoint(e.clientX, e.clientY);
+  if (target?.r === r && target.c === c) handleTapCandidate(r, c);
 }
 
 clearActionsEl.addEventListener("pointerdown", (e) => {
@@ -2166,6 +2188,7 @@ clearNextBtnEl.addEventListener("click", (e) => {
 });
 
 boardCardEl.addEventListener("click", (e) => {
+  if (e.detail !== 0 && !pressedAfterClear) return;
   if ((e.target as HTMLElement | null)?.closest("#clearActions")) return;
   if (!isCleared || isLoadingPuzzle) return;
   if (isSweepingClear) {
@@ -2177,8 +2200,11 @@ boardCardEl.addEventListener("click", (e) => {
   void startNewPuzzle(currentDifficulty);
 });
 
-document.addEventListener("pointerup", finishPointerInteraction);
-document.addEventListener("pointercancel", finishPointerInteraction);
+document.addEventListener("pointerup", finishPointerInteraction, true);
+document.addEventListener("pointercancel", finishPointerInteraction, true);
+boardEl.addEventListener("lostpointercapture", finishPointerInteraction);
+window.addEventListener("blur", resetPointer);
+window.addEventListener("pagehide", resetPointer);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     resetPointer();

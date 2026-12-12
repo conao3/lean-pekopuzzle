@@ -307,6 +307,12 @@ button {
   box-shadow: 0 10px 26px rgba(47, 88, 130, 0.12);
 }
 
+.board-card,
+.board-card * {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .board-frame {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 15px;
@@ -324,7 +330,6 @@ button {
   font-weight: 800;
   color: #7d92a8;
   line-height: 1;
-  user-select: none;
   padding: 0 2.5px;
 }
 
@@ -337,7 +342,6 @@ button {
   font-weight: 800;
   color: #7d92a8;
   line-height: 1;
-  user-select: none;
   padding: 2.5px 0;
 }
 
@@ -424,7 +428,6 @@ button {
   border: 2.2px solid var(--board-line);
   border-radius: 12px;
   overflow: hidden;
-  user-select: none;
   touch-action: none;
 }
 
