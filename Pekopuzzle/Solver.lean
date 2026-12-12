@@ -384,7 +384,7 @@ private def neighborCoords {n : Nat} (p : Coord n) : List (Coord n) :=
   rs.flatMap fun r => cs.filterMap fun c =>
     if (r, c) == p then none else some (r, c)
 
-private def conflictCoords {n : Nat} (b : Board n) (p : Coord n) : List (Coord n) :=
+def conflictCoords {n : Nat} (b : Board n) (p : Coord n) : List (Coord n) :=
   let rowCs := (allFins n).map (fun c => (p.1, c))
   let colCs := (allFins n).map (fun r => (r, p.2))
   let regCs := groupCells b (.reg (b.region p.1 p.2))
@@ -414,17 +414,22 @@ def findLevel3 {n : Nat} (b : Board n) (st : BoardState n) : Option (Action n) :
           else none
       | _ => none
 
-private def subsetsOfSize {α : Type} : Nat → List α → List (List α)
+def subsetsOfSize {α : Type} : Nat → List α → List (List α)
   | 0, _ => [[]]
   | _ + 1, [] => []
   | k + 1, x :: xs =>
     (subsetsOfSize k xs).map (fun s => x :: s) ++ subsetsOfSize (k + 1) xs
 
-private def dedupList {α : Type} [DecidableEq α] : List α → List α
+def dedupList {α : Type} [DecidableEq α] : List α → List α
   | [] => []
   | x :: xs =>
     let rest := dedupList xs
     if rest.any (fun y => decide (y = x)) then rest else x :: rest
+
+/-- A Hall set of size k can only contain groups projecting to at most k destinations. -/
+def hallCandidates {n : Nat} (k : Nat) (groups : List (Group n × List (Group n))) :
+    List (List (Group n × List (Group n))) :=
+  subsetsOfSize k (groups.filter fun pair => pair.2.length ≤ k)
 
 def findLevel4Family {n : Nat} (b : Board n) (st : BoardState n)
     (srcGroups : List (Group n)) (proj : Coord n → Group n) : Option (Action n) :=
@@ -437,7 +442,7 @@ def findLevel4Family {n : Nat} (b : Board n) (st : BoardState n)
   let maxK := min 3 (if active.length ≥ 2 then active.length - 1 else 0)
   (List.range maxK).findSome? fun idx =>
     let k := idx + 2
-    (subsetsOfSize k active).findSome? fun pairs =>
+    (hallCandidates k active).findSome? fun pairs =>
       let Gs₂ := dedupList (pairs.flatMap Prod.snd)
       if Gs₂.length == k then
         let Gs₁ := pairs.map Prod.fst

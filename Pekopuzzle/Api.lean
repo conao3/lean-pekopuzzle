@@ -141,18 +141,6 @@ theorem solveFlat_unique (n : Nat) (maxLevel : Nat) (flatRegions : Array Nat)
       exact ⟨cand, solveBoard_unique maxLevel (boardOfFlat n hpos flatRegions) cand hsol⟩
   · cases hsolved
 
-private def subsetsOfSizeApi {α : Type} : Nat → List α → List (List α)
-  | 0, _ => [[]]
-  | _ + 1, [] => []
-  | k + 1, x :: xs =>
-    (subsetsOfSizeApi k xs).map (fun s => x :: s) ++ subsetsOfSizeApi (k + 1) xs
-
-private def dedupListApi {α : Type} [DecidableEq α] : List α → List α
-  | [] => []
-  | x :: xs =>
-    let rest := dedupListApi xs
-    if rest.any (fun y => decide (y = x)) then rest else x :: rest
-
 private abbrev HintChoice (n : Nat) := Option (Action n × Nat)
 
 private def preferHint {n : Nat} (best : HintChoice n) (targets : List (Coord n))
@@ -170,11 +158,10 @@ private abbrev HintGroup (n : Nat) := Group n × List (Coord n)
 private def bestHall {n : Nat} (b : Board n) (unknown : List (Coord n))
     (active : List (HintGroup n)) (proj : Coord n → Group n) (best : HintChoice n) :
     HintChoice n :=
-  let projected := active.map fun (g, ps) => (g, dedupListApi (ps.map proj))
+  let projected := active.map fun (g, ps) => (g, dedupList (ps.map proj))
   [2, 3, 4].foldl (fun best k =>
-    let eligible := projected.filter fun pair => pair.2.length ≤ k
-    (subsetsOfSizeApi k eligible).foldl (fun best pairs =>
-      let dst := dedupListApi (pairs.flatMap Prod.snd)
+    (hallCandidates k projected).foldl (fun best pairs =>
+      let dst := dedupList (pairs.flatMap Prod.snd)
       if dst.length != k then best else
       let src := pairs.map Prod.fst
       let targets := unknown.filter fun q =>
@@ -213,7 +200,7 @@ private def bestMixedHall {n : Nat} (b : Board n) (unknown : List (Coord n))
     (k : Nat) (best : HintChoice n) : HintChoice n :=
   if active.length < k then best else
   let options := ((allCoords n).map (slotsContainingCell b allowRow allowCol allowReg)).toArray
-  (subsetsOfSizeApi k active).foldl (fun best pairs =>
+  (subsetsOfSize k active).foldl (fun best pairs =>
     let src := pairs.map Prod.fst
     bestCover b unknown src options k (pairs.flatMap Prod.snd) [] best
   ) best
@@ -435,6 +422,51 @@ def isValidSolutionFlat (n : Nat) (flatRegions : Array Nat) (solCols : Array Nat
     else false
   else false
 
+/-! ### Screening candidate boards for the two highest difficulties
+
+A bit represents a cell that can still contain a piece. Intersecting the conflicts
+of a group's remaining candidates also handles singles and confinement. Hall steps
+reuse the solver's finder. Only solveFlat can accept a puzzle and assign its tier. -/
+
+private def cellBit {n : Nat} (p : Coord n) : Nat := 1 <<< cellIdx p
+
+private def screenGroups {n : Nat} (b : Board n) : List (List (Nat × Nat)) :=
+  let masks := ((allCoords n).map fun p =>
+    (conflictCoords b p).foldl (fun bits q => bits ||| cellBit q) 0).toArray
+  (allGroups n).map fun g =>
+    (groupCells b g).map fun p => (cellBit p, masks.getD (cellIdx p) 0)
+
+private def removeConflicts (remaining : Nat) (group : List (Nat × Nat)) : Nat :=
+  let blocked := group.foldl (fun common (bit, conflicts) =>
+    if remaining &&& bit == 0 then common else common &&& conflicts) remaining
+  remaining ^^^ blocked
+
+private def needsAdvancedRule {n : Nat} (b : Board n) (groups : List (List (Nat × Nat)))
+    (level : Nat) : Nat → Nat → Bool
+  | 0, _ => false
+  | fuel + 1, remaining =>
+    let next := groups.foldl removeConflicts remaining
+    if next != remaining then needsAdvancedRule b groups level fuel next else
+    let st : BoardState n := fun r c =>
+      if remaining &&& cellBit (r, c) == 0 then .excluded else .unknown
+    if groups.all (fun group => (group.filter (fun entry => remaining &&& entry.1 != 0)).length ≤ 1)
+      then false
+    else match findLevel4 b st with
+      | none => level == 5 && (findLevel5 b st).isSome
+      | some act =>
+        if level == 4 then true else
+        let targets := collectBatchTargets b st act
+        let reduced := targets.foldl (fun bits p => bits ^^^ cellBit p) remaining
+        needsAdvancedRule b groups level fuel reduced
+
+/-- Cheap rejection of candidates that do not need Hall or Mixed Hall deductions. -/
+def mayRequireHallFlat (n level : Nat) (flatRegions : Array Nat) : Bool :=
+  if hpos : 0 < n then
+    if flatRegions.size != n * n then false else
+    let b := boardOfFlat n hpos flatRegions
+    needsAdvancedRule b (screenGroups b) level (n * n + 1) ((1 <<< (n * n)) - 1)
+  else false
+
 /-! ### Deduction level classifier & reverse-inference explainer for player moves -/
 
 private def findPlaceLv1 {n : Nat} (b : Board n) (st : BoardState n) (q : Coord n) :
@@ -485,12 +517,12 @@ private def findExcludeLv4Family {n : Nat} (b : Board n) (st : BoardState n) (q 
       if cells.any (fun p => decide (st p.1 p.2 = .placed)) then none
       else
         let opens := cells.filter (fun p => decide (st p.1 p.2 ≠ .excluded))
-        if opens.isEmpty then none else some (G, dedupListApi (opens.map proj))
+        if opens.isEmpty then none else some (G, dedupList (opens.map proj))
   let maxK := min 3 (if active.length ≥ 2 then active.length - 1 else 0)
   (List.range maxK).findSome? fun idx =>
     let k := idx + 2
-    (subsetsOfSizeApi k active).findSome? fun pairs =>
-      let Gs₂ := dedupListApi (pairs.flatMap Prod.snd)
+    (hallCandidates k active).findSome? fun pairs =>
+      let Gs₂ := dedupList (pairs.flatMap Prod.snd)
       let Gs₁ := pairs.map Prod.fst
       if Gs₂.length == k && Gs₂.any (fun H => decide (H = H₀)) &&
          checkActionB b st (.subsetExclusion Gs₁ Gs₂ H₀ q) then
@@ -527,7 +559,7 @@ private def findExcludeLv5Family {n : Nat} (b : Board n) (st : BoardState n) (q 
   let limit := min maxK (if active.length ≥ 2 then active.length - 1 else 0)
   (List.range limit).findSome? fun idx =>
     let k := idx + 2
-    (subsetsOfSizeApi k active).findSome? fun pairs =>
+    (subsetsOfSize k active).findSome? fun pairs =>
       let unionOpens := pairs.flatMap Prod.snd
       if !(unionOpens.any fun p => qSlots.any fun S => inSlotB b S p) then none
       else
@@ -757,74 +789,12 @@ theorem classifyExclude_sound {n : Nat} {b : Board n} {st : BoardState n} {q : C
     obtain ⟨hstep, happly⟩ := explainExclude_sound hex
     rwa [happly] at hstep
 
-private def runUntilPlaced {n : Nat} (maxLevel : Nat) (b : Board n) (target : Coord n) :
-    Nat → Array CellMark → Nat → Option Nat
-  | 0, _, _ => none
-  | fuel + 1, arr, maxLvl =>
-    let st := toBoardState n arr
-    if st target.1 target.2 == .placed then
-      some (max 1 maxLvl)
-    else
-      match findNextAction maxLevel b st with
-      | none => none
-      | some act =>
-        if checkActionB b st act then
-          let nextArr := applyActionFlat arr act
-          let nextMax := max maxLvl act.level
-          if (toBoardState n nextArr) target.1 target.2 == .placed then
-            some (max 1 nextMax)
-          else
-            runUntilPlaced maxLevel b target fuel nextArr nextMax
-        else none
-
 private def stateToFlatArray (n : Nat) (flatState : Array Nat) : Array CellMark :=
   Array.ofFn (n := n * n) fun i =>
     match flatState.getD i.val 0 with
     | 1 => .placed
     | 2 => .excluded
     | _ => .unknown
-
-/-- Classify the deduction level (1-5) of a player move at `(r, c)` with `mark`
-    (`1 = place`, `2 = exclude`) from `prevFlatState`. Returns `0` if not justified. -/
-def classifyMoveFlat (n : Nat) (flatRegions : Array Nat) (prevFlatState : Array Nat)
-    (r c mark : Nat) : Nat :=
-  if hpos : 0 < n then
-    if flatRegions.size == n * n && prevFlatState.size == n * n then
-      if hr : r < n then
-        if hc : c < n then
-          let b := boardOfFlat n hpos flatRegions
-          let q : Coord n := (⟨r, hr⟩, ⟨c, hc⟩)
-          if mark == 2 then
-            let st := stateOfFlat n prevFlatState
-            classifyExclude b st q
-          else if mark == 1 then
-            let st := stateOfFlat n prevFlatState
-            -- Direct Lv1 single placement?
-            if (allGroups n).any (fun G => checkActionB b st (.placeSingle G q)) then 1
-            else
-              -- Otherwise check minimum deduction level (1..5) from `prevFlatState` needed to force `q`
-              let arr := stateToFlatArray n prevFlatState
-              let fuel := 2 * n * n + 8
-              match runUntilPlaced 1 b q fuel arr 0 with
-              | some lv => lv
-              | none =>
-                match runUntilPlaced 2 b q fuel arr 0 with
-                | some lv => lv
-                | none =>
-                  match runUntilPlaced 3 b q fuel arr 0 with
-                  | some lv => lv
-                  | none =>
-                    match runUntilPlaced 4 b q fuel arr 0 with
-                    | some lv => lv
-                    | none =>
-                      match runUntilPlaced 5 b q fuel arr 0 with
-                      | some lv => lv
-                      | none => 1
-          else 0
-        else 0
-      else 0
-    else 0
-  else 0
 
 private def actionTarget {n : Nat} : Action n → Coord n
   | .placeSingle _ p => p
@@ -884,51 +854,52 @@ private def findMinimalTrace {n : Nat} (b : Board n) (target : Coord n) (desired
   ([1, 2, 3, 4, 5] : List Nat).findSome? fun lv =>
     runUntilMarkTrace lv b target desired fuel arr []
 
-/-- Reverse-infer why a player's move at `(r, c)` with `mark` (`1 = place`, `2 = exclude`)
-    can be deduced from `prevFlatState`. Returns either a direct single-step deduction
-    (`mode = 1`), a minimal pruned multi-step lookahead chain (`mode = 2`), or `mode = 0`
-    if not yet logically deducible from `prevFlatState`. -/
-def explainMoveFlat (n : Nat) (flatRegions : Array Nat) (prevFlatState : Array Nat)
-    (r c mark : Nat) : ApiMoveExplanation :=
+private def noExplanation : ApiMoveExplanation :=
+  { mode := 0, level := 0, steps := [] }
+
+private def explainMark {n : Nat} (b : Board n) (q : Coord n) (desired : CellMark)
+    (arr : Array CellMark) : ApiMoveExplanation :=
+  let st := toBoardState n arr
+  let direct := if desired == .placed then findPlaceLv1 b st q else explainExclude b st q
+  match direct with
+  | some act => { mode := 1, level := act.level, steps := [toApiAction act] }
+  | none =>
+    match findMinimalTrace b q desired arr (2 * n * n + 8) with
+    | none => noExplanation
+    | some rawTrace =>
+      let chain := pruneTraceForTarget b q rawTrace
+      let level := chain.foldl (fun acc a => max acc a.level) 0
+      { mode := if chain.length == 1 then 1 else 2, level, steps := chain.map toApiAction }
+
+/-- Evaluate a move with its target open, including when replacing a cross. -/
+private def withOpenTarget {α : Type} (n : Nat) (flatRegions prevFlatState : Array Nat)
+    (r c : Nat) (invalid : α) (evaluate : Board n → Coord n → Array CellMark → α) : α :=
   if hpos : 0 < n then
     if flatRegions.size == n * n && prevFlatState.size == n * n then
       if hr : r < n then
         if hc : c < n then
-          let b := boardOfFlat n hpos flatRegions
           let q : Coord n := (⟨r, hr⟩, ⟨c, hc⟩)
-          let st0 := setMark (stateOfFlat n prevFlatState) q .unknown
-          if mark == 2 then
-            match explainExclude b st0 q with
-            | some act =>
-              { mode := 1, level := act.level, steps := [toApiAction act] }
-            | none =>
-              let arr0 := setFlat (stateToFlatArray n prevFlatState) q .unknown
-              let fuel := 2 * n * n + 8
-              match findMinimalTrace b q .excluded arr0 fuel with
-              | some rawTrace =>
-                let chain := pruneTraceForTarget b q rawTrace
-                let lv := chain.foldl (fun acc a => max acc a.level) 1
-                let mode := if chain.length == 1 then 1 else 2
-                { mode := mode, level := lv, steps := chain.map toApiAction }
-              | none => { mode := 0, level := 0, steps := [] }
-          else if mark == 1 then
-            match findPlaceLv1 b st0 q with
-            | some act =>
-              { mode := 1, level := 1, steps := [toApiAction act] }
-            | none =>
-              let arr0 := setFlat (stateToFlatArray n prevFlatState) q .unknown
-              let fuel := 2 * n * n + 8
-              match findMinimalTrace b q .placed arr0 fuel with
-              | some rawTrace =>
-                let chain := pruneTraceForTarget b q rawTrace
-                let lv := chain.foldl (fun acc a => max acc a.level) 1
-                let mode := if chain.length == 1 then 1 else 2
-                { mode := mode, level := lv, steps := chain.map toApiAction }
-              | none => { mode := 0, level := 0, steps := [] }
-          else { mode := 0, level := 0, steps := [] }
-        else { mode := 0, level := 0, steps := [] }
-      else { mode := 0, level := 0, steps := [] }
-    else { mode := 0, level := 0, steps := [] }
-  else { mode := 0, level := 0, steps := [] }
+          let arr := setFlat (stateToFlatArray n prevFlatState) q .unknown
+          evaluate (boardOfFlat n hpos flatRegions) q arr
+        else invalid
+      else invalid
+    else invalid
+  else invalid
+
+/-- Return a direct deduction (mode 1), a pruned chain (mode 2), or no explanation (mode 0). -/
+def explainMoveFlat (n : Nat) (flatRegions prevFlatState : Array Nat)
+    (r c mark : Nat) : ApiMoveExplanation :=
+  withOpenTarget n flatRegions prevFlatState r c noExplanation fun b q arr =>
+    if mark == 1 then explainMark b q .placed arr
+    else if mark == 2 then explainMark b q .excluded arr
+    else noExplanation
+
+/-- Score a placement by its explanation and an exclusion by its direct deduction.
+    A move without a qualifying deduction returns zero. -/
+def classifyMoveFlat (n : Nat) (flatRegions prevFlatState : Array Nat) (r c mark : Nat) : Nat :=
+  if mark == 2 then
+    withOpenTarget n flatRegions prevFlatState r c 0 fun b q arr =>
+      classifyExclude b (toBoardState n arr) q
+  else (explainMoveFlat n flatRegions prevFlatState r c mark).level
 
 end Pekopuzzle

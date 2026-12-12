@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Pekopuzzle } from "./src/_lean/Pekopuzzle/Api.ts";
-import { EXCLUDED, PLACED, SIZE, UNKNOWN, findHumanHint, loadSharedPuzzle } from "./src/generator.ts";
+import { EXCLUDED, PLACED, SIZE, UNKNOWN, awardFromLevel, findHumanHint, loadSharedPuzzle } from "./src/generator.ts";
 import type { LastPlayerMove } from "./src/generator.ts";
 import { LogicWorkerClient } from "./src/logicClient.ts";
 import type { LogicWorkerRequest } from "./src/logicWorker.ts";
@@ -183,4 +183,30 @@ test("correct a mistaken cross before suggesting any deduction", () => {
   const result = hint(state, 3);
   assert.equal(result.kind, "mistakeX");
   assert.deepEqual(result.targets, [[0, solutionCols[0]]]);
+});
+
+test("placing over a cross earns the same level as placing on an empty cell", async () => {
+  const client = new LogicWorkerClient();
+  const r = 0, c = solutionCols[r];
+  for (const previous of [UNKNOWN, EXCLUDED]) {
+    const prevState = regionGrid.map(row => row.map((): number => UNKNOWN));
+    prevState[r][c] = previous;
+    const level = await client.classifyMove(flatRegions, prevState, r, c, PLACED);
+    const explanation = await client.explainMove(regionGrid, flatRegions, solutionCols, {
+      r, c, mark: PLACED, prevState,
+    });
+    assert.equal(level, 5);
+    assert.equal(level, explanation.level);
+    assert.equal(awardFromLevel(level, PLACED).points, 100);
+    assert.equal(prevState[r][c], previous);
+  }
+});
+
+test("unproven placements receive no deduction points", () => {
+  // Four row-shaped regions admit two solutions, including one with a piece at (0, 1).
+  const regions = Array.from({ length: 16 }, (_, i) => Math.floor(i / 4));
+  const marks = Array(16).fill(UNKNOWN);
+  const level = Number(Pekopuzzle.classifyMoveFlat(4, regions, marks, 0, 1, PLACED));
+  assert.equal(level, 0);
+  assert.equal(awardFromLevel(level, PLACED).points, 0);
 });

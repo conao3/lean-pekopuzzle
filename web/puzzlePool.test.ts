@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PuzzlePool } from "./src/puzzlePool.ts";
-import { DIFFICULTY_CONFIG, type Difficulty } from "./src/generator.ts";
+import { Pekopuzzle } from "./src/_lean/Pekopuzzle/Api.ts";
+import { DIFFICULTY_CONFIG, SIZE, type Difficulty } from "./src/generator.ts";
 
 test("without a worker each tier cycles through distinct verified puzzles", async () => {
   const pool = new PuzzlePool();
@@ -11,6 +12,11 @@ test("without a worker each tier cycles through distinct verified puzzles", asyn
       const puzzle = await pool.take(diff);
       assert.equal(puzzle.difficulty, diff);
       assert.equal(puzzle.maxLevelUsed, DIFFICULTY_CONFIG[diff].maxLevel);
+      if (puzzle.maxLevelUsed >= 4) {
+        assert.equal(Pekopuzzle.mayRequireHallFlat(SIZE, puzzle.maxLevelUsed, puzzle.flatRegions), true);
+      } else {
+        assert.equal(Pekopuzzle.mayRequireHallFlat(SIZE, 4, puzzle.flatRegions), false);
+      }
       seen.add(puzzle.flatRegions.join(""));
     }
     assert.equal(seen.size, 3);
