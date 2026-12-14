@@ -413,3 +413,60 @@ test("a far hop never lets the next landing start before the previous landing en
     assert.ok(fake.landings[i].at >= fake.cues[i].at + fake.cues[i].leadMs);
   }
 });
+
+test("interrupt during a relay lands only the in-flight Pekora and stops the chain", () => {
+  const fake = fakeHost({ steps: [step(1, 1), step(3, 4), step(6, 7)] });
+  const seq = new AutoAssistSequencer(fake.host);
+  seq.start({ waveFrom: { r: 0, c: 0 }, chain: true, holdMs: T.manualPopMs, prev: { r: 0, c: 0 } }, 0);
+  assert.equal(seq.isAutoPlacing, true);
+  // Advance until the first step is cued / in flight, before it lands.
+  for (let t = 0; t <= 400; t += 16) {
+    fake.setNow(t);
+    seq.tick(t);
+  }
+  assert.equal(fake.landings.length, 0);
+  assert.ok(fake.log.includes("cue 1 1,1 from 0,0"));
+  seq.interrupt();
+  // Only the in-flight step lands (plus its Auto x waves); steps 2 and 3 do not run.
+  assert.deepEqual(fake.landings.map(l => [l.r, l.c, l.animate]), [[1, 1, false]]);
+  assert.deepEqual(fake.log, ["waves 0,0", "cue 1 1,1 from 0,0", "waves 1,1"]);
+  assert.deepEqual(fake.finishes, [{ placed: 1, cleared: false, animated: false }]);
+  assert.equal(seq.active, false);
+  assert.equal(seq.isAutoPlacing, false);
+});
+
+test("interrupt after a landing finishes its wave without starting the next step", () => {
+  const fake = fakeHost({ steps: [step(1, 1), step(3, 4), step(6, 7)] });
+  const seq = new AutoAssistSequencer(fake.host);
+  seq.start({ waveFrom: { r: 0, c: 0 }, chain: true, holdMs: T.manualPopMs, prev: { r: 0, c: 0 } }, 0);
+  for (let t = 0; t <= 700 && fake.landings.length < 1; t += 16) {
+    fake.setNow(t);
+    seq.tick(t);
+  }
+  assert.equal(fake.landings.length, 1);
+  seq.interrupt();
+  assert.equal(fake.landings.length, 1);
+  assert.deepEqual(fake.finishes, [{ placed: 1, cleared: false, animated: false }]);
+  assert.equal(seq.active, false);
+});
+
+test("interrupt during the ninth Pekora relay lands it and clears without Auto x", () => {
+  const fake = fakeHost({ steps: [step(1, 1)], clearAfter: 1 });
+  const seq = new AutoAssistSequencer(fake.host);
+  seq.start({ chain: true, holdMs: 0 }, 0);
+  fake.setNow(0);
+  seq.tick(0);
+  assert.equal(fake.landings.length, 0);
+  seq.interrupt();
+  assert.deepEqual(fake.landings.map(l => [l.r, l.c, l.animate]), [[1, 1, false]]);
+  assert.deepEqual(fake.log, ["cue 1 1,1 from -"]);
+  assert.deepEqual(fake.finishes, [{ placed: 1, cleared: true, animated: false }]);
+});
+
+test("plain Auto x without Auto Pekora is not marked as isAutoPlacing", () => {
+  const fake = fakeHost({ steps: [step(1, 1)], autoExclude: true, autoPlace: false });
+  const seq = new AutoAssistSequencer(fake.host);
+  assert.equal(seq.start({ waveFrom: { r: 0, c: 0 }, chain: true, holdMs: T.manualPopMs, prev: { r: 0, c: 0 } }, 0), true);
+  assert.equal(seq.active, true);
+  assert.equal(seq.isAutoPlacing, false);
+});

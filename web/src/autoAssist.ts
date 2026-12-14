@@ -190,6 +190,11 @@ export class AutoAssistSequencer {
     return this.run !== null;
   }
 
+  /** True while an Auto Pekora chain is in progress (not plain Auto x alone). */
+  get isAutoPlacing(): boolean {
+    return this.run !== null && (this.run.chain || this.run.placed > 0 || this.run.landing !== null);
+  }
+
   /** Begin a run, completing any earlier one first. Returns true when frames are needed. */
   start(opts: AutoAssistStart, now: number): boolean {
     this.flush();
@@ -257,6 +262,25 @@ export class AutoAssistSequencer {
         this.land(run, 0, false);
         if (run.waves.length) this.host.applyWaves(run.waves, Infinity, false);
       }
+    } finally {
+      this.flushing = false;
+    }
+    this.finishRun(run, false);
+  }
+
+  /**
+   * Interrupt the chain after finishing only the step already in flight: land a queued
+   * step and apply any pending Auto x waves for the current step, without starting any
+   * further chain steps.
+   */
+  interrupt(): void {
+    const run = this.run;
+    if (!run || this.flushing) return;
+    this.flushing = true;
+    try {
+      run.chain = false;
+      if (run.landing) this.land(run, 0, false);
+      if (run.waves.length) this.host.applyWaves(run.waves, Infinity, false);
     } finally {
       this.flushing = false;
     }

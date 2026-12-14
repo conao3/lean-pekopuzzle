@@ -1043,13 +1043,22 @@ function startAutoAssist(opts: AutoAssistStart): void {
   if (autoAssistFrame === null) autoAssistFrame = requestAnimationFrame(onAutoAssistFrame);
 }
 
-// Complete every pending wave and chain step at once; called before any new board action.
+// Complete every pending wave and chain step at once (reduced motion, hidden tab, puzzle clear).
 function flushAutoAssistNow(): void {
   if (autoAssistFrame !== null) {
     cancelAnimationFrame(autoAssistFrame);
     autoAssistFrame = null;
   }
   autoAssist.flush();
+}
+
+// Interrupt an active chain after finishing only the step already in flight (and its Auto x waves).
+function interruptAutoAssist(): void {
+  if (autoAssistFrame !== null) {
+    cancelAnimationFrame(autoAssistFrame);
+    autoAssistFrame = null;
+  }
+  autoAssist.interrupt();
 }
 
 // Drop pending work without touching the board (undo, retry, new or shared puzzle).
@@ -1670,9 +1679,9 @@ function retryCurrentPuzzle(): void {
 
 function togglePekoraAt(r: number, c: number): void {
   const wasPlaced = stateGrid[r]?.[c] === PLACED;
-  flushAutoAssistNow();
+  interruptAutoAssist();
   if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
-  // The flushed chain already placed this Pekora; do not remove it again.
+  // The interrupted step already placed this Pekora; do not remove it again.
   if (!wasPlaced && stateGrid[r][c] === PLACED) return;
   ensurePuzzleTimerStarted();
   isSharedArrival = false;
@@ -1722,10 +1731,10 @@ function togglePekoraAt(r: number, c: number): void {
 
 function toggleExcludeAt(r: number, c: number): void {
   const markBefore = stateGrid[r]?.[c];
-  flushAutoAssistNow();
+  interruptAutoAssist();
   if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
   if (stateGrid[r][c] === PLACED) return;
-  // The flushed Auto x already marked this cell; do not toggle it back.
+  // The interrupted step's Auto x already marked this cell; do not toggle it back.
   if (stateGrid[r][c] !== markBefore) return;
   ensurePuzzleTimerStarted();
   isSharedArrival = false;
@@ -1769,7 +1778,7 @@ function reserveDoubleTap(r: number, c: number, pressedAt: number): boolean {
 }
 
 function beginMarkDrag(r: number, c: number, targetVal: number): void {
-  flushAutoAssistNow();
+  interruptAutoAssist();
   if (gameOver || isCleared) return;
   if (stateGrid[r][c] === PLACED) return;
   ensurePuzzleTimerStarted();
@@ -1784,7 +1793,7 @@ function beginMarkDrag(r: number, c: number, targetVal: number): void {
 }
 
 function applyMarkDragCell(r: number, c: number): void {
-  flushAutoAssistNow();
+  interruptAutoAssist();
   if (!isDraggingMark || gameOver || isCleared) return;
   if (stateGrid[r][c] === PLACED) return;
   const key = `${r},${c}`;
@@ -1839,7 +1848,7 @@ function toggleHelp(kind: HelpPanel["kind"]): void {
 }
 
 async function requestHint(): Promise<void> {
-  flushAutoAssistNow();
+  interruptAutoAssist();
   if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
   const counted = helpPanel?.kind === "hint" && helpPanel.counted;
   const panel: HelpPanel = { kind: "hint", hint: null, pending: true, counted };
@@ -1858,7 +1867,7 @@ async function requestHint(): Promise<void> {
 }
 
 async function requestExplainLastMove(): Promise<void> {
-  flushAutoAssistNow();
+  interruptAutoAssist();
   if (!puzzle || !lastMove || isLoadingPuzzle || gameOver || isCleared) return;
   const panel: HelpPanel = { kind: "explain", explanation: null };
   helpPanel = panel;
@@ -1877,7 +1886,7 @@ function applyActiveHint(): void {
   const activeHint = helpPanel?.kind === "hint" ? helpPanel.hint : null;
   const activeExplanation = helpPanel?.kind === "explain" ? helpPanel.explanation : null;
   if (!activeHint && activeExplanation?.kind !== "mistakeX") return;
-  flushAutoAssistNow();
+  interruptAutoAssist();
   if (gameOver || isCleared) return;
   ensurePuzzleTimerStarted();
   isSharedArrival = false;
@@ -2046,6 +2055,11 @@ function onCellKey(e: KeyboardEvent, r: number, c: number): void {
     case "Enter":
       e.preventDefault();
       if (e.repeat) return;
+      if (autoAssist.isAutoPlacing) {
+        clearPendingTap();
+        interruptAutoAssist();
+        return;
+      }
       commitPendingTap();
       if (e.key === " ") toggleExcludeAt(r, c);
       else togglePekoraAt(r, c);
@@ -2074,7 +2088,14 @@ function rebuildBoardDom(p: VerifiedPuzzle): void {
       });
       cell.addEventListener("keydown", (e) => onCellKey(e, r, c));
       cell.addEventListener("click", (e) => {
-        if (e.detail === 0) toggleExcludeAt(r, c);
+        if (e.detail === 0) {
+          if (autoAssist.isAutoPlacing) {
+            clearPendingTap();
+            interruptAutoAssist();
+            return;
+          }
+          toggleExcludeAt(r, c);
+        }
       });
       cell.dataset.r = String(r);
       cell.dataset.c = String(c);
@@ -2085,6 +2106,12 @@ function rebuildBoardDom(p: VerifiedPuzzle): void {
       cell.addEventListener("pointerdown", (e) => {
         if (gameOver || isCleared || isLoadingPuzzle || !e.isPrimary) return;
         resetPointer();
+        if (autoAssist.isAutoPlacing) {
+          e.preventDefault();
+          clearPendingTap();
+          interruptAutoAssist();
+          return;
+        }
         if (e.pointerType === "mouse" && e.button === 2) {
           e.preventDefault();
           if (pendingTap?.r === r && pendingTap.c === c) clearPendingTap();
