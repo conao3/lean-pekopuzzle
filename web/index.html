@@ -71,6 +71,7 @@
         <div class="board-stage">
           <div id="board" role="group" class="board" aria-label="Puzzle board"></div>
           <div id="sharedChip" class="shared-chip" aria-hidden="true"></div>
+          <svg id="chainLayer" class="chain-layer" viewBox="0 0 9 9" preserveAspectRatio="none" aria-hidden="true"></svg>
           <div id="floatLayer" class="float-layer" aria-hidden="true"></div>
           <div id="clearFxLayer" class="clear-fx-layer" aria-hidden="true"></div>
           <div id="clearStampOverlay" class="clear-stamp-overlay" aria-hidden="true">
@@ -169,13 +170,36 @@
 
     <div class="status-row">
       <div id="status" class="message-banner playing" role="status" aria-live="polite">Preparing puzzle...</div>
-      <label class="auto-x-toggle" for="autoExcludeToggle">
-        <input id="autoExcludeToggle" type="checkbox" />
-        <span class="auto-x-box" aria-hidden="true">
-          <svg viewBox="0 0 16 16"><path d="M3.5 8.4l3 3 6-6.4" /></svg>
-        </span>
-        <span id="autoExcludeToggleLabel" class="auto-x-label">Auto ×</span>
-      </label>
+      <div id="autoAssist" class="auto-assist">
+        <button id="autoAssistBtn" class="auto-assist-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="autoAssistMenu" title="Auto × and Auto Pekora settings">
+          <span class="auto-assist-dot" aria-hidden="true"></span>
+          <span id="autoAssistSummary" class="auto-assist-summary">Auto: Off</span>
+          <svg class="auto-assist-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4" /></svg>
+        </button>
+        <div id="autoAssistMenu" class="auto-assist-menu" role="group" aria-labelledby="autoAssistMenuTitle" hidden>
+          <div id="autoAssistMenuTitle" class="auto-assist-menu-title">Auto assist</div>
+          <label class="auto-assist-option" for="autoExcludeToggle">
+            <input id="autoExcludeToggle" type="checkbox" aria-describedby="autoExcludeToggleDesc" />
+            <span class="auto-x-box" aria-hidden="true">
+              <svg viewBox="0 0 16 16"><path d="M3.5 8.4l3 3 6-6.4" /></svg>
+            </span>
+            <span class="auto-assist-text">
+              <span id="autoExcludeToggleLabel" class="auto-assist-name">Auto ×</span>
+              <span id="autoExcludeToggleDesc" class="auto-assist-desc">Marks × on each Pekora's row, column, color, and neighbors</span>
+            </span>
+          </label>
+          <label class="auto-assist-option" for="autoPlaceToggle">
+            <input id="autoPlaceToggle" type="checkbox" aria-describedby="autoPlaceToggleDesc" />
+            <span class="auto-x-box" aria-hidden="true">
+              <svg viewBox="0 0 16 16"><path d="M3.5 8.4l3 3 6-6.4" /></svg>
+            </span>
+            <span class="auto-assist-text">
+              <span id="autoPlaceToggleLabel" class="auto-assist-name">Auto Pekora</span>
+              <span id="autoPlaceToggleDesc" class="auto-assist-desc">Places Pekoras forced by the basic rules, one at a time</span>
+            </span>
+          </label>
+        </div>
+      </div>
     </div>
 
     <footer class="footer-credit">

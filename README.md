@@ -86,7 +86,8 @@ Live at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com/?lang=en) (support
 
 ### Key Features
 
-- **Touch and mouse.** Tap to toggle × or drag to mark or erase multiple cells. Double-tap or right-click to place or remove a piece. The second tap must start on the same cell within 300 ms of releasing the first. Automatic crosses are optional.
+- **Touch and mouse.** Tap to toggle × or drag to mark or erase multiple cells. Double-tap or right-click to place or remove a piece. The second tap must start on the same cell within 300 ms of releasing the first.
+- **Auto assist.** The Auto menu next to the status line toggles two independent options. Auto × marks the row, column, region and neighbors of each placed piece. Auto Pekora places every piece forced by the basic rules alone (Lv1, computed by the Lean-verified `findBasicAutoPlaceFlat`), one at a time: the forcing row, column or region flashes, an arc relays from the previous piece, the piece lands, and its Auto × wave finishes before the next step. Auto Pekora never places a piece that differs from the solution, so a mistaken × only pauses it. Undo reverts the triggering move together with its chain.
 - **Keyboard.** Tab to the board, move with the arrow keys, toggle × with Space and place or remove a piece with Enter. Press Z to undo. Each cell announces its coordinates, region and mark.
 - **Hints (H).** A mistaken cross takes priority. Otherwise the game chooses the deduction that rules out the most unmarked cells within the selected level limit. Ties favor simpler rules. A forced placement is suggested when there is no exclusion. The hint card saves its level limit in the browser.
 - **Last move (E).** The game shows a direct deduction, a sequence of steps, a mistaken cross or a message that no explanation was found. Press H or E again to close the corresponding card. The game caches hints by level limit for the current board and explanations for the last move.
@@ -98,7 +99,7 @@ Live at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com/?lang=en) (support
 
 ## Formal Verification in Lean 4
 
-The deduction and uniqueness theorems apply to arbitrary board sizes and region partitions. A separate 4x4 counterexample demonstrates why a cell must be distinct from its neighbors. `Audit.lean` verifies that all 13 audited theorems depend only on standard Lean axioms (`[propext, Classical.choice, Quot.sound]`), with neither `sorryAx` nor `Lean.ofReduceBool`.
+The deduction and uniqueness theorems apply to arbitrary board sizes and region partitions. A separate 4x4 counterexample demonstrates why a cell must be distinct from its neighbors. `Audit.lean` verifies that all 15 audited theorems depend only on standard Lean axioms (`[propext, Classical.choice, Quot.sound]`), with neither `sorryAx` nor `Lean.ofReduceBool`.
 
 | Theorem | File | Statement |
 |---|---|---|
@@ -115,6 +116,8 @@ The deduction and uniqueness theorems apply to arbitrary board sizes and region 
 | `findHintBatch_sound` | `Pekopuzzle/Api.lean` | Every target cell in a batched hint returned by `findHintBatch` is justified by a sound single-step deduction on the visible board state. |
 | `explainExclude_sound` | `Pekopuzzle/Api.lean` | Every deduction action returned by `explainExclude` to justify a player's `×` mark is a provably sound `Step` excluding that cell. |
 | `classifyExclude_sound` | `Pekopuzzle/Api.lean` | Whenever `classifyExclude` assigns a positive logic level (Lv1 through Lv5) to a player's `×` mark, that elimination is a sound `Step`. |
+| `basicConflictClosure_compatible` | `Pekopuzzle/Api.lean` | Treating every unknown cell that conflicts with a placed Pekora as `×` (the virtual Level 1 closure) keeps compatibility with every valid solution. |
+| `findBasicAutoPlace_sound` | `Pekopuzzle/Api.lean` | Every Pekora that Auto Pekora places via `findBasicAutoPlace` is on an unknown cell, is a Level 1 forced-cell step on the virtual closure, and agrees with every valid solution compatible with the visible board. |
 
 ### Trusted Computing Base
 
@@ -129,7 +132,7 @@ The deduction and uniqueness theorems apply to arbitrary board sizes and region 
 - `Pekopuzzle/Rules.lean`: Level 1 through Level 5 deduction rules (`Step`) and buggy Level 3 rule (`BuggyCommonNeighborStep`)
 - `Pekopuzzle/Soundness.lean`: Soundness theorems, Pigeonhole/Hall/Mixed-Hall elimination proofs, uniqueness corollaries, and the 4x4 counterexample
 - `Pekopuzzle/Solver.lean`: `Array CellMark` executable solver with verified action checker (`solveBoard`, `solveBoard_unique`)
-- `Pekopuzzle/Api.lean`: Flat array API exported via `leanfran` (`solveFlat`, `mayRequireHallFlat`, `findHintFlat`, `findHintBatchFlat`, `explainMoveFlat`, `classifyMoveFlat`, `isValidSolutionFlat`)
+- `Pekopuzzle/Api.lean`: Flat array API exported via `leanfran` (`solveFlat`, `mayRequireHallFlat`, `findHintFlat`, `findHintBatchFlat`, `explainMoveFlat`, `classifyMoveFlat`, `findBasicAutoPlaceFlat`, `isValidSolutionFlat`)
 - `leanfran.toml`: Code generation config (`Pekopuzzle.Api` -> `web/src/_lean/Pekopuzzle/Api.ts`)
 - `VerifyCli.lean`: Native Lean verification CLI (`pekopuzzle-verify`)
 - `Audit.lean` / `audit.expected`: Automated axiom audit

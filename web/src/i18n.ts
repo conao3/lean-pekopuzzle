@@ -149,8 +149,18 @@ export interface UiStrings {
   newPuzzleBtn: string;
   hintCloseBtn: string;
   statusPlaying: string;
+  autoAssistTitle: string;
+  autoAssistButtonTitle: string;
+  autoAssistOff: string;
+  autoAssistExcludeOnly: string;
+  autoAssistPlaceOnly: string;
+  autoAssistBoth: string;
   autoExcludeLabel: string;
-  autoExcludeTitle: string;
+  autoExcludeDesc: string;
+  autoPlaceLabel: string;
+  autoPlaceDesc: string;
+  autoPlaceFirstLabel: string;
+  autoPlaceChainLabel: (chain: number) => string;
   statusSweeping: string;
   statusCleared: string;
   statusClearedPekoraOnly: string;
@@ -282,8 +292,18 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     newPuzzleBtn: "新しい問題",
     hintCloseBtn: "閉じる",
     statusPlaying: "タップで ×、ダブルタップでぺこら",
-    autoExcludeLabel: "確定時自動×",
-    autoExcludeTitle: "ぺこらを置いたとき、同じ段、筋、色、周囲8マスを自動で×にする",
+    autoAssistTitle: "自動アシスト",
+    autoAssistButtonTitle: "自動×と自動ぺこらの設定",
+    autoAssistOff: "自動: オフ",
+    autoAssistExcludeOnly: "自動×",
+    autoAssistPlaceOnly: "自動ぺこら",
+    autoAssistBoth: "自動× + ぺこら",
+    autoExcludeLabel: "自動×",
+    autoExcludeDesc: "ぺこらの段、筋、色、周囲8マスを×にする",
+    autoPlaceLabel: "自動ぺこら",
+    autoPlaceDesc: "基本ルールだけで決まるぺこらを順に置く",
+    autoPlaceFirstLabel: "基本確定",
+    autoPlaceChainLabel: (chain) => `${chain}連鎖!`,
     statusSweeping: "✨ クリア！残りマスを集計中…",
     statusCleared: "🎉 クリア！ぺこらを全員見つけました！",
     statusClearedPekoraOnly: "ぺこらのみで全9人を発見!",
@@ -581,8 +601,18 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     newPuzzleBtn: "New Puzzle",
     hintCloseBtn: "Close",
     statusPlaying: "Tap for ×, double-tap for Pekora",
+    autoAssistTitle: "Auto assist",
+    autoAssistButtonTitle: "Auto × and Auto Pekora settings",
+    autoAssistOff: "Auto: Off",
+    autoAssistExcludeOnly: "Auto ×",
+    autoAssistPlaceOnly: "Auto Pekora",
+    autoAssistBoth: "Auto × + Pekora",
     autoExcludeLabel: "Auto ×",
-    autoExcludeTitle: "When a Pekora is placed, auto-mark × on its row, column, color region, and 8 neighbors",
+    autoExcludeDesc: "Marks × on each Pekora's row, column, color, and neighbors",
+    autoPlaceLabel: "Auto Pekora",
+    autoPlaceDesc: "Places Pekoras forced by the basic rules, one at a time",
+    autoPlaceFirstLabel: "Forced",
+    autoPlaceChainLabel: (chain) => `Chain ×${chain}`,
     statusSweeping: "✨ Cleared! Counting remaining cells...",
     statusCleared: "🎉 Cleared! You found every Pekora!",
     statusClearedPekoraOnly: "Cleared with Pekora only!",

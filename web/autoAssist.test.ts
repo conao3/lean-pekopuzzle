@@ -1,0 +1,346 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Pekopuzzle } from "./src/_lean/Pekopuzzle/Api.ts";
+import { EXCLUDED, PLACED, SIZE, UNKNOWN, loadSharedPuzzle } from "./src/generator.ts";
+import {
+  ASSIST_TIMING,
+  AutoAssistSequencer,
+  findBasicAutoPlaceStep,
+  groupCellsOf,
+  type AutoAssistHost,
+  type AutoExcludeWave,
+  type AutoPlaceStep,
+} from "./src/autoAssist.ts";
+
+type Grid = number[][];
+
+function emptyGrid(): Grid {
+  return Array.from({ length: SIZE }, () => Array<number>(SIZE).fill(UNKNOWN));
+}
+
+function regionsFrom(fn: (r: number, c: number) => number): Grid {
+  return Array.from({ length: SIZE }, (_, r) => Array.from({ length: SIZE }, (_, c) => fn(r, c)));
+}
+
+function basic(regions: Grid, state: Grid) {
+  const act = Pekopuzzle.findBasicAutoPlaceFlat(SIZE, regions.flat(), state.flat());
+  if (!act) return null;
+  return {
+    level: Number(act.level),
+    rule: Number(act.rule),
+    target: [Number(act.targetRow), Number(act.targetCol)],
+    groups: act.groups1.map(g => [Number(g.kind), Number(g.idx)]),
+  };
+}
+
+function conflicts(regions: Grid, p: [number, number], q: [number, number]): boolean {
+  if (p[0] === q[0] && p[1] === q[1]) return false;
+  return (
+    p[0] === q[0] ||
+    p[1] === q[1] ||
+    regions[p[0]][p[1]] === regions[q[0]][q[1]] ||
+    (Math.abs(p[0] - q[0]) <= 1 && Math.abs(p[1] - q[1]) <= 1)
+  );
+}
+
+// Test fixture only: mark every unknown cell that conflicts with a placed cell with x.
+function withConflictCrosses(regions: Grid, state: Grid): Grid {
+  const next = state.map(row => row.slice());
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      if (state[r][c] !== PLACED) continue;
+      for (let rr = 0; rr < SIZE; rr++) {
+        for (let cc = 0; cc < SIZE; cc++) {
+          if (next[rr][cc] === UNKNOWN && conflicts(regions, [r, c], [rr, cc])) next[rr][cc] = EXCLUDED;
+        }
+      }
+    }
+  }
+  return next;
+}
+
+// Region 0 is the single cell (0, 0); rows 0 and 1 share region 1; row r >= 2 is region r.
+const singleCellRegions = regionsFrom((r, c) => (r === 0 && c === 0 ? 0 : r <= 1 ? 1 : r));
+
+// Region 0 = {(4,4), (4,6)} and region 8 = {(5,7), (7,1)}; the other cells are row bands.
+const chainRegions = regionsFrom((r, c) => {
+  if (r === 4 && (c === 4 || c === 6)) return 0;
+  if ((r === 5 && c === 7) || (r === 7 && c === 1)) return 8;
+  return [1, 1, 2, 2, 3, 4, 5, 6, 7][r];
+});
+
+test("a single-cell region forces its Pekora on an empty board", () => {
+  const found = basic(singleCellRegions, emptyGrid());
+  assert.deepEqual(found, { level: 1, rule: 0, target: [0, 0], groups: [[2, 0]] });
+});
+
+test("groups that already hold a Pekora are ignored", () => {
+  const state = emptyGrid();
+  state[0][0] = PLACED;
+  assert.equal(basic(singleCellRegions, state), null);
+});
+
+test("a row narrowed to one cell by explicit x forces that cell and reports the row", () => {
+  const rowRegions = regionsFrom(r => r);
+  const state = emptyGrid();
+  for (let c = 0; c < 8; c++) state[3][c] = EXCLUDED;
+  assert.deepEqual(basic(rowRegions, state), { level: 1, rule: 0, target: [3, 8], groups: [[0, 3]] });
+});
+
+test("a column narrowed to one cell by explicit x forces that cell and reports the column", () => {
+  const rowRegions = regionsFrom(r => r);
+  const state = emptyGrid();
+  for (let r = 1; r < SIZE; r++) state[r][5] = EXCLUDED;
+  assert.deepEqual(basic(rowRegions, state), { level: 1, rule: 0, target: [0, 5], groups: [[1, 5]] });
+});
+
+test("conflicts with placed Pekoras count as x without any x on the board", () => {
+  const state = emptyGrid();
+  state[3][3] = PLACED;
+  const found = basic(chainRegions, state);
+  assert.deepEqual(found, { level: 1, rule: 0, target: [4, 6], groups: [[2, 0]] });
+
+  // Same answer once the conflict x marks are explicit, and the move scores as Lv1.
+  const explicit = withConflictCrosses(chainRegions, state);
+  assert.deepEqual(basic(chainRegions, explicit), found);
+  assert.equal(Number(Pekopuzzle.classifyMoveFlat(SIZE, chainRegions.flat(), explicit.flat(), 4, 6, 1)), 1);
+});
+
+test("basic-rule placements chain from one Pekora to the next", () => {
+  const state = emptyGrid();
+  state[3][3] = PLACED;
+  state[4][6] = PLACED;
+  assert.deepEqual(basic(chainRegions, state), { level: 1, rule: 0, target: [7, 1], groups: [[2, 8]] });
+});
+
+const shared = loadSharedPuzzle("ARW8AagiAYZz2FSqRwIpUo3zboQj-7Yh6iV6dc5IH6Q0")!;
+
+test("no Auto Pekora when only Lv2 and higher deductions remain", () => {
+  const position = [
+    "200000200",
+    "022202200",
+    "022200200",
+    "002220200",
+    "002220200",
+    "000000200",
+    "002000200",
+    "202022222",
+    "222222122",
+  ].map(row => [...row].map(Number));
+  assert.equal(basic(shared.regionGrid, position), null);
+  const hint = Pekopuzzle.findHintFlat(SIZE, 5, shared.flatRegions, position.flat());
+  assert.ok(hint && Number(hint.level) >= 2);
+});
+
+test("a Peko board is solved from empty by Auto Pekora alone, always on the solution", () => {
+  // Lv1-only puzzle (Peko difficulty)
+  const peko = loadSharedPuzzle("AVIch6heuXZR8Qi6FEIZ5KLQkOC8WMTicoNLOqUL2mdP")!;
+  assert.equal(peko.maxLevelUsed, 1);
+  const state = emptyGrid();
+  let steps = 0;
+  for (;;) {
+    const step = findBasicAutoPlaceStep(peko.flatRegions, state, peko.solutionCols);
+    if (!step) break;
+    assert.equal(peko.solutionCols[step.r], step.c);
+    assert.ok(groupCellsOf(peko.regionGrid, step.group).some(cell => cell.r === step.r && cell.c === step.c));
+    state[step.r][step.c] = PLACED;
+    steps += 1;
+  }
+  assert.equal(steps, SIZE);
+  for (let r = 0; r < SIZE; r++) assert.equal(state[r][peko.solutionCols[r]], PLACED);
+});
+
+test("a mistaken x never leads to a wrong Auto Pekora", () => {
+  const { flatRegions, solutionCols } = shared;
+  const state = emptyGrid();
+  const wrongCol = (solutionCols[0] + 4) % SIZE;
+  for (let c = 0; c < SIZE; c++) if (c !== wrongCol) state[0][c] = EXCLUDED;
+  // Lean only reasons about the visible marks, so row 0 forces the wrong cell...
+  assert.deepEqual(basic(shared.regionGrid, state)?.target, [0, wrongCol]);
+  // ...and the solution guard refuses it (the chain stops until the x is fixed).
+  assert.equal(findBasicAutoPlaceStep(flatRegions, state, solutionCols), null);
+});
+
+// ---------- Sequencer with a fake clock ----------
+
+interface FakeOptions {
+  steps: AutoPlaceStep[];
+  autoExclude?: boolean;
+  autoPlace?: boolean;
+  clearAfter?: number;
+  waveDelays?: number[];
+}
+
+function fakeHost(opts: FakeOptions) {
+  const log: string[] = [];
+  const landings: { at: number; r: number; c: number; index: number; animate: boolean }[] = [];
+  const finishes: { placed: number; cleared: boolean; animated: boolean }[] = [];
+  let now = 0;
+  let next = 0;
+  let placed = 0;
+  const host: AutoAssistHost = {
+    autoExclude: () => opts.autoExclude ?? true,
+    autoPlace: () => opts.autoPlace ?? true,
+    canContinue: () => true,
+    findStep: () => opts.steps[next] ?? null,
+    collectWaves: (r, c): AutoExcludeWave[] => {
+      log.push(`waves ${r},${c}`);
+      return (opts.waveDelays ?? [0, 29, 60]).map(delayMs => ({ delayMs, cells: [{ r, c }] }));
+    },
+    applyWaves: (waves, elapsed) => {
+      while (waves.length && waves[0].delayMs <= elapsed) waves.shift();
+    },
+    cueStep: (step, index, prev) => log.push(`cue ${index} ${step.r},${step.c} from ${prev ? `${prev.r},${prev.c}` : "-"}`),
+    updateCue: () => {},
+    landStep: (step, index, animate) => {
+      next += 1;
+      placed += 1;
+      landings.push({ at: now, r: step.r, c: step.c, index, animate });
+      return true;
+    },
+    isCleared: () => opts.clearAfter !== undefined && placed >= opts.clearAfter,
+    finish: result => finishes.push(result),
+  };
+  return {
+    host,
+    log,
+    landings,
+    finishes,
+    setNow: (t: number) => {
+      now = t;
+    },
+  };
+}
+
+function runFrames(seq: AutoAssistSequencer, fake: ReturnType<typeof fakeHost>, frameMs: number, maxMs = 20000) {
+  for (let t = 0; t <= maxMs; t += frameMs) {
+    fake.setNow(t);
+    if (!seq.tick(t)) return t;
+  }
+  throw new Error("sequencer did not finish");
+}
+
+const step = (r: number, c: number): AutoPlaceStep => ({ r, c, group: { kind: 0, idx: r } });
+const T = ASSIST_TIMING;
+
+test("chain steps land one at a time, each after the previous landing and wave", () => {
+  const fake = fakeHost({ steps: [step(1, 1), step(3, 4), step(6, 7)] });
+  const seq = new AutoAssistSequencer(fake.host);
+  assert.ok(seq.start({ waveFrom: { r: 0, c: 0 }, chain: true, holdMs: T.manualPopMs, prev: { r: 0, c: 0 } }, 0));
+  runFrames(seq, fake, 16);
+  assert.equal(fake.landings.length, 3);
+  const waveSpan = 60 + T.waveTailMs;
+  // First landing: after the manual pop and its wave, then the relay lead.
+  assert.ok(fake.landings[0].at >= Math.max(T.manualPopMs, waveSpan) + T.relayMs);
+  for (let i = 1; i < fake.landings.length; i++) {
+    const gap = fake.landings[i].at - fake.landings[i - 1].at;
+    assert.ok(gap >= T.placeMs + waveSpan + T.relayMs, `gap ${gap}`);
+  }
+  assert.deepEqual(fake.log, [
+    "waves 0,0",
+    "cue 1 1,1 from 0,0",
+    "waves 1,1",
+    "cue 2 3,4 from 1,1",
+    "waves 3,4",
+    "cue 3 6,7 from 3,4",
+    "waves 6,7",
+  ]);
+  assert.deepEqual(fake.finishes, [{ placed: 3, cleared: false, animated: true }]);
+  assert.equal(seq.active, false);
+});
+
+test("a long frame delays the chain but never lands two Pekoras together", () => {
+  const fake = fakeHost({ steps: [step(1, 1), step(3, 4)], autoExclude: false });
+  const seq = new AutoAssistSequencer(fake.host);
+  assert.ok(seq.start({ chain: true, holdMs: T.crossLeadMs }, 0));
+  for (const t of [0, 5000, 5001, 10000, 10001, 15000, 20000, 25000, 30000]) {
+    fake.setNow(t);
+    seq.tick(t);
+  }
+  assert.equal(fake.landings.length, 2);
+  assert.notEqual(fake.landings[0].at, fake.landings[1].at);
+  assert.equal(seq.active, false);
+});
+
+test("the ninth Pekora skips Auto x and finishes as cleared after its landing", () => {
+  const fake = fakeHost({ steps: [step(1, 1), step(3, 4)], clearAfter: 2 });
+  const seq = new AutoAssistSequencer(fake.host);
+  seq.start({ chain: true, holdMs: T.crossLeadMs }, 0);
+  const end = runFrames(seq, fake, 10);
+  assert.deepEqual(fake.log, ["cue 1 1,1 from -", "waves 1,1", "cue 2 3,4 from 1,1"]);
+  assert.ok(end >= fake.landings[1].at + T.placeMs);
+  assert.deepEqual(fake.finishes, [{ placed: 2, cleared: true, animated: true }]);
+});
+
+test("flush completes waves and every remaining step at once, finishing a single time", () => {
+  const fake = fakeHost({ steps: [step(1, 1), step(3, 4), step(6, 7)] });
+  const seq = new AutoAssistSequencer(fake.host);
+  seq.start({ waveFrom: { r: 0, c: 0 }, chain: true, holdMs: T.manualPopMs, prev: { r: 0, c: 0 } }, 0);
+  fake.setNow(400);
+  seq.tick(400);
+  fake.setNow(700);
+  seq.tick(700);
+  fake.setNow(1000);
+  seq.tick(1000);
+  assert.equal(fake.landings.length, 1);
+  seq.flush();
+  assert.equal(fake.landings.length, 3);
+  assert.deepEqual(fake.landings.map(l => l.animate), [true, false, false]);
+  assert.deepEqual(fake.finishes, [{ placed: 3, cleared: false, animated: false }]);
+  assert.equal(seq.active, false);
+  seq.flush();
+  assert.equal(fake.finishes.length, 1);
+});
+
+test("flush during a cue lands that step without animation", () => {
+  const fake = fakeHost({ steps: [step(1, 1)], autoExclude: false });
+  const seq = new AutoAssistSequencer(fake.host);
+  seq.start({ chain: true, holdMs: 0 }, 0);
+  fake.setNow(0);
+  seq.tick(0);
+  assert.equal(fake.landings.length, 0);
+  seq.flush();
+  assert.deepEqual(fake.landings.map(l => [l.r, l.c, l.animate]), [[1, 1, false]]);
+});
+
+test("cancel drops the run without placing or finishing", () => {
+  const fake = fakeHost({ steps: [step(1, 1)] });
+  const seq = new AutoAssistSequencer(fake.host);
+  seq.start({ chain: true, holdMs: 0 }, 0);
+  seq.tick(0);
+  seq.cancel();
+  assert.equal(seq.active, false);
+  assert.equal(seq.tick(1000), false);
+  seq.flush();
+  assert.equal(fake.landings.length, 0);
+  assert.equal(fake.finishes.length, 0);
+});
+
+test("nothing starts when no option applies or no step is forced", () => {
+  const none = fakeHost({ steps: [] });
+  const seq = new AutoAssistSequencer(none.host);
+  assert.equal(seq.start({ chain: true, holdMs: 0 }, 0), false);
+  assert.equal(seq.active, false);
+  const off = fakeHost({ steps: [step(1, 1)], autoPlace: false, autoExclude: false });
+  const seq2 = new AutoAssistSequencer(off.host);
+  assert.equal(seq2.start({ waveFrom: { r: 0, c: 0 }, chain: true, holdMs: 0 }, 0), false);
+  // Idle flush is a no-op: it must never place Pekoras on its own.
+  seq2.flush();
+  assert.equal(off.landings.length, 0);
+  assert.equal(off.finishes.length, 0);
+});
+
+test("turning Auto Pekora off mid-run stops before the next step", () => {
+  let autoPlace = true;
+  const fake = fakeHost({ steps: [step(1, 1), step(3, 4)], autoExclude: false });
+  fake.host.autoPlace = () => autoPlace;
+  const seq = new AutoAssistSequencer(fake.host);
+  seq.start({ chain: true, holdMs: 0 }, 0);
+  for (let t = 0; t < 2000 && seq.active; t += 16) {
+    fake.setNow(t);
+    seq.tick(t);
+    if (fake.landings.length === 1) autoPlace = false;
+  }
+  assert.equal(fake.landings.length, 1);
+  assert.deepEqual(fake.finishes, [{ placed: 1, cleared: false, animated: true }]);
+});

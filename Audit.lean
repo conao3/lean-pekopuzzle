@@ -13,3 +13,5 @@ import Pekopuzzle
 #print axioms Pekopuzzle.findHintBatch_sound
 #print axioms Pekopuzzle.explainExclude_sound
 #print axioms Pekopuzzle.classifyExclude_sound
+#print axioms Pekopuzzle.basicConflictClosure_compatible
+#print axioms Pekopuzzle.findBasicAutoPlace_sound

@@ -408,6 +408,131 @@ def findHintBatchFlat (n : Nat) (maxLevel : Nat) (flatRegions : Array Nat) (flat
     else none
   else none
 
+/-! ### Basic-rule auto placement (Level 1 only) -/
+
+/-- Virtual Level 1b closure of `st` with respect to the given `placed` cells: every
+    unknown cell conflicting with one of them is treated as excluded, and every other
+    mark of `st` is kept as it is. -/
+def basicClosureWith {n : Nat} (b : Board n) (st : BoardState n) (placed : List (Coord n)) :
+    BoardState n :=
+  fun r c =>
+    if decide (st r c = .unknown) && placed.any (fun p => conflictsB b p (r, c)) then .excluded
+    else st r c
+
+/-- Virtual Level 1b closure of `st`: unknown cells that conflict with a placed cell are
+    treated as excluded, without mutating the visible board. -/
+def basicConflictClosure {n : Nat} (b : Board n) (st : BoardState n) : BoardState n :=
+  basicClosureWith b st ((allCoords n).filter fun p => decide (st p.1 p.2 = .placed))
+
+/-- The virtual Level 1b closure keeps compatibility with every valid solution. -/
+theorem basicConflictClosure_compatible {n : Nat} {b : Board n} {st : BoardState n}
+    {sol : Solution n} (hval : ValidSolution b sol) (hcomp : Compatible st sol) :
+    Compatible (basicConflictClosure b st) sol := by
+  constructor
+  · intro r c h
+    simp only [basicConflictClosure, basicClosureWith] at h
+    split at h
+    · cases h
+    · exact hcomp.1 r c h
+  · intro r c h
+    simp only [basicConflictClosure, basicClosureWith] at h
+    split at h
+    · rename_i hcond
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true, List.mem_filter] at hcond
+      obtain ⟨_, p, ⟨_, hp⟩, hconf⟩ := hcond
+      intro hs
+      have hps : sol p.1 = p.2 := hcomp.1 p.1 p.2 hp
+      exact valid_no_conflict b sol hval hps (q := (r, c)) hs
+        ((conflictsB_eq_true_iff b p (r, c)).1 hconf)
+    · exact hcomp.2 r c h
+
+/-- Find a Pekora forced by the basic rules alone: after the virtual Level 1b closure,
+    some row, column, or region has exactly one open cell, and that cell is still unknown
+    on the visible board. -/
+def findBasicAutoPlace {n : Nat} (b : Board n) (st : BoardState n) : Option (Action n) :=
+  let placed := (allCoords n).filter fun p => decide (st p.1 p.2 = .placed)
+  let st1 := basicClosureWith b st placed
+  (allGroups n).findSome? fun G =>
+    match openCells b st1 G with
+    | [p] =>
+      if st p.1 p.2 = .unknown then some (.placeSingle G p) else none
+    | _ => none
+
+private theorem inGroup_of_mem_groupCells {n : Nat} {b : Board n} {G : Group n} {p : Coord n}
+    (h : p ∈ groupCells b G) : inGroup b G p := by
+  cases G with
+  | row r =>
+    simp only [groupCells, List.mem_map] at h
+    obtain ⟨c, _, rfl⟩ := h
+    rfl
+  | col c =>
+    simp only [groupCells, List.mem_map] at h
+    obtain ⟨r, _, rfl⟩ := h
+    rfl
+  | reg g =>
+    simp only [groupCells, List.mem_filter, decide_eq_true_eq] at h
+    exact h.2
+
+/-- A group whose only open cell is `p` justifies a Level 1a placement at `p`. -/
+private theorem placeSingle_of_openCells {n : Nat} {b : Board n} {st : BoardState n}
+    {G : Group n} {p : Coord n} (h : openCells b st G = [p]) :
+    Step b st (setMark st p .placed) := by
+  have hmem : ∀ q, q ∈ openCells b st G ↔ q = p := by
+    intro q
+    rw [h, List.mem_singleton]
+  have hp := (hmem p).2 rfl
+  simp only [openCells, List.mem_filter, decide_eq_true_eq] at hp
+  refine Step.placeSingle st G p (inGroup_of_mem_groupCells hp.1) ?_
+  intro q hqG hqp
+  by_cases hex : st q.1 q.2 = .excluded
+  · exact hex
+  · exfalso
+    have hq : q ∈ openCells b st G := by
+      simp only [openCells, List.mem_filter, decide_eq_true_eq]
+      exact ⟨mem_groupCells_of_inGroup hqG, hex⟩
+    exact hqp ((hmem q).1 hq)
+
+/-- Soundness theorem for basic-rule auto placement: the returned action places an unknown
+    cell `p`, it is a Level 1a step on the Level 1b closure of `st`, and every valid solution
+    compatible with `st` stays compatible after placing at `p`. -/
+theorem findBasicAutoPlace_sound {n : Nat} {b : Board n} {st : BoardState n} {act : Action n}
+    (h : findBasicAutoPlace b st = some act) :
+    ∃ G p, act = .placeSingle G p ∧ st p.1 p.2 = .unknown ∧
+      Step b (basicConflictClosure b st) (setMark (basicConflictClosure b st) p .placed) ∧
+      ∀ sol : Solution n, ValidSolution b sol → Compatible st sol →
+        Compatible (setMark st p .placed) sol := by
+  unfold findBasicAutoPlace at h
+  rw [List.findSome?_eq_some_iff] at h
+  obtain ⟨_, G, _, _, hG, _⟩ := h
+  split at hG
+  · rename_i p _
+    split at hG
+    · rename_i hopen hcond
+      injection hG with hEq
+      subst hEq
+      have hstep : Step b (basicConflictClosure b st)
+          (setMark (basicConflictClosure b st) p .placed) :=
+        placeSingle_of_openCells hopen
+      refine ⟨G, p, rfl, hcond, hstep, ?_⟩
+      intro sol hval hcomp
+      have hcomp1 := basicConflictClosure_compatible hval hcomp
+      have hplaced := step_sound hstep hval hcomp1
+      have hp : sol p.1 = p.2 := hplaced.1 p.1 p.2 (by simp [setMark])
+      exact compatible_setMark_placed hcomp hp
+    · cases hG
+  · cases hG
+
+/-- Find the next basic-rule forced Pekora directly from the flat visible player state. -/
+def findBasicAutoPlaceFlat (n : Nat) (flatRegions : Array Nat) (flatState : Array Nat) :
+    Option ApiAction :=
+  if hpos : 0 < n then
+    if flatRegions.size == n * n && flatState.size == n * n then
+      let b := boardOfFlat n hpos flatRegions
+      let st := stateOfFlat n flatState
+      (findBasicAutoPlace b st).map toApiAction
+    else none
+  else none
+
 /-- Check whether `solCols` is a valid solution for `flatRegions`. -/
 def isValidSolutionFlat (n : Nat) (flatRegions : Array Nat) (solCols : Array Nat) : Bool :=
   if hpos : 0 < n then

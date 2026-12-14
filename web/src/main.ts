@@ -27,6 +27,16 @@ import { encodeBoardCode } from "./shareCode.ts";
 import { createPekoraSvg, createCarrotSvg, createClearStampSvg } from "./icons.ts";
 import { describeHint, describeAction, describeMoveExplanation } from "./hints.ts";
 import {
+  ASSIST_TIMING,
+  AutoAssistSequencer,
+  findBasicAutoPlaceStep,
+  groupCellsOf,
+  type AssistCoord,
+  type AutoAssistStart,
+  type AutoExcludeWave,
+  type AutoPlaceStep,
+} from "./autoAssist.ts";
+import {
   detectInitialLang,
   LANG_STORAGE_NAME,
   getCoordHeaders,
@@ -39,6 +49,7 @@ const DOUBLE_TAP_MS = 300;
 const PATTERN_MODE_KEY = "lean-pekopuzzle-pattern-v1";
 const COLOR_THEME_KEY = "lean-pekopuzzle-theme-v1";
 const AUTO_EXCLUDE_KEY = "pekopuzzle.autoExclude.v1";
+const AUTO_PLACE_KEY = "pekopuzzle.autoPlace.v1";
 const HINT_LIMIT_KEY = "pekopuzzle.hintLimit.v1";
 
 let currentDifficulty: Difficulty = "normal";
@@ -75,8 +86,20 @@ let puzzleTimerHasStarted = false;
 let colorTheme: ColorTheme = loadColorTheme();
 let patternMode = loadPatternMode();
 let autoExcludeOnPlace = loadAutoExclude();
-let autoExcludeWaves: { delayMs: number; cells: { r: number; c: number }[] }[] = [];
-let autoExcludeFrame: number | null = null;
+let autoPlaceOnBasic = loadAutoPlace();
+let autoAssistFrame: number | null = null;
+let autoAssistScoreDirty = false;
+let chainRelay: {
+  spark: SVGGElement;
+  x0: number;
+  y0: number;
+  cx: number;
+  cy: number;
+  x1: number;
+  y1: number;
+  start: number;
+  durationMs: number;
+} | null = null;
 let currentLang: Lang = detectInitialLang();
 let lastMistakeCell: { r: number; c: number } | null = null;
 let lastMove: LastPlayerMove | null = null;
@@ -115,6 +138,7 @@ let activePointer: {
 let pressedAfterClear = false;
 let isDraggingMark = false;
 let dragTargetValue = EXCLUDED;
+let dragMarkedAny = false;
 const draggedCells = new Set<string>();
 
 let pendingTap: {
@@ -155,6 +179,12 @@ const scoreDisplayEl = document.getElementById("scoreDisplay") as HTMLSpanElemen
 const floatLayerEl = document.getElementById("floatLayer") as HTMLDivElement;
 const clearFxLayerEl = document.getElementById("clearFxLayer") as HTMLDivElement;
 const autoExcludeToggleEl = document.getElementById("autoExcludeToggle") as HTMLInputElement;
+const autoPlaceToggleEl = document.getElementById("autoPlaceToggle") as HTMLInputElement;
+const autoAssistEl = document.getElementById("autoAssist") as HTMLDivElement;
+const autoAssistBtnEl = document.getElementById("autoAssistBtn") as HTMLButtonElement;
+const autoAssistMenuEl = document.getElementById("autoAssistMenu") as HTMLDivElement;
+const autoAssistSummaryEl = document.getElementById("autoAssistSummary") as HTMLSpanElement;
+const chainLayerEl = document.getElementById("chainLayer") as unknown as SVGSVGElement;
 const loadingOverlayEl = document.getElementById("loadingOverlay") as HTMLDivElement;
 
 function initStaticIcons(): void {
@@ -195,7 +225,7 @@ function pushUndoSnapshot(): void {
 
 function undoLastMove(): void {
   if (gameOver || isCleared || undoStack.length === 0) return;
-  cancelAutoExcludeSweep();
+  cancelAutoAssist();
   const prev = undoStack.pop();
   if (!prev) return;
   stateGrid = prev;
@@ -319,8 +349,13 @@ function applyLanguageUI(): void {
   setText("menuProofBtn", s.menuProofBtn);
   setText("menuThemeBtn", s.menuThemeLabel(themeLabel(colorTheme)));
   setText("menuPatternBtn", s.menuPatternLabel(patternMode));
+  setText("autoAssistMenuTitle", s.autoAssistTitle);
   setText("autoExcludeToggleLabel", s.autoExcludeLabel);
-  document.querySelector(".auto-x-toggle")?.setAttribute("title", s.autoExcludeTitle);
+  setText("autoExcludeToggleDesc", s.autoExcludeDesc);
+  setText("autoPlaceToggleLabel", s.autoPlaceLabel);
+  setText("autoPlaceToggleDesc", s.autoPlaceDesc);
+  autoAssistBtnEl.title = s.autoAssistButtonTitle;
+  updateAutoAssistSummary();
   setText("menuLangBtn", s.menuLangLabel);
   setText("menuGithubLabel", s.menuGithubLabel);
   setText("menuAboutBtn", s.menuAboutBtn);
@@ -425,7 +460,7 @@ window.addEventListener("storage", (event) => {
 });
 
 document.getElementById("exportBtn")!.onclick = () => {
-  const keys = [PROGRESS_KEY, BACKUP_KEY, LANG_STORAGE_NAME, COLOR_THEME_KEY, PATTERN_MODE_KEY, AUTO_EXCLUDE_KEY, HINT_LIMIT_KEY];
+  const keys = [PROGRESS_KEY, BACKUP_KEY, LANG_STORAGE_NAME, COLOR_THEME_KEY, PATTERN_MODE_KEY, AUTO_EXCLUDE_KEY, AUTO_PLACE_KEY, HINT_LIMIT_KEY];
   let stored = null;
   try {
     stored = Object.fromEntries(keys.map((key) => [key, localStorage.getItem(key)]));
@@ -433,7 +468,7 @@ document.getElementById("exportBtn")!.onclick = () => {
     settingError = true;
     updateSaveWarning();
   }
-  const currentSettings = { currentLang, colorTheme, patternMode, autoExcludeOnPlace, hintLimit };
+  const currentSettings = { currentLang, colorTheme, patternMode, autoExcludeOnPlace, autoPlaceOnBasic, hintLimit };
   const data = JSON.stringify({ stored, currentProgress: scores.value, currentSettings }, null, 2);
   const link = document.createElement("a");
   link.download = "pekopuzzle-backup.json";
@@ -509,15 +544,84 @@ function setAutoExclude(on: boolean): void {
   autoExcludeOnPlace = on;
   saveSetting(AUTO_EXCLUDE_KEY, on ? "1" : "0");
   autoExcludeToggleEl.checked = on;
+  updateAutoAssistSummary();
+}
+
+function loadAutoPlace(): boolean {
+  try {
+    return localStorage.getItem(AUTO_PLACE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function setAutoPlace(on: boolean): void {
+  const wasOn = autoPlaceOnBasic;
+  autoPlaceOnBasic = on;
+  saveSetting(AUTO_PLACE_KEY, on ? "1" : "0");
+  autoPlaceToggleEl.checked = on;
+  updateAutoAssistSummary();
+  if (on && !wasOn) startAutoPlaceOnCurrentBoard();
+}
+
+function boardHasMarks(): boolean {
+  return stateGrid.some((row) => row.some((v) => v !== UNKNOWN));
+}
+
+// Turning Auto Pekora on mid-game places what is already forced, as one undoable move.
+// A fresh board waits for the first move so Peko starter regions are not solved for the player.
+function startAutoPlaceOnCurrentBoard(): void {
+  if (!puzzle || isLoadingPuzzle || gameOver || isCleared || isDraggingMark || !boardHasMarks()) return;
+  flushAutoAssistNow();
+  if (isCleared || gameOver || !findAutoPlaceStep()) return;
+  pushUndoSnapshot();
+  invalidateBoardHelp();
+  render();
+  startAutoAssist({ chain: true, holdMs: ASSIST_TIMING.crossLeadMs });
+}
+
+function updateAutoAssistSummary(): void {
+  const s = ui();
+  autoAssistSummaryEl.textContent =
+    autoExcludeOnPlace && autoPlaceOnBasic
+      ? s.autoAssistBoth
+      : autoExcludeOnPlace
+        ? s.autoAssistExcludeOnly
+        : autoPlaceOnBasic
+          ? s.autoAssistPlaceOnly
+          : s.autoAssistOff;
+  autoAssistBtnEl.classList.toggle("active", autoExcludeOnPlace || autoPlaceOnBasic);
+  // The summary width can rewrap the status row, so keep an open menu on screen.
+  if (isAutoAssistMenuOpen()) positionAutoAssistMenu();
+}
+
+function isAutoAssistMenuOpen(): boolean {
+  return !autoAssistMenuEl.hidden;
+}
+
+function setAutoAssistMenuOpen(open: boolean): void {
+  if (open === isAutoAssistMenuOpen()) return;
+  autoAssistMenuEl.hidden = !open;
+  autoAssistBtnEl.setAttribute("aria-expanded", String(open));
+  autoAssistEl.classList.toggle("open", open);
+  if (open) positionAutoAssistMenu();
+}
+
+// One measurement when the menu opens, never during board animations.
+function positionAutoAssistMenu(): void {
+  const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+  const btn = autoAssistBtnEl.getBoundingClientRect();
+  const width = Math.min(276, viewportWidth - 16);
+  const left = Math.max(8, Math.min(btn.right - width, viewportWidth - 8 - width));
+  autoAssistMenuEl.style.width = `${width}px`;
+  autoAssistMenuEl.style.left = `${Math.round(left - btn.left)}px`;
+  autoAssistEl.classList.toggle("drop-down", btn.top < autoAssistMenuEl.offsetHeight + 12);
 }
 
 // Group basic-rule conflict cells into concentric wave rings radiating outward from (r, c).
 // Cells already marked x are included so the wave visibly flows across them unbroken;
 // only UNKNOWN cells are ever mutated or scored when a ring fires.
-function collectAutoExcludeWaves(
-  r: number,
-  c: number,
-): { delayMs: number; cells: { r: number; c: number }[] }[] {
+function collectAutoExcludeWaves(r: number, c: number): AutoExcludeWave[] {
   if (!puzzle) return [];
   const region = puzzle.regionGrid[r][c];
   const byDelay = new Map<number, { r: number; c: number }[]>();
@@ -548,14 +652,6 @@ function collectAutoExcludeWaves(
     .map(([delayMs, cells]) => ({ delayMs, cells }));
 }
 
-function cancelAutoExcludeSweep(): void {
-  if (autoExcludeFrame !== null) {
-    cancelAnimationFrame(autoExcludeFrame);
-    autoExcludeFrame = null;
-  }
-  autoExcludeWaves = [];
-}
-
 function awardAutoExcludeCell(r: number, c: number): boolean {
   const scoreKey = `2:${r},${c}`;
   if (scoredCells.has(scoreKey)) return false;
@@ -565,17 +661,10 @@ function awardAutoExcludeCell(r: number, c: number): boolean {
   return true;
 }
 
-function flushAutoExcludeSweepNow(): void {
-  if (!autoExcludeWaves.length) return;
-  if (autoExcludeFrame !== null) cancelAnimationFrame(autoExcludeFrame);
-  autoExcludeFrame = null;
-  applyAutoExcludeWaves(Infinity, false);
-}
-
-function applyAutoExcludeWaves(elapsed: number, animate: boolean): void {
+function applyAutoExcludeWaves(waves: AutoExcludeWave[], elapsed: number, animate: boolean): void {
   let awarded = false;
-  while (autoExcludeWaves.length && autoExcludeWaves[0].delayMs <= elapsed) {
-    const wave = autoExcludeWaves.shift()!;
+  while (waves.length && waves[0].delayMs <= elapsed) {
+    const wave = waves.shift()!;
     for (const { r, c } of wave.cells) {
       if (stateGrid[r][c] === PLACED) continue;
       const cell = cellEls[r][c];
@@ -592,34 +681,231 @@ function applyAutoExcludeWaves(elapsed: number, animate: boolean): void {
     }
   }
   if (awarded) {
-    saveProgress();
-    updateScorePill(true);
+    autoAssistScoreDirty = true;
+    if (animate) updateScorePill(true);
   }
-  if (!autoExcludeWaves.length && !isCleared && !gameOver && checkCleared()) triggerPuzzleClear();
 }
+
+const CHAIN_CELL_CLASSES = [
+  "chain-reason-flash-a",
+  "chain-reason-flash-b",
+  "chain-target-cue",
+  "chain-place-flash",
+];
 
 boardEl.addEventListener("animationend", (e) => {
   const target = e.target as Element;
   if (e.animationName === "cellWaveFlash") target.classList.remove("sweep-flash-wave");
   if (e.animationName === "xWavePop") target.classList.remove("wave-pop");
   if (e.animationName === "xWaveEcho") target.classList.remove("wave-echo");
+  if (e.animationName === "chainReasonFlashA") target.classList.remove("chain-reason-flash-a");
+  if (e.animationName === "chainReasonFlashB") target.classList.remove("chain-reason-flash-b");
+  if (e.animationName === "chainPlaceFlash") target.classList.remove("chain-place-flash");
+  if (e.animationName === "pekoChainPop") target.classList.remove("chain-pop");
 });
 
-function startAutoExcludeSweep(r: number, c: number): void {
-  flushAutoExcludeSweepNow();
-  autoExcludeWaves = collectAutoExcludeWaves(r, c);
-  if (!autoExcludeWaves.length) return;
-  if (document.hidden || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-    flushAutoExcludeSweepNow();
+chainLayerEl.addEventListener("animationend", (e) => {
+  const target = e.target as Element;
+  const done =
+    (e.animationName === "chainRelayFade" && target.classList.contains("chain-relay-line")) ||
+    (e.animationName === "chainRingBurst" && target.classList.contains("chain-ring-outer"));
+  if (done) (target.parentNode as Element | null)?.remove();
+});
+
+function findAutoPlaceStep(): AutoPlaceStep | null {
+  if (!puzzle) return null;
+  return findBasicAutoPlaceStep(puzzle.flatRegions, stateGrid, puzzle.solutionCols);
+}
+
+function svgEl<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string>): SVGElementTagNameMap[K] {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+  return el;
+}
+
+// Reason cue: flash the row, column, or region that forces the cell, mark the cell itself,
+// and when chaining, draw a relay arc with a spark from the previous Pekora. The overlay uses
+// grid coordinates (viewBox 0 0 9 9), so nothing on the board is measured.
+function cueAutoPlaceStep(
+  step: AutoPlaceStep,
+  index: number,
+  prev: AssistCoord | null,
+  now: number,
+  leadMs: number,
+): void {
+  if (!puzzle) return;
+  const parity = index % 2 === 0 ? "a" : "b";
+  boardEl.style.setProperty("--chain-lead", `${leadMs}ms`);
+  for (const { r, c } of groupCellsOf(puzzle.regionGrid, step.group)) {
+    const cell = cellEls[r][c];
+    cell.classList.remove("chain-reason-flash-a", "chain-reason-flash-b");
+    cell.classList.add(`chain-reason-flash-${parity}`);
+  }
+  cellEls[step.r][step.c].classList.add("chain-target-cue");
+  removeChainSpark();
+  if (!prev) return;
+  const x0 = prev.c + 0.5;
+  const y0 = prev.r + 0.5;
+  const x1 = step.c + 0.5;
+  const y1 = step.r + 0.5;
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const dist = Math.hypot(dx, dy) || 1;
+  const bend = Math.min(1.4, 0.3 * dist);
+  const cx = (x0 + x1) / 2 - (dy / dist) * bend;
+  const cy = (y0 + y1) / 2 + (dx / dist) * bend;
+  const d = `M${x0} ${y0}Q${cx.toFixed(3)} ${cy.toFixed(3)} ${x1} ${y1}`;
+  const group = svgEl("g", { class: "chain-relay" });
+  group.style.setProperty("--chain-lead", `${leadMs}ms`);
+  group.append(
+    svgEl("path", { class: "chain-relay-glow", d, pathLength: "1" }),
+    svgEl("path", { class: "chain-relay-line", d, pathLength: "1" }),
+  );
+  const spark = svgEl("g", { class: "chain-spark", transform: `translate(${x0} ${y0})` });
+  spark.append(
+    svgEl("circle", { class: "chain-spark-halo", r: "0.3" }),
+    svgEl("circle", { class: "chain-spark-core", r: "0.13" }),
+  );
+  chainLayerEl.append(group, spark);
+  chainRelay = { spark, x0, y0, cx, cy, x1, y1, start: now, durationMs: leadMs };
+}
+
+function updateChainSpark(now: number): void {
+  const relay = chainRelay;
+  if (!relay) return;
+  const t = Math.min(1, Math.max(0, (now - relay.start) / relay.durationMs));
+  const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const u = 1 - e;
+  const x = u * u * relay.x0 + 2 * u * e * relay.cx + e * e * relay.x1;
+  const y = u * u * relay.y0 + 2 * u * e * relay.cy + e * e * relay.y1;
+  relay.spark.setAttribute("transform", `translate(${x.toFixed(3)} ${y.toFixed(3)})`);
+}
+
+function removeChainSpark(): void {
+  chainRelay?.spark.remove();
+  chainRelay = null;
+}
+
+// Land one Auto Pekora: Lv1 placement points, the chain pop, a landing ring and a cell flash.
+function landAutoPlaceStep(step: AutoPlaceStep, index: number, animate: boolean): boolean {
+  const { r, c } = step;
+  if (!puzzle || stateGrid[r][c] !== UNKNOWN || puzzle.solutionCols[r] !== c) return false;
+  stateGrid[r][c] = PLACED;
+  wrongFlashGrid[r][c] = false;
+  const cell = cellEls[r][c];
+  cell.classList.remove("chain-target-cue");
+  renderCellMark(cell, "placed", currentLang, animate ? "chain" : undefined);
+
+  const scoreKey = `1:${r},${c}`;
+  let points = 0;
+  if (!scoredCells.has(scoreKey)) {
+    const award = awardFromLevel(1, 1, currentLang);
+    scoredCells.add(scoreKey);
+    puzzlePointsEarned += award.points;
+    scores.record({ kind: "move", points: award.points, level: 1, count: 1 });
+    points = award.points;
+    autoAssistScoreDirty = true;
+  }
+  if (!animate) return true;
+
+  removeChainSpark();
+  cell.classList.add("chain-place-flash");
+  const ring = svgEl("g", { class: "chain-ring", transform: `translate(${c + 0.5} ${r + 0.5})` });
+  ring.append(svgEl("circle", { class: "chain-ring-outer", r: "0.5" }), svgEl("circle", { class: "chain-ring-inner", r: "0.5" }));
+  chainLayerEl.append(ring);
+  if (points) {
+    const s = ui();
+    const label = index >= 2 ? s.autoPlaceChainLabel(index) : s.autoPlaceFirstLabel;
+    showFloatingPoints(r, c, points, label, index >= 2 ? 3 : 1);
+    updateScorePill(true);
+  }
+  render();
+  return true;
+}
+
+function clearChainVisuals(): void {
+  removeChainSpark();
+  chainLayerEl.replaceChildren();
+  for (const row of cellEls) {
+    for (const cell of row) cell.classList.remove(...CHAIN_CELL_CLASSES);
+  }
+}
+
+function finishAutoAssist(result: { placed: number; cleared: boolean; animated: boolean }): void {
+  if (autoAssistFrame !== null) {
+    cancelAnimationFrame(autoAssistFrame);
+    autoAssistFrame = null;
+  }
+  removeChainSpark();
+  if (!result.animated) clearChainVisuals();
+  if (autoAssistScoreDirty) {
+    autoAssistScoreDirty = false;
+    saveProgress();
+    updateScorePill(true);
+  }
+  if (result.cleared && !isCleared && !gameOver) {
+    triggerPuzzleClear();
     return;
   }
-  const start = performance.now();
-  const advance = (now: number) => {
-    autoExcludeFrame = null;
-    applyAutoExcludeWaves(Math.max(0, now - start), true);
-    if (autoExcludeWaves.length) autoExcludeFrame = requestAnimationFrame(advance);
-  };
-  autoExcludeFrame = requestAnimationFrame(advance);
+  if (!result.animated) render();
+}
+
+const autoAssist = new AutoAssistSequencer({
+  autoExclude: () => autoExcludeOnPlace,
+  autoPlace: () => autoPlaceOnBasic,
+  canContinue: () => Boolean(puzzle) && !isLoadingPuzzle && !gameOver && !isCleared,
+  findStep: findAutoPlaceStep,
+  collectWaves: collectAutoExcludeWaves,
+  applyWaves: applyAutoExcludeWaves,
+  cueStep: cueAutoPlaceStep,
+  updateCue: updateChainSpark,
+  landStep: landAutoPlaceStep,
+  isCleared: () => checkCleared(),
+  finish: finishAutoAssist,
+});
+
+function prefersReducedMotion(): boolean {
+  return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+}
+
+function onAutoAssistFrame(now: number): void {
+  autoAssistFrame = null;
+  if (autoAssist.tick(now) && autoAssistFrame === null) {
+    autoAssistFrame = requestAnimationFrame(onAutoAssistFrame);
+  }
+}
+
+// Start Auto x waves and/or an Auto Pekora chain after a board change.
+function startAutoAssist(opts: AutoAssistStart): void {
+  if (!autoAssist.start(opts, performance.now())) return;
+  if (document.hidden || prefersReducedMotion()) {
+    flushAutoAssistNow();
+    return;
+  }
+  if (autoAssistFrame === null) autoAssistFrame = requestAnimationFrame(onAutoAssistFrame);
+}
+
+// Complete every pending wave and chain step at once; called before any new board action.
+function flushAutoAssistNow(): void {
+  if (autoAssistFrame !== null) {
+    cancelAnimationFrame(autoAssistFrame);
+    autoAssistFrame = null;
+  }
+  autoAssist.flush();
+}
+
+// Drop pending work without touching the board (undo, retry, new or shared puzzle).
+function cancelAutoAssist(): void {
+  autoAssist.cancel();
+  if (autoAssistFrame !== null) {
+    cancelAnimationFrame(autoAssistFrame);
+    autoAssistFrame = null;
+  }
+  clearChainVisuals();
+  if (autoAssistScoreDirty) {
+    autoAssistScoreDirty = false;
+    saveProgress();
+  }
 }
 
 function countPlaced(): number {
@@ -885,7 +1171,7 @@ async function startNewPuzzle(diff: Difficulty = currentDifficulty): Promise<voi
   isSharedArrival = false;
   clearBoardUrlParam();
   updateDifficultyTabs();
-  cancelAutoExcludeSweep();
+  cancelAutoAssist();
   cancelClearSweep();
   clearPendingTap();
   lastMove = null;
@@ -935,7 +1221,7 @@ async function loadInitialPuzzle(): Promise<void> {
       currentDifficulty = shared.difficulty;
       isSharedArrival = true;
       updateDifficultyTabs();
-      cancelAutoExcludeSweep();
+      cancelAutoAssist();
       puzzle = shared;
       retryCurrentPuzzle();
       puzzlePool.warmAll(shared.difficulty);
@@ -1046,7 +1332,7 @@ function finishClearSweepNow(): void {
 }
 
 function triggerPuzzleClear(): void {
-  flushAutoExcludeSweepNow();
+  flushAutoAssistNow();
   if (isCleared) return;
   cancelClearSweep();
   clearClearFx();
@@ -1198,7 +1484,7 @@ function retryCurrentPuzzle(): void {
   resetPointer();
   puzzleRunSeq += 1;
   logicClient.clearPendingClassifications();
-  cancelAutoExcludeSweep();
+  cancelAutoAssist();
   cancelClearSweep();
   resetClearShareButton();
   lives = MAX_LIVES;
@@ -1225,8 +1511,11 @@ function retryCurrentPuzzle(): void {
 }
 
 function togglePekoraAt(r: number, c: number): void {
-  flushAutoExcludeSweepNow();
+  const wasPlaced = stateGrid[r]?.[c] === PLACED;
+  flushAutoAssistNow();
   if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
+  // The flushed chain already placed this Pekora; do not remove it again.
+  if (!wasPlaced && stateGrid[r][c] === PLACED) return;
   ensurePuzzleTimerStarted();
   isSharedArrival = false;
   invalidateBoardHelp();
@@ -1253,7 +1542,7 @@ function togglePekoraAt(r: number, c: number): void {
     }
     render();
     awardMovePoints(prevState, r, c, 1);
-    if (autoExcludeOnPlace) startAutoExcludeSweep(r, c);
+    startAutoAssist({ waveFrom: { r, c }, chain: true, holdMs: ASSIST_TIMING.manualPopMs, prev: { r, c } });
     return;
   } else {
     lives = Math.max(0, lives - 1);
@@ -1274,9 +1563,12 @@ function togglePekoraAt(r: number, c: number): void {
 }
 
 function toggleExcludeAt(r: number, c: number): void {
-  flushAutoExcludeSweepNow();
+  const markBefore = stateGrid[r]?.[c];
+  flushAutoAssistNow();
   if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
   if (stateGrid[r][c] === PLACED) return;
+  // The flushed Auto x already marked this cell; do not toggle it back.
+  if (stateGrid[r][c] !== markBefore) return;
   ensurePuzzleTimerStarted();
   isSharedArrival = false;
   invalidateBoardHelp();
@@ -1297,6 +1589,7 @@ function toggleExcludeAt(r: number, c: number): void {
   render();
   if (nextVal === EXCLUDED) {
     awardMovePoints(prevState, r, c, 2);
+    startAutoAssist({ chain: true, holdMs: ASSIST_TIMING.crossLeadMs });
   }
 }
 
@@ -1318,7 +1611,7 @@ function reserveDoubleTap(r: number, c: number, pressedAt: number): boolean {
 }
 
 function beginMarkDrag(r: number, c: number, targetVal: number): void {
-  flushAutoExcludeSweepNow();
+  flushAutoAssistNow();
   if (gameOver || isCleared) return;
   if (stateGrid[r][c] === PLACED) return;
   ensurePuzzleTimerStarted();
@@ -1326,13 +1619,14 @@ function beginMarkDrag(r: number, c: number, targetVal: number): void {
   invalidateBoardHelp();
   pushUndoSnapshot();
   isDraggingMark = true;
+  dragMarkedAny = false;
   draggedCells.clear();
   dragTargetValue = targetVal;
   applyMarkDragCell(r, c);
 }
 
 function applyMarkDragCell(r: number, c: number): void {
-  flushAutoExcludeSweepNow();
+  flushAutoAssistNow();
   if (!isDraggingMark || gameOver || isCleared) return;
   if (stateGrid[r][c] === PLACED) return;
   const key = `${r},${c}`;
@@ -1344,6 +1638,7 @@ function applyMarkDragCell(r: number, c: number): void {
     stateGrid[r][c] = dragTargetValue;
     if (dragTargetValue === EXCLUDED) {
       lastMove = { r, c, mark: EXCLUDED, prevState };
+      dragMarkedAny = true;
     } else {
       lastMove = null;
     }
@@ -1386,7 +1681,7 @@ function toggleHelp(kind: HelpPanel["kind"]): void {
 }
 
 async function requestHint(): Promise<void> {
-  flushAutoExcludeSweepNow();
+  flushAutoAssistNow();
   if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
   const counted = helpPanel?.kind === "hint" && helpPanel.counted;
   const panel: HelpPanel = { kind: "hint", hint: null, pending: true, counted };
@@ -1405,7 +1700,7 @@ async function requestHint(): Promise<void> {
 }
 
 async function requestExplainLastMove(): Promise<void> {
-  flushAutoExcludeSweepNow();
+  flushAutoAssistNow();
   if (!puzzle || !lastMove || isLoadingPuzzle || gameOver || isCleared) return;
   const panel: HelpPanel = { kind: "explain", explanation: null };
   helpPanel = panel;
@@ -1424,7 +1719,7 @@ function applyActiveHint(): void {
   const activeHint = helpPanel?.kind === "hint" ? helpPanel.hint : null;
   const activeExplanation = helpPanel?.kind === "explain" ? helpPanel.explanation : null;
   if (!activeHint && activeExplanation?.kind !== "mistakeX") return;
-  flushAutoExcludeSweepNow();
+  flushAutoAssistNow();
   if (gameOver || isCleared) return;
   ensurePuzzleTimerStarted();
   isSharedArrival = false;
@@ -1457,13 +1752,13 @@ function applyActiveHint(): void {
       triggerPuzzleClear();
       return;
     }
-    if (autoExcludeOnPlace) {
-      lastMove = null;
-      render();
-      startAutoExcludeSweep(r, c);
-      return;
-    }
-  } else {
+    lastMove = null;
+    render();
+    startAutoAssist({ waveFrom: { r, c }, chain: true, holdMs: ASSIST_TIMING.manualPopMs, prev: { r, c } });
+    return;
+  }
+  const crossesApplied = activeHint.kind !== "mistakeX";
+  if (crossesApplied) {
     for (const [r, c] of targets) {
       scoredCells.add(`2:${r},${c}`);
       stateGrid[r][c] = EXCLUDED;
@@ -1475,6 +1770,7 @@ function applyActiveHint(): void {
     return;
   }
   render();
+  if (crossesApplied) startAutoAssist({ chain: true, holdMs: ASSIST_TIMING.crossLeadMs });
 }
 
 function hasUnsavedProgress(): boolean {
@@ -1968,7 +2264,7 @@ document.addEventListener("pointermove", (e) => {
   const pointer = activePointer;
   if (!pointer || e.pointerId !== pointer.id || gameOver || isCleared) return;
   if (e.pointerType === "mouse" && !(e.buttons & 1)) {
-    resetPointer();
+    finishMarkDragPointer();
     return;
   }
   const { r, c } = pointer;
@@ -1987,10 +2283,21 @@ document.addEventListener("pointermove", (e) => {
   }
 });
 
+// End the pointer interaction; a drag that added x marks may now force Auto Pekoras.
+// The chain never starts mid-drag, so the player is not interrupted.
+function finishMarkDragPointer(): void {
+  const endedWithCrosses = isDraggingMark && dragTargetValue === EXCLUDED && dragMarkedAny;
+  resetPointer();
+  if (endedWithCrosses && !gameOver && !isCleared) {
+    startAutoAssist({ chain: true, holdMs: ASSIST_TIMING.crossLeadMs });
+  }
+}
+
 function resetPointer(): void {
   if (activePointer?.doubleTap) commitPendingTap();
   activePointer = null;
   isDraggingMark = false;
+  dragMarkedAny = false;
   draggedCells.clear();
 }
 
@@ -2005,7 +2312,7 @@ function finishPointerInteraction(e: PointerEvent): void {
   const tapped = target?.r === r && target.c === c && !gameOver && !isCleared && !isLoadingPuzzle;
   const doubleTap = tapped && pointer.doubleTap && pendingTap !== null;
   if (doubleTap) clearPendingTap();
-  resetPointer();
+  finishMarkDragPointer();
   if (!tapped) return;
   if (doubleTap) {
     togglePekoraAt(r, c);
@@ -2055,7 +2362,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     resetPointer();
     commitPendingTap();
-    flushAutoExcludeSweepNow();
+    flushAutoAssistNow();
     pausePuzzleTimer();
   } else {
     resumePuzzleTimer();
@@ -2064,6 +2371,11 @@ document.addEventListener("visibilitychange", () => {
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
+    if (isAutoAssistMenuOpen()) {
+      setAutoAssistMenuOpen(false);
+      autoAssistBtnEl.focus();
+      return;
+    }
     pendingConfirmAction = null;
     document.querySelectorAll(".modal-backdrop.open").forEach((el) => el.classList.remove("open"));
     return;
@@ -2245,6 +2557,8 @@ declare global {
         colorTheme: ColorTheme;
         patternMode: boolean;
         autoExclude: boolean;
+        autoPlace: boolean;
+        isAutoAssisting: boolean;
         language: Lang;
       };
       startNewPuzzle: (diff?: Difficulty) => Promise<void>;
@@ -2258,6 +2572,7 @@ declare global {
       setColorTheme: (theme: ColorTheme) => void;
       setPatternMode: (on: boolean) => void;
       setAutoExclude: (on: boolean) => void;
+      setAutoPlace: (on: boolean) => void;
       setLanguage: (lang: Lang) => void;
     };
   }
@@ -2283,6 +2598,8 @@ window.__pekopuzzle = {
     colorTheme,
     patternMode,
     autoExclude: autoExcludeOnPlace,
+    autoPlace: autoPlaceOnBasic,
+    isAutoAssisting: autoAssist.active,
     language: currentLang,
   }),
   startNewPuzzle,
@@ -2296,14 +2613,36 @@ window.__pekopuzzle = {
   setColorTheme,
   setPatternMode,
   setAutoExclude,
+  setAutoPlace,
   setLanguage,
 };
 
 initStaticIcons();
 setActiveColorTheme(colorTheme);
 autoExcludeToggleEl.checked = autoExcludeOnPlace;
+autoPlaceToggleEl.checked = autoPlaceOnBasic;
 autoExcludeToggleEl.addEventListener("change", () => {
   setAutoExclude(autoExcludeToggleEl.checked);
+});
+autoPlaceToggleEl.addEventListener("change", () => {
+  setAutoPlace(autoPlaceToggleEl.checked);
+});
+autoAssistBtnEl.addEventListener("click", () => {
+  setAutoAssistMenuOpen(!isAutoAssistMenuOpen());
+});
+document.addEventListener(
+  "pointerdown",
+  (e) => {
+    if (isAutoAssistMenuOpen() && !autoAssistEl.contains(e.target as Node)) setAutoAssistMenuOpen(false);
+  },
+  true,
+);
+autoAssistEl.addEventListener("focusout", (e) => {
+  const next = e.relatedTarget as Node | null;
+  if (next && !autoAssistEl.contains(next)) setAutoAssistMenuOpen(false);
+});
+window.addEventListener("resize", () => {
+  if (isAutoAssistMenuOpen()) positionAutoAssistMenu();
 });
 applyLanguageUI();
 updateScorePill(false);

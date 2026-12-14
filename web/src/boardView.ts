@@ -80,7 +80,7 @@ export function renderCellMark(
   cell: HTMLElement,
   mark: CellMark,
   lang: Lang,
-  effect?: "pop" | keyof typeof flashes,
+  effect?: "pop" | "chain" | keyof typeof flashes,
 ): void {
   const { r, c, reg } = cell.dataset;
   const coord = formatCoordForLang(Number(r), Number(c), SIZE, lang);
@@ -90,7 +90,7 @@ export function renderCellMark(
 
   cell.dataset.mark = mark;
   cell.classList.remove(...flashClasses);
-  if (effect && effect !== "pop") cell.classList.add(flashes[effect]);
+  if (effect && effect !== "pop" && effect !== "chain") cell.classList.add(flashes[effect]);
 
   if (mark === "x") {
     const overlay = xTemplate.cloneNode(true) as HTMLSpanElement;
@@ -103,6 +103,7 @@ export function renderCellMark(
     const icon = createPekoraSvg("pekora-icon", effect === "reveal" || effect === "sweep" ? "clear" : "normal");
     if (effect === "reveal") icon.classList.add("pekora-reveal-pop");
     else if (effect === "pop" || effect === "sweep") icon.classList.add("pop");
+    else if (effect === "chain") icon.classList.add("chain-pop");
     cell.replaceChildren(icon);
   }
 }
