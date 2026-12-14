@@ -7,6 +7,8 @@ import {
   AutoAssistSequencer,
   findBasicAutoPlaceStep,
   groupCellsOf,
+  relayControlPoint,
+  relayDurationMs,
   type AutoAssistHost,
   type AutoExcludeWave,
   type AutoPlaceStep,
@@ -174,6 +176,7 @@ interface FakeOptions {
 function fakeHost(opts: FakeOptions) {
   const log: string[] = [];
   const landings: { at: number; r: number; c: number; index: number; animate: boolean }[] = [];
+  const cues: { at: number; leadMs: number; index: number }[] = [];
   const finishes: { placed: number; cleared: boolean; animated: boolean }[] = [];
   let now = 0;
   let next = 0;
@@ -190,7 +193,10 @@ function fakeHost(opts: FakeOptions) {
     applyWaves: (waves, elapsed) => {
       while (waves.length && waves[0].delayMs <= elapsed) waves.shift();
     },
-    cueStep: (step, index, prev) => log.push(`cue ${index} ${step.r},${step.c} from ${prev ? `${prev.r},${prev.c}` : "-"}`),
+    cueStep: (step, index, prev, at, leadMs) => {
+      cues.push({ at, leadMs, index });
+      log.push(`cue ${index} ${step.r},${step.c} from ${prev ? `${prev.r},${prev.c}` : "-"}`);
+    },
     updateCue: () => {},
     landStep: (step, index, animate) => {
       next += 1;
@@ -205,6 +211,7 @@ function fakeHost(opts: FakeOptions) {
     host,
     log,
     landings,
+    cues,
     finishes,
     setNow: (t: number) => {
       now = t;
@@ -230,11 +237,19 @@ test("chain steps land one at a time, each after the previous landing and wave",
   runFrames(seq, fake, 16);
   assert.equal(fake.landings.length, 3);
   const waveSpan = 60 + T.waveTailMs;
+  const path = [{ r: 0, c: 0 }, ...fake.landings];
+  // Each relay lead is the distance-aware travel time from the previous Pekora.
+  assert.deepEqual(
+    fake.cues.map(c => c.leadMs),
+    fake.landings.map((l, i) => relayDurationMs(path[i], l)),
+  );
   // First landing: after the manual pop and its wave, then the relay lead.
-  assert.ok(fake.landings[0].at >= Math.max(T.manualPopMs, waveSpan) + T.relayMs);
+  assert.ok(fake.landings[0].at >= Math.max(T.manualPopMs, waveSpan) + fake.cues[0].leadMs);
   for (let i = 1; i < fake.landings.length; i++) {
     const gap = fake.landings[i].at - fake.landings[i - 1].at;
-    assert.ok(gap >= T.placeMs + waveSpan + T.relayMs, `gap ${gap}`);
+    assert.ok(gap >= T.placeMs + waveSpan + fake.cues[i].leadMs, `gap ${gap}`);
+    // The next cue (and its landing) starts only after the previous landing animation ends.
+    assert.ok(fake.cues[i].at >= fake.landings[i - 1].at + T.placeMs, `cue ${i} at ${fake.cues[i].at}`);
   }
   assert.deepEqual(fake.log, [
     "waves 0,0",
@@ -343,4 +358,58 @@ test("turning Auto Pekora off mid-run stops before the next step", () => {
   }
   assert.equal(fake.landings.length, 1);
   assert.deepEqual(fake.finishes, [{ placed: 1, cleared: false, animated: true }]);
+});
+
+test("relay duration grows smoothly with distance between its bounds", () => {
+  const o = { r: 0, c: 0 };
+  assert.equal(relayDurationMs(o, { r: 0, c: 1 }), T.relayMinMs);
+  assert.equal(relayDurationMs(o, { r: 1, c: 0 }), T.relayMinMs);
+  assert.equal(relayDurationMs(o, { r: SIZE - 1, c: SIZE - 1 }), T.relayMaxMs);
+  // Symmetric, and never shorter for a farther cell.
+  assert.equal(relayDurationMs({ r: 3, c: 5 }, { r: 7, c: 1 }), relayDurationMs({ r: 7, c: 1 }, { r: 3, c: 5 }));
+  const cells = Array.from({ length: SIZE * SIZE }, (_, i) => ({ r: Math.floor(i / SIZE), c: i % SIZE })).filter(
+    p => p.r || p.c,
+  );
+  cells.sort((a, b) => Math.hypot(a.r, a.c) - Math.hypot(b.r, b.c));
+  for (let i = 1; i < cells.length; i++) {
+    const d = relayDurationMs(o, cells[i]);
+    assert.ok(d >= relayDurationMs(o, cells[i - 1]));
+    assert.ok(d >= T.relayMinMs && d <= T.relayMaxMs);
+  }
+});
+
+test("relay arcs bow off the straight line and stay on the board", () => {
+  for (const [a, b] of [
+    [{ r: 2, c: 1 }, { r: 2, c: 7 }],
+    [{ r: 0, c: 4 }, { r: 8, c: 4 }],
+    [{ r: 8, c: 8 }, { r: 0, c: 0 }],
+    [{ r: 4, c: 4 }, { r: 5, c: 5 }],
+  ]) {
+    for (const index of [1, 2]) {
+      const p = relayControlPoint(a, b, index);
+      assert.ok(p.x >= 0 && p.x <= SIZE && p.y >= 0 && p.y <= SIZE);
+      const mx = (a.c + b.c) / 2 + 0.5;
+      const my = (a.r + b.r) / 2 + 0.5;
+      assert.ok(Math.hypot(p.x - mx, p.y - my) > 0.1);
+    }
+  }
+  // Horizontal hops bow upward; the bow depth alternates by chain index.
+  const h1 = relayControlPoint({ r: 4, c: 1 }, { r: 4, c: 6 }, 1);
+  const h2 = relayControlPoint({ r: 4, c: 1 }, { r: 4, c: 6 }, 2);
+  assert.ok(h1.y < 4.5 && h2.y < 4.5);
+  assert.notEqual(h1.y, h2.y);
+});
+
+test("a far hop never lets the next landing start before the previous landing ends", () => {
+  const fake = fakeHost({ steps: [step(0, 0), step(8, 8), step(0, 8)], autoExclude: false });
+  const seq = new AutoAssistSequencer(fake.host);
+  seq.start({ chain: true, holdMs: T.crossLeadMs }, 0);
+  runFrames(seq, fake, 7);
+  assert.equal(fake.landings.length, 3);
+  assert.equal(fake.cues[0].leadMs, T.cueMs);
+  assert.equal(fake.cues[1].leadMs, T.relayMaxMs);
+  for (let i = 1; i < fake.landings.length; i++) {
+    assert.ok(fake.cues[i].at >= fake.landings[i - 1].at + T.placeMs);
+    assert.ok(fake.landings[i].at >= fake.cues[i].at + fake.cues[i].leadMs);
+  }
 });

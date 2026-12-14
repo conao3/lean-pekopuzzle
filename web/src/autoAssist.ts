@@ -62,18 +62,69 @@ export const ASSIST_TIMING = {
   /** Manual or hint Pekora pop animation (pekoPop). */
   manualPopMs: 340,
   /** Pause after a manual x before the first Auto Pekora. */
-  crossLeadMs: 120,
+  crossLeadMs: 110,
   /** Reason cue before an Auto Pekora lands when there is no previous Pekora to relay from. */
-  cueMs: 170,
-  /** Relay arc travel from the previous Pekora to the forced cell. */
-  relayMs: 240,
-  /** Auto Pekora landing animation (pekoChainPop and its ring). */
-  placeMs: 380,
-  /** From the last wave ring firing to the end of its x pop plus a short settle. */
-  waveTailMs: 240 + 130,
+  cueMs: 200,
+  /** Relay travel between neighboring cells; it grows smoothly with distance. */
+  relayMinMs: 185,
+  /** Relay travel across the whole board (corner to corner). */
+  relayMaxMs: 285,
+  /** Auto Pekora landing animation (pekoChainPop, the `--chain-place` CSS duration). */
+  placeMs: 420,
+  /**
+   * From the last wave ring firing to the end of its x pop (240ms) plus a short settle, so the
+   * next reason glow rises while the wave flash is still fading out.
+   */
+  waveTailMs: 240 + 50,
 };
 
 export type AssistTiming = typeof ASSIST_TIMING;
+
+const MAX_RELAY_DIST = Math.hypot(SIZE - 1, SIZE - 1);
+
+/**
+ * Relay travel time from `prev` to `step`: `relayMinMs` for a neighboring cell, easing up to
+ * `relayMaxMs` for the farthest corner, so short hops stay brisk and long hops can breathe.
+ */
+export function relayDurationMs(prev: AssistCoord, step: AssistCoord, timing: AssistTiming = ASSIST_TIMING): number {
+  const dist = Math.hypot(step.r - prev.r, step.c - prev.c);
+  const f = Math.min(1, Math.max(0, (dist - 1) / (MAX_RELAY_DIST - 1)));
+  // Ease-out so the first few cells of distance add the most time.
+  const k = 1 - (1 - f) * (1 - f);
+  return Math.round(timing.relayMinMs + (timing.relayMaxMs - timing.relayMinMs) * k);
+}
+
+/**
+ * Quadratic Bezier control point (grid units, cell centers at +0.5) for the relay arc from
+ * `prev` to `step`. The bow grows with distance, leans upward on mostly horizontal hops and
+ * outward from the board center on vertical ones, and alternates its depth by chain index so
+ * consecutive hops never trace the same shape.
+ */
+export function relayControlPoint(prev: AssistCoord, step: AssistCoord, index: number): { x: number; y: number } {
+  const x0 = prev.c + 0.5;
+  const y0 = prev.r + 0.5;
+  const x1 = step.c + 0.5;
+  const y1 = step.r + 0.5;
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const dist = Math.hypot(dx, dy) || 1;
+  const mx = (x0 + x1) / 2;
+  const my = (y0 + y1) / 2;
+  let nx = -dy / dist;
+  let ny = dx / dist;
+  const ox = mx - SIZE / 2;
+  const oy = my - SIZE / 2;
+  const olen = Math.hypot(ox, oy) || 1;
+  const score = -ny + 0.6 * ((nx * ox + ny * oy) / olen);
+  if (score < 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  const depth = index % 2 === 0 ? 0.86 : 1;
+  const bend = Math.min(1.2, 0.12 + 0.2 * dist) * depth;
+  const clamp = (v: number) => Math.min(SIZE - 0.15, Math.max(0.15, v));
+  return { x: clamp(mx + nx * bend), y: clamp(my + ny * bend) };
+}
 
 export interface AutoAssistHost {
   autoExclude(): boolean;
@@ -180,7 +231,7 @@ export class AutoAssistSequencer {
       const step = this.host.findStep();
       if (step) {
         run.chainIndex += 1;
-        const leadMs = run.prev ? this.timing.relayMs : this.timing.cueMs;
+        const leadMs = run.prev ? relayDurationMs(run.prev, step, this.timing) : this.timing.cueMs;
         this.host.cueStep(step, run.chainIndex, run.prev, now, leadMs);
         run.landing = { step, at: now + leadMs };
         return true;
