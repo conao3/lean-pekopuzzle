@@ -330,6 +330,7 @@ function applyLanguageUI(): void {
   setText("aboutBtn", s.footerAbout);
   setText("footerBlogLink", s.footerBlog);
   setAttr("footerBlogLink", "href", s.blogUrl);
+  setText("footerSitesLink", s.footerSites);
   setText("footerGithubLabel", s.footerGithub);
   setText("langToggleBtn", s.footerLangToggle);
 
@@ -374,6 +375,9 @@ function applyLanguageUI(): void {
   setAttr("aboutBlogLink", "href", s.blogUrl);
   setText("aboutBlogLabel", s.footerBlog);
   setText("aboutGithubLabel", s.aboutGithubLabel);
+  setText("aboutSitesLink", s.aboutSitesLabel);
+  setText("aboutPortfolioLink", s.aboutPortfolioLabel);
+  setAttr("aboutPortfolioLink", "href", s.portfolioUrl);
   setText("aboutCloseBtn", s.closeBtn);
 
   // Stats modal

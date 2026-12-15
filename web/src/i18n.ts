@@ -171,8 +171,12 @@ export interface UiStrings {
   retryBtn: string;
   footerAbout: string;
   footerBlog: string;
+  footerSites: string;
   footerGithub: string;
   aboutGithubLabel: string;
+  aboutSitesLabel: string;
+  aboutPortfolioLabel: string;
+  portfolioUrl: string;
   menuGithubLabel: string;
   hallProofLinkLabel: string;
   proofGithubLabel: string;
@@ -314,8 +318,12 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     retryBtn: "もう一度",
     footerAbout: "このゲームについて（非公式ファンメイド）",
     footerBlog: "解説ブログ",
+    footerSites: "他のツール",
     footerGithub: "Lean 4 証明 / GitHub",
     aboutGithubLabel: "Lean 4 証明コードを見る (GitHub)",
+    aboutSitesLabel: "公開ツール一覧",
+    aboutPortfolioLabel: "ポートフォリオ",
+    portfolioUrl: "https://s.conao3.com/ja/portfolio/",
     menuGithubLabel: "Lean 4 証明コードを見る (GitHub)",
     hallProofLinkLabel: "Lean 4 の証明を見る (GitHub)",
     proofGithubLabel: "Lean 4 の証明を見る (GitHub)",
@@ -623,8 +631,12 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     retryBtn: "Try Again",
     footerAbout: "About (Unofficial Fan-Made)",
     footerBlog: "Blog",
+    footerSites: "More Tools",
     footerGithub: "Lean 4 Proof / GitHub",
     aboutGithubLabel: "Lean 4 Proofs & Code (GitHub)",
+    aboutSitesLabel: "More Tools",
+    aboutPortfolioLabel: "Portfolio",
+    portfolioUrl: "https://s.conao3.com/en/portfolio/",
     menuGithubLabel: "Lean 4 Proofs & Code (GitHub)",
     hallProofLinkLabel: "Inspect Lean 4 Proof (GitHub)",
     proofGithubLabel: "Inspect Lean 4 Proof (GitHub)",

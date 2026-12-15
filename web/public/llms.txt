@@ -1,0 +1,19 @@
+# ぺこらを探せ (Find Pekora)
+
+> Free, ad-free 9x9 guess-free logic puzzle (1-Star Star Battle / Queens variant) whose deduction rules and uniqueness checks are formally proved in Lean 4 and compiled to browser TypeScript via leanfran. Available in Japanese and English. Unofficial fan-made work created in accordance with Cover Corp.'s hololive production Derivative Works Guidelines.
+
+## Rules
+
+- Place exactly 1 Pekora in every row, column, and color region of the 9x9 board.
+- Pekoras cannot touch each other, even diagonally.
+- Every generated or shared board is guaranteed by Lean 4 proofs to have a unique solution solvable without guessing.
+
+## Links
+
+- [Play ぺこらを探せ (Find Pekora)](https://pekopuzzle.conao3.com/)
+- [Japanese Technical Write-up (Conao3 Notes)](https://s.conao3.com/blog/2026/2ce74f)
+- [English Technical Write-up (Conao3 Notes)](https://s.conao3.com/blog/2026/968559)
+- [Lean 4 Proofs & Source Code (GitHub)](https://github.com/conao3/lean-pekopuzzle)
+- [Author Blog (Conao3 Notes)](https://s.conao3.com/)
+- [More Web Tools by conao3](https://s.conao3.com/sites/)
+- [Sitemap](https://pekopuzzle.conao3.com/sitemap.xml)
