@@ -3,6 +3,10 @@
 // Every gradient id is suffixed with a per-instance counter so SVGs never collide.
 
 import type { ClearStyle } from "./generator.ts";
+import pekoraUrl from "./assets/pekora.svg";
+import pekoraClearUrl from "./assets/pekora-clear.svg";
+
+export const PEKORA_ICON_URLS = [pekoraUrl, pekoraClearUrl] as const;
 
 let svgCounter = 0;
 
@@ -11,7 +15,7 @@ export function createPekoraSvg(className = "pekora-icon", variant: "normal" | "
   wrap.className = className;
   const img = document.createElement("img");
   img.className = "pekora-img";
-  img.src = variant === "clear" ? "/pekora-clear.svg" : "/pekora.svg";
+  img.src = variant === "clear" ? pekoraClearUrl : pekoraUrl;
   img.alt = "Pekora";
   img.draggable = false;
   wrap.appendChild(img);
@@ -150,7 +154,7 @@ export function createClearStampSvg(style: ClearStyle = "normal") {
       <circle cx="60" cy="58" r="44" fill="${pal.inner}" />
       <circle cx="60" cy="58" r="44" fill="none" stroke="${pal.innerDash}" stroke-width="2" stroke-dasharray="1 6" stroke-linecap="round" />
       <!-- Cheering Pekora -->
-      <image href="/pekora-clear.svg" x="20" y="6" width="80" height="80" preserveAspectRatio="xMidYMid meet" />
+      <image href="${pekoraClearUrl}" x="20" y="6" width="80" height="80" preserveAspectRatio="xMidYMid meet" />
       <!-- Sparkles -->
       ${pal.sparkles}
       <!-- Ribbon banner -->

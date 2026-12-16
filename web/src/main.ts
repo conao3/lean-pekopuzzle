@@ -24,7 +24,7 @@ import { ProgressStore, PROGRESS_KEY, BACKUP_KEY } from "./progress.ts";
 import { PuzzlePool } from "./puzzlePool.ts";
 import { LogicWorkerClient } from "./logicClient.ts";
 import { encodeBoardCode } from "./shareCode.ts";
-import { createPekoraSvg, createCarrotSvg, createClearStampSvg } from "./icons.ts";
+import { PEKORA_ICON_URLS, createPekoraSvg, createCarrotSvg, createClearStampSvg } from "./icons.ts";
 import { describeHint, describeAction, describeMoveExplanation } from "./hints.ts";
 import {
   ASSIST_TIMING,
@@ -194,7 +194,7 @@ const loadingOverlayEl = document.getElementById("loadingOverlay") as HTMLDivEle
 
 function initStaticIcons(): void {
   // Preload SVG icons so first placement and clear stamp render without decode delay
-  for (const src of ["/pekora.svg", "/pekora-clear.svg"]) {
+  for (const src of PEKORA_ICON_URLS) {
     const img = new Image();
     img.src = src;
   }

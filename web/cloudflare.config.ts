@@ -6,7 +6,7 @@ export default {
     previewUrls: false,
     assets: {
       htmlHandling: "auto-trailing-slash",
-      notFoundHandling: "single-page-application",
+      notFoundHandling: "none",
     },
     domains: ["pekopuzzle.conao3.com"],
   },
