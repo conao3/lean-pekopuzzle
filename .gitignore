@@ -1,5 +1,4 @@
 /.lake/
-/lake-manifest.json
 .DS_Store
 .claude-dev/
 /web/node_modules/
