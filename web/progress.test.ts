@@ -123,3 +123,43 @@ test("stale tabs apply only their own changes, including streak resets", async (
     totalPoints: 215, clearedCount: 2, streak: 0, bestStreak: 2, levelCounts: [2, 0, 1, 0, 0],
   });
 });
+
+test("new awards survive a refresh while the previous save still holds its lock", async (t) => {
+  const originalLocks = Object.getOwnPropertyDescriptor(navigator, "locks");
+  t.after(() => {
+    if (originalLocks) Object.defineProperty(navigator, "locks", originalLocks);
+    else Reflect.deleteProperty(navigator, "locks");
+  });
+  let first = true;
+  const { promise: committed, resolve: confirmCommit } = Promise.withResolvers<void>();
+  const { promise: released, resolve: releaseLock } = Promise.withResolvers<void>();
+  Object.defineProperty(navigator, "locks", {
+    configurable: true,
+    value: {
+      request: async (_name: string, callback: () => void) => {
+        callback();
+        if (first) {
+          first = false;
+          confirmCommit();
+          await released;
+        }
+      },
+    },
+  });
+
+  const { open } = fixture(JSON.stringify(original));
+  const scores = open();
+  scores.record(move);
+  const saving = scores.flush();
+  await committed;
+  scores.record(move);
+  scores.refresh();
+  const savingAgain = scores.flush();
+  assert.ok(scores.unsaved);
+  releaseLock();
+
+  await savingAgain;
+  assert.equal(open().value.totalPoints, 1903);
+  await saving;
+  assert.equal(scores.unsaved, false);
+});

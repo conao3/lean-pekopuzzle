@@ -109,6 +109,7 @@ export interface UiStrings {
   headerTitle: string;
   retryTitle: string;
   undoTitle: string;
+  redoTitle: string;
   helpTitle: string;
   menuTitle: string;
   remainingAria: string;
@@ -257,6 +258,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     headerTitle: "ぺこらを探せ",
     retryTitle: "最初からやり直す",
     undoTitle: "1手戻す (Z)",
+    redoTitle: "1手やり直す (Y または Shift+Z)",
     helpTitle: "遊び方",
     menuTitle: "メニュー",
     remainingAria: "残りのぺこら",
@@ -570,6 +572,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     headerTitle: "Find Pekora",
     retryTitle: "Restart puzzle",
     undoTitle: "Undo (Z)",
+    redoTitle: "Redo (Y or Shift+Z)",
     helpTitle: "How to play",
     menuTitle: "Menu",
     remainingAria: "Remaining Pekoras",

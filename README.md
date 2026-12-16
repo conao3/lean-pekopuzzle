@@ -66,7 +66,7 @@ The generator grows connected regions around a solution. It searches for alterna
 
 Both generated boards and shared links must pass `solveFlat`. Lean checks each deduction and validates the final solution. The theorem `solveFlat_unique` guarantees uniqueness for every accepted board. The highest deduction level in the solver trace determines the difficulty.
 
-The automated comparison runs five puzzles per tier. It checks solved status, solution coordinates, maximum level and trace length against the native executable. It also checks each generated board with an independent solution search.
+The automated comparison runs five puzzles per tier. It checks solved status, solution coordinates, maximum level and each exported deduction in order against the native executable. It also checks each generated board with an independent solution search.
 
 ## Web Demo
 
@@ -88,7 +88,7 @@ Live at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com/?lang=en) (support
 
 - **Touch and mouse.** Tap to toggle × or drag to mark or erase multiple cells. Double-tap or right-click to place or remove a piece. The second tap must start on the same cell within 300 ms of releasing the first.
 - **Auto assist.** The Auto menu next to the status line toggles two independent options. Auto × marks the row, column, region and neighbors of each placed piece. Auto Pekora places every piece forced by the basic rules alone (Lv1, computed by the Lean-verified `findBasicAutoPlaceFlat`), one at a time: the forcing row, column or region flashes, an arc relays from the previous piece, the piece lands, and its Auto × wave finishes before the next step. Auto Pekora never places a piece that differs from the solution, so a mistaken × only pauses it. Undo reverts the triggering move together with its chain.
-- **Keyboard.** Tab to the board, move with the arrow keys, toggle × with Space and place or remove a piece with Enter. Press Z to undo. Each cell announces its coordinates, region and mark.
+- **Keyboard and history.** Tab to the board, move with the arrow keys, or jump to either end of the row with Home and End. Toggle × with Space and place or remove a piece with Enter. Use the header buttons, Z to undo, or Y or Shift+Z to redo. A drag or an Auto Pekora chain is one board change. Undo and redo do not change your points or lives. Each cell announces its coordinates, region and mark.
 - **Hints (H).** A mistaken cross takes priority. Otherwise the game chooses the deduction that rules out the most unmarked cells within the selected level limit. Ties favor simpler rules. A forced placement is suggested when there is no exclusion. The hint card saves its level limit in the browser.
 - **Last move (E).** The game shows a direct deduction, a sequence of steps, a mistaken cross or a message that no explanation was found. Press H or E again to close the corresponding card. The game caches hints by level limit for the current board and explanations for the last move.
 - **Scoring.** A placement earns points for the level of its explanation, including when it replaces a cross. A manual cross earns points only for a direct deduction. Each mark on each cell earns points at most once per attempt. Clearing the board awards 10 points for each remaining unmarked cell eligible for credit.

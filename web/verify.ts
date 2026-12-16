@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -77,6 +78,34 @@ if (leanLines.length !== cases.length) {
 const levelDist: Record<string, Record<string, number>> = Object.fromEntries(
   DIFFS.map((diff) => [diff, {}]),
 );
+type BrowserAction = (typeof cases)[number]["puzzle"]["trace"][number];
+type BrowserGroup = BrowserAction["groups1"][number];
+
+function groupCode(group: BrowserGroup): string {
+  const kind = Number(group.kind);
+  if (kind === 3) return 'B' + group.idx + '_' + group.idx2;
+  const prefix = ["R", "C", "G"][kind];
+  assert.ok(prefix, "Unrecognized group kind: " + kind);
+  return prefix + group.idx;
+}
+
+function comparableAction(action: BrowserAction) {
+  const target = [Number(action.targetRow), Number(action.targetCol)];
+  const level = Number(action.level);
+  const groups1 = action.groups1.map(groupCode);
+  const groups2 = action.groups2.map(groupCode);
+  switch (Number(action.rule)) {
+    case 0: return { level, target, rule: "placeSingle", group: groups1[0] };
+    case 1: return { level, target, rule: "excludeConflict", from: [Number(action.fromRow), Number(action.fromCol)] };
+    case 2: return { level, target, rule: "groupContainment", g1: groups1[0], g2: groups2[0] };
+    case 3: return { level, target, rule: "commonNeighbor", group: groups1[0] };
+    case 4: return { level, target, rule: "subsetExclusion", gs1: groups1, gs2: groups2 };
+    case 5: return { level, target, rule: "mixedHall", gs1: groups1, ss2: groups2 };
+    case 6: return { level, target, rule: "commonConflict", group: groups1[0] };
+    default: throw new Error("Unrecognized deduction rule: " + action.rule);
+  }
+}
+
 let nativeMatches = 0;
 
 for (let i = 0; i < cases.length; i++) {
@@ -93,6 +122,11 @@ for (let i = 0; i < cases.length; i++) {
   }
   if (nativeRes.steps !== puzzle.trace.length) {
     throw new Error(`Case ${i} step count mismatch: native=${nativeRes.steps} ts=${puzzle.trace.length}`);
+  }
+  for (const [step, action] of puzzle.trace.entries()) {
+    // The Lean CLI exposes the chosen Hall slot separately; ApiAction omits it.
+    const { h0: _hallGroup, s0: _mixedSlot, ...nativeAction } = nativeRes.trace[step];
+    assert.deepEqual(comparableAction(action), nativeAction, "Case " + i + " (" + diff + "), deduction " + step);
   }
   nativeMatches++;
   const k = `Lv${puzzle.maxLevelUsed}`;

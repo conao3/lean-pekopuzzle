@@ -57,7 +57,7 @@ export class ProgressStore {
   private saved = emptyProgress();
   private hasRecord = false;
   private pending: ProgressChange[] = [];
-  private saving = false;
+  private saving: Promise<void> | null = null;
   private storage: () => Pick<Storage, "getItem" | "setItem">;
 
   constructor(storage: () => Pick<Storage, "getItem" | "setItem">) {
@@ -120,20 +120,26 @@ export class ProgressStore {
     this.unsaved = false;
   }
 
-  async flush(): Promise<void> {
-    if (this.saving || !this.pending.length) return;
-    this.saving = true;
-    try {
-      if (globalThis.navigator?.locks) {
-        await navigator.locks.request(PROGRESS_KEY, async () => this.commit());
-      } else {
-        this.commit();
-      }
-    } catch {
-      this.unsaved = true;
-    } finally {
-      this.saving = false;
+  flush(): Promise<void> {
+    if (!this.saving && this.pending.length) {
+      this.saving = Promise.resolve().then(async () => {
+        try {
+          // Refresh can raise the unsaved warning while a lock is ending.
+          // Keep draining local changes until the queue is empty or a write fails.
+          while (this.pending.length) {
+            if (globalThis.navigator?.locks) {
+              await navigator.locks.request(PROGRESS_KEY, async () => this.commit());
+            } else {
+              this.commit();
+            }
+          }
+        } catch {
+          this.unsaved = true;
+        } finally {
+          this.saving = null;
+        }
+      });
     }
-    if (!this.unsaved && this.pending.length) await this.flush();
+    return this.saving ?? Promise.resolve();
   }
 }

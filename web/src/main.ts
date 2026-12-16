@@ -22,6 +22,8 @@ import {
 } from "./generator.ts";
 import { ProgressStore, PROGRESS_KEY, BACKUP_KEY } from "./progress.ts";
 import { PuzzlePool } from "./puzzlePool.ts";
+import { MoveHistory } from "./moveHistory.ts";
+import { cellsAlongDrag, type GridCell } from "./dragPath.ts";
 import { LogicWorkerClient } from "./logicClient.ts";
 import { encodeBoardCode } from "./shareCode.ts";
 import { PEKORA_ICON_URLS, createPekoraSvg, createCarrotSvg, createClearStampSvg } from "./icons.ts";
@@ -114,7 +116,7 @@ type HelpPanel =
   | { kind: "explain"; explanation: MoveExplanation | null };
 let helpPanel: HelpPanel | null = null;
 let activeExplainStepIdx = 0;
-let undoStack: number[][][] = [];
+const moveHistory = new MoveHistory<{ grid: number[][]; lastMove: LastPlayerMove | null }>();
 let popCellKey: string | null = null;
 const scores = new ProgressStore(() => localStorage);
 let settingError = false;
@@ -144,6 +146,7 @@ let pressedAfterClear = false;
 let isDraggingMark = false;
 let dragTargetValue = EXCLUDED;
 let dragMarkedAny = false;
+let lastDragCell: GridCell | null = null;
 const draggedCells = new Set<string>();
 
 let pendingTap: {
@@ -179,6 +182,7 @@ const hintApplyBtnEl = document.getElementById("hintApplyBtn") as HTMLButtonElem
 const hintBtnEl = document.getElementById("hintBtn") as HTMLButtonElement;
 const explainLastBtnEl = document.getElementById("explainLastBtn") as HTMLButtonElement;
 const undoBtnEl = document.getElementById("undoBtn") as HTMLButtonElement;
+const redoBtnEl = document.getElementById("redoBtn") as HTMLButtonElement;
 const scorePillBtnEl = document.getElementById("scorePillBtn") as HTMLButtonElement;
 const scoreDisplayEl = document.getElementById("scoreDisplay") as HTMLSpanElement;
 const floatLayerEl = document.getElementById("floatLayer") as HTMLDivElement;
@@ -222,22 +226,30 @@ function clearPendingTap(): void {
   pendingTap = null;
 }
 
-function pushUndoSnapshot(): void {
-  undoStack.push(stateGrid.map((row) => row.slice()));
-  if (undoStack.length > 100) undoStack.shift();
-  undoBtnEl.disabled = undoStack.length === 0;
+function captureBoard() {
+  return { grid: stateGrid.map((row) => row.slice()), lastMove };
 }
 
-function undoLastMove(): void {
-  if (gameOver || isCleared || undoStack.length === 0) return;
+function pushUndoSnapshot(): void {
+  moveHistory.record(captureBoard());
+}
+
+function navigateHistory(direction: "undo" | "redo"): void {
+  if (!puzzle || isLoadingPuzzle || gameOver || isCleared) return;
+  resetPointer();
+  commitPendingTap();
+  if (gameOver || isCleared || !(direction === "undo" ? moveHistory.canUndo : moveHistory.canRedo)) return;
   cancelAutoAssist();
-  const prev = undoStack.pop();
-  if (!prev) return;
-  stateGrid = prev;
-  lastMove = null;
+  const snapshot = moveHistory[direction](captureBoard());
+  if (!snapshot) return;
+  stateGrid = snapshot.grid;
+  lastMove = snapshot.lastMove;
   invalidateBoardHelp();
-  undoBtnEl.disabled = undoStack.length === 0;
+  const active = document.activeElement;
   render();
+  // Keep keyboard focus in the controls if the action exhausted one stack.
+  if (active === undoBtnEl && undoBtnEl.disabled) redoBtnEl.focus({ preventScroll: true });
+  if (active === redoBtnEl && redoBtnEl.disabled) undoBtnEl.focus({ preventScroll: true });
 }
 
 function loadColorTheme(): ColorTheme {
@@ -283,6 +295,8 @@ function applyLanguageUI(): void {
   setAttr("retryBtn", "aria-label", s.retryTitle);
   setAttr("undoBtn", "title", s.undoTitle);
   setAttr("undoBtn", "aria-label", s.undoTitle);
+  setAttr("redoBtn", "title", s.redoTitle);
+  setAttr("redoBtn", "aria-label", s.redoTitle);
   setAttr("helpBtn", "title", s.helpTitle);
   setAttr("helpBtn", "aria-label", s.helpTitle);
   setAttr("menuBtn", "title", s.menuTitle);
@@ -1666,7 +1680,7 @@ function retryCurrentPuzzle(): void {
   lastMove = null;
   invalidateBoardHelp();
   activeExplainStepIdx = 0;
-  undoStack = [];
+  moveHistory.reset();
   scoredCells = new Set<string>();
   puzzlePointsEarned = 0;
   hintsUsedInPuzzle = 0;
@@ -1674,6 +1688,7 @@ function retryCurrentPuzzle(): void {
   floatLayerEl.innerHTML = "";
   clearClearFx();
   undoBtnEl.disabled = true;
+  redoBtnEl.disabled = true;
   wrongFlashGrid = Array.from({ length: SIZE }, () => Array<boolean>(SIZE).fill(false));
   stateGrid = Array.from({ length: SIZE }, () => Array<number>(SIZE).fill(UNKNOWN));
   resetPuzzleTimer();
@@ -1793,6 +1808,7 @@ function beginMarkDrag(r: number, c: number, targetVal: number): void {
   dragMarkedAny = false;
   draggedCells.clear();
   dragTargetValue = targetVal;
+  lastDragCell = { r, c };
   applyMarkDragCell(r, c);
 }
 
@@ -2055,6 +2071,8 @@ function onCellKey(e: KeyboardEvent, r: number, c: number): void {
     case "ArrowDown": row++; break;
     case "ArrowLeft": col--; break;
     case "ArrowRight": col++; break;
+    case "Home": col = 0; break;
+    case "End": col = SIZE - 1; break;
     case " ":
     case "Enter":
       e.preventDefault();
@@ -2220,7 +2238,8 @@ function render(): void {
   hintBtnEl.disabled = endedOrLoading;
   hintBtnEl.setAttribute("aria-expanded", String(Boolean(hintPanel)));
   explainLastBtnEl.setAttribute("aria-expanded", String(Boolean(activeExplanation)));
-  undoBtnEl.disabled = undoStack.length === 0 || endedOrLoading;
+  undoBtnEl.disabled = !moveHistory.canUndo || endedOrLoading;
+  redoBtnEl.disabled = !moveHistory.canRedo || endedOrLoading;
   explainLastBtnEl.disabled = !lastMove || endedOrLoading;
   boardEl.classList.toggle("theme-cud", colorTheme === "cud");
   boardEl.classList.toggle("pattern-mode", patternMode);
@@ -2456,6 +2475,12 @@ document.addEventListener("pointermove", (e) => {
     finishMarkDragPointer();
     return;
   }
+  updateMarkDrag(e);
+});
+
+function updateMarkDrag(e: PointerEvent): void {
+  const pointer = activePointer;
+  if (!pointer || gameOver || isCleared || isLoadingPuzzle) return;
   const { r, c } = pointer;
   const dx = e.clientX - pointer.x;
   const dy = e.clientY - pointer.y;
@@ -2466,11 +2491,20 @@ document.addEventListener("pointermove", (e) => {
       beginMarkDrag(r, c, stateGrid[r][c] === EXCLUDED ? UNKNOWN : EXCLUDED);
     }
   }
-  if (isDraggingMark) {
-    const target = getCellFromPoint(e.clientX, e.clientY);
-    if (target) applyMarkDragCell(target.r, target.c);
+  if (!isDraggingMark) return;
+  const target = getCellFromPoint(e.clientX, e.clientY);
+  if (target) {
+    if (lastDragCell) {
+      for (const cell of cellsAlongDrag(lastDragCell, target)) {
+        applyMarkDragCell(cell.r, cell.c);
+        if (!isDraggingMark) break;
+      }
+    } else {
+      applyMarkDragCell(target.r, target.c);
+    }
   }
-});
+  lastDragCell = isDraggingMark ? target : null;
+}
 
 // End the pointer interaction; a drag that added x marks may now force Auto Pekoras.
 // The chain never starts mid-drag, so the player is not interrupted.
@@ -2487,6 +2521,7 @@ function resetPointer(): void {
   activePointer = null;
   isDraggingMark = false;
   dragMarkedAny = false;
+  lastDragCell = null;
   draggedCells.clear();
 }
 
@@ -2495,6 +2530,7 @@ function finishPointerInteraction(e: PointerEvent): void {
   if (!pointer || e.pointerId !== pointer.id) return;
   const { r, c } = pointer;
   if (e.type === "lostpointercapture" && e.target !== cellEls[r][c]) return;
+  if (e.type === "pointerup") updateMarkDrag(e);
   const target = e.type === "pointerup" && !pointer.moved
     ? getCellFromPoint(e.clientX, e.clientY)
     : null;
@@ -2569,19 +2605,28 @@ document.addEventListener("keydown", (e) => {
     document.querySelectorAll(".modal-backdrop.open").forEach((el) => el.classList.remove("open"));
     return;
   }
-  if (e.ctrlKey || e.metaKey || e.altKey || e.target === hintLimitEl) return;
+  if (e.defaultPrevented || e.isComposing || e.altKey || e.repeat) return;
+  const target = e.target instanceof HTMLElement ? e.target : null;
+  if (target?.isContentEditable || target?.closest("input, select, textarea")) return;
   if (document.querySelector(".modal-backdrop.open")) return;
-  if (e.repeat) return;
-  if (e.key === "h" || e.key === "H") toggleHelp("hint");
-  if (e.key === "e" || e.key === "E") toggleHelp("explain");
-  if (e.key === "z" || e.key === "Z") {
-    commitPendingTap();
-    undoLastMove();
+  const key = e.key.toLowerCase();
+  const historyKey = key === "z" || key === "y";
+  if (e.ctrlKey || e.metaKey) {
+    // Do not override the browser's shortcuts outside the board and history controls.
+    if (!historyKey || !target ||
+      (!boardEl.contains(target) && target !== undoBtnEl && target !== redoBtnEl)) return;
   }
+  if (historyKey) {
+    e.preventDefault();
+    navigateHistory(key === "y" || e.shiftKey ? "redo" : "undo");
+  }
+  if (key === "h") toggleHelp("hint");
+  if (key === "e") toggleHelp("explain");
 });
 
 document.getElementById("retryBtn")!.onclick = () => requestRetryWithConfirm();
-document.getElementById("undoBtn")!.onclick = () => undoLastMove();
+undoBtnEl.onclick = () => navigateHistory("undo");
+redoBtnEl.onclick = () => navigateHistory("redo");
 hintLimitEl.value = String(hintLimit);
 hintLimitEl.onchange = () => {
   hintLimit = Number(hintLimitEl.value);
