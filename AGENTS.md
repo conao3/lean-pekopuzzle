@@ -13,8 +13,10 @@
 
 ## Verification Commands
 
+Use `nix develop` for Lean, leankeel and Node.js. Keep the library, verification CLI and axiom audit under all six deny rules in `leankeel.toml`.
+
 ```bash
-make check    # Lean build + axiom audit + Vite build + leanfran TS vs native Lean cross-check
+make check    # Strict Lean build + leankeel + axiom audit + Vite build + leanfran TS vs native Lean cross-check
 make generate # Regenerate web/src/_lean/Pekopuzzle/Api.ts with leanfran
 make deploy   # Vite build + cf --profile personal deploy dist
 ```

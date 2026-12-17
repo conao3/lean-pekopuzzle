@@ -2,7 +2,8 @@ LEANFRAN ?= leanfran
 
 .PHONY: check
 check:
-	lake build
+	lake build --wfail
+	leankeel --output text source check-source --config leankeel.toml --paths Pekopuzzle.lean Pekopuzzle VerifyCli.lean Audit.lean
 	lake env lean Audit.lean | diff -u audit.expected -
 	cd web && npm run build && node --test *.test.ts && node verify.ts
 

@@ -31,9 +31,10 @@ Place one piece in every row, column and colored region. Pieces cannot touch, ev
 
 ## Quick Start
 
-Run `make check` to build Lean, audit axioms against `audit.expected`, build the web app, run all Node tests and compare the browser solver with native Lean on 25 generated puzzles.
+Run `make check` to build Lean with warnings as errors, check the library, CLI and audit with leankeel, audit axioms against `audit.expected`, build the web app, run all Node tests and compare the browser solver with native Lean on 25 generated puzzles.
 
 ```bash
+nix develop -c npm --prefix web ci --no-audit --no-fund
 nix develop -c make check
 ```
 
@@ -98,6 +99,8 @@ Live at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com/?lang=en) (support
 - **Display.** Choose English or Japanese coordinates, a pastel or Color Universal Design palette and optional geometric region patterns.
 
 ## Formal Verification in Lean 4
+
+The six rules in `leankeel.toml` reject proof holes, custom and nonstandard axioms, unsafe declarations, external declarations and `implementedBy` overrides.
 
 The deduction and uniqueness theorems apply to arbitrary board sizes and region partitions. A separate 4x4 counterexample demonstrates why a cell must be distinct from its neighbors. `Audit.lean` verifies that all 15 audited theorems depend only on standard Lean axioms (`[propext, Classical.choice, Quot.sound]`), with neither `sorryAx` nor `Lean.ofReduceBool`.
 
