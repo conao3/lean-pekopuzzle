@@ -209,8 +209,6 @@ private def selectHint {n : Nat} (maxLevel : Nat) (b : Board n) (st : BoardState
     Option (Action n) :=
   let unknown := (allCoords n).filter fun q => st q.1 q.2 == .unknown
   let placed := (allCoords n).filter fun p => st p.1 p.2 == .placed
-  let best := placed.foldl (fun best p =>
-    preferHint best (unknown.filter (conflictsB b p)) (.excludeConflict p)) none
   let active (mk : Fin n → Group n) := (allFins n).filterMap fun i =>
     let g := mk i
     let ps := openCells b st g
@@ -223,7 +221,15 @@ private def selectHint {n : Nat} (maxLevel : Nat) (b : Board n) (st : BoardState
     match ps with
     | [p] => some (Action.placeSingle g p)
     | _ => none
-  if best.isNone && groups.all (fun pair => pair.2.length == 1) then placement else
+  match placement with
+  | some act => some act
+  | none =>
+  let conflict := placed.foldl (fun best p =>
+    preferHint best (unknown.filter (conflictsB b p)) (.excludeConflict p)) none
+  match conflict with
+  | some (act, _) => some act
+  | none =>
+  let best : HintChoice n := none
   let region := fun (p : Coord n) => Group.reg (b.region p.1 p.2)
   let locked (dst : Coord n → Group n) (best : HintChoice n) (pair : HintGroup n) :=
     match pair.2 with
@@ -255,12 +261,12 @@ private def selectHint {n : Nat} (maxLevel : Nat) (b : Board n) (st : BoardState
     let best := bestMixedHall b unknown rows false true true 2 best
     let best := bestMixedHall b unknown cols true false true 2 best
     bestMixedHall b unknown regs true true false 3 best
-  match best with
-  | some (act, _) => some act
-  | none => placement
+  best.map Prod.fst
 
-/-- Select the largest visible exclusion batch, breaking ties by rule order.
-    When no exclusion is available, suggest a forced placement. -/
+/-- Select a hint by rule level. A Level 1 forced placement comes first, then the Level 1
+    conflict exclusion that rules out the most unknown cells. Only when no Level 1 move
+    exists, select the largest Level 2 to `maxLevel` exclusion batch, breaking ties by
+    rule order. -/
 def findHintAction {n : Nat} (maxLevel : Nat) (b : Board n) (st : BoardState n) :
     Option (Action n) :=
   match selectHint maxLevel b st with

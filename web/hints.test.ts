@@ -143,7 +143,7 @@ test("the logic client reuses hint promises for the same puzzle, marks, and cap"
 
 test("recompute mixed Hall covers after each visible batch without counting marked cells twice", () => {
   const state = position.map(row => row.slice());
-  for (const [rule, count] of [[4, 6], [5, 4], [5, 7]]) {
+  for (const [rule, count] of [[4, 6], [5, 4], [0, 1]]) {
     const next = hint(state);
     assert.equal(Number(next.action?.rule), rule);
     assert.equal(next.targets.length, count);
@@ -152,8 +152,13 @@ test("recompute mixed Hall covers after each visible batch without counting mark
     assert.ok(next.targets.some(([r, c]) => r === Number(targetRow) && c === Number(targetCol)));
     for (const [r, c] of next.targets) {
       assert.equal(state[r][c], UNKNOWN);
-      assert.notEqual(solutionCols[r], c);
-      state[r][c] = EXCLUDED;
+      if (rule === 0) {
+        assert.equal(solutionCols[r], c);
+        state[r][c] = PLACED;
+      } else {
+        assert.notEqual(solutionCols[r], c);
+        state[r][c] = EXCLUDED;
+      }
     }
   }
 });
@@ -162,21 +167,74 @@ test("compare different placements within the same rule", () => {
   const state = regionGrid.map(row => row.map((): number => UNKNOWN));
   state[0][2] = PLACED;
   state[1][0] = PLACED;
+  state[8][6] = PLACED;
   const best = hint(state);
   assert.equal(Number(best.action?.rule), 1);
   assert.deepEqual(best.premiseCells, [[1, 0]]);
   assert.equal(best.targets.length, 26);
 });
 
-test("prefer the simpler rule on a tie and place only when there are no exclusions", () => {
+// `position` with the solution cell (7, 3) placed: a five-cell conflict exclusion and the
+// six-cell Hall batch of `position` are both visible.
+function withConflict() {
+  const state = position.map(row => row.slice());
+  state[7][3] = PLACED;
+  return state;
+}
+const conflictTargets = [[0, 3], [5, 3], [6, 3], [6, 4], [7, 1]];
+const hallTargets = [[3, 0], [3, 5], [4, 0], [4, 5], [5, 0], [6, 0]];
+
+function directLevels(state: number[][], cells: number[][]) {
+  return cells.map(([r, c]) => Number(Pekopuzzle.classifyMoveFlat(SIZE, flatRegions, state.flat(), r, c, EXCLUDED)));
+}
+
+test("a forced placement beats a conflict exclusion and a larger Lv2+ exclusion", () => {
+  const state = withConflict();
+  state[5][2] = EXCLUDED;
+  assert.deepEqual(directLevels(state, conflictTargets), [1, 1, 1, 1, 1]);
+  assert.deepEqual(directLevels(state, hallTargets), [4, 4, 4, 4, 4, 4]);
+  for (const level of [1, 2, 3, 4, 5]) {
+    const next = hint(state, level);
+    assert.equal(Number(next.action?.rule), 0);
+    assert.deepEqual(next.targets, [[0, 2]]);
+  }
+});
+
+test("without a forced placement a conflict exclusion beats a larger Lv2+ exclusion", () => {
+  const state = withConflict();
+  assert.deepEqual(directLevels(state, hallTargets), [4, 4, 4, 4, 4, 4]);
+  for (const level of [1, 5]) {
+    const next = hint(state, level);
+    assert.equal(Number(next.action?.rule), 1);
+    assert.deepEqual(next.premiseCells, [[7, 3]]);
+    assert.deepEqual(next.targets, conflictTargets);
+  }
+});
+
+test("place forced cells first on an open board", () => {
   const state = regionGrid.map(row => row.map(() => UNKNOWN));
-  assert.equal(Number(batch(1, state)!.action.rule), 0);
-  const two = batch(2, state)!;
-  assert.equal(Number(two.action.rule), 2);
-  assert.equal(two.targets.length, 12);
-  assert.deepEqual(batch(3, state), two);
+  for (const level of [1, 2, 3, 5]) {
+    const next = batch(level, state)!;
+    assert.equal(Number(next.action.rule), 0);
+    assert.deepEqual(next.targets.map(t => [Number(t.row), Number(t.col)]), [[8, solutionCols[8]]]);
+  }
   const singles = regionGrid.map((row, r) => row.map((_, c) => solutionCols[r] === c ? UNKNOWN : EXCLUDED));
   assert.equal(Number(hint(singles).action?.rule), 0);
+});
+
+test("prefer the simpler rule on a tie between Lv2+ exclusions", () => {
+  // Region 0 is the diagonal pair (0, 0), (1, 1). Row 2 and region 0 both justify a
+  // common-neighbor batch and a common-conflict batch of the same two cells.
+  const regions = [0, 1, 1, 1, 2, 0, 1, 1, 2, 2, 3, 3, 2, 2, 3, 3];
+  const state = Array(16).fill(UNKNOWN);
+  state[2] = EXCLUDED;
+  state[8] = EXCLUDED;
+  assert.equal(Pekopuzzle.findHintBatchFlat(4, 2, regions, state), null);
+  for (const level of [3, 4, 5]) {
+    const next = Pekopuzzle.findHintBatchFlat(4, level, regions, state)!;
+    assert.equal(Number(next.action.rule), 3);
+    assert.deepEqual(next.targets.map(t => [Number(t.row), Number(t.col)]), [[1, 2], [3, 2]]);
+  }
 });
 
 test("correct a mistaken cross before suggesting any deduction", () => {
@@ -185,6 +243,18 @@ test("correct a mistaken cross before suggesting any deduction", () => {
   const result = hint(state, 3);
   assert.equal(result.kind, "mistakeX");
   assert.deepEqual(result.targets, [[0, solutionCols[0]]]);
+});
+
+test("correct a mistaken cross before a forced placement", () => {
+  const state = withConflict();
+  state[5][2] = EXCLUDED;
+  state[5][solutionCols[5]] = EXCLUDED;
+  assert.equal(Number(batch(5, state)!.action.rule), 0);
+  for (const level of [1, 5]) {
+    const result = hint(state, level);
+    assert.equal(result.kind, "mistakeX");
+    assert.deepEqual(result.targets, [[5, solutionCols[5]]]);
+  }
 });
 
 test("placing over a cross earns the same level as placing on an empty cell", async () => {
