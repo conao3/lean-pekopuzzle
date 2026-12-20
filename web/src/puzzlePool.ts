@@ -36,7 +36,23 @@ const RESERVE: Record<Difficulty, string[]> = {
   ],
 };
 
-const MAX_WAIT_MS = 2500;
+// Milliseconds a request waits for the worker before falling back to a reserve puzzle.
+export const MAX_WAIT_MS: Record<Difficulty, number> = {
+  peko: 2500,
+  easy: 2500,
+  normal: 2500,
+  hard: 2500,
+  pekora: 4000,
+};
+
+// Number of prefetched puzzles kept per difficulty once every difficulty has one.
+export const PREFETCH_DEPTH: Record<Difficulty, number> = {
+  peko: 1,
+  easy: 1,
+  normal: 1,
+  hard: 1,
+  pekora: 2,
+};
 
 /**
  * Background puzzle pool backed by a dedicated Web Worker.
@@ -125,7 +141,7 @@ export class PuzzlePool {
         if (index < 0) return;
         this.waiters[diff].splice(index, 1);
         resolve(this.reserve(diff));
-      }, MAX_WAIT_MS);
+      }, MAX_WAIT_MS[diff]);
       this.waiters[diff].push(deliver);
       this.scheduleNext();
     });
@@ -166,6 +182,13 @@ export class PuzzlePool {
     if (this.cache[this.currentPriority].length < 1) return this.currentPriority;
     for (const d of ALL_DIFFS) {
       if (this.cache[d].length < 1) return d;
+    }
+    // 3. Fill deeper prefetch buffers for slow difficulties, the active difficulty first
+    if (this.cache[this.currentPriority].length < PREFETCH_DEPTH[this.currentPriority]) {
+      return this.currentPriority;
+    }
+    for (const d of ALL_DIFFS) {
+      if (this.cache[d].length < PREFETCH_DEPTH[d]) return d;
     }
     return null;
   }
