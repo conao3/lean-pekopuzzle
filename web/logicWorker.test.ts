@@ -11,13 +11,17 @@ import {
   loadSharedPuzzle,
 } from "./src/generator.ts";
 import { LogicWorkerClient } from "./src/logicClient.ts";
-import type { LogicWorkerRequest, LogicWorkerResponse } from "./src/logicWorker.ts";
+import type {
+  LogicWorkerErrorResponse,
+  LogicWorkerRequest,
+  LogicWorkerResponse,
+} from "./src/logicWorker.ts";
 
 const code = "ARW8AagiAYZz2FSqRwIpUo3zboQj-7Yh6iV6dc5IH6Q0";
 const puzzle = loadSharedPuzzle(code);
 assert.ok(puzzle);
 const { regionGrid, flatRegions, solutionCols } = puzzle;
-const emptyBoard = () => regionGrid.map(row => row.map((): number => UNKNOWN));
+const emptyBoard = () => regionGrid.map((row) => row.map((): number => UNKNOWN));
 
 function setGlobal(t: TestContext, name: string, value: unknown): void {
   const previous = Object.getOwnPropertyDescriptor(globalThis, name);
@@ -29,9 +33,9 @@ function setGlobal(t: TestContext, name: string, value: unknown): void {
 }
 
 test("the worker posts a response with the original ID and kind for each operation", async (t) => {
-  const responses: LogicWorkerResponse[] = [];
+  const responses: (LogicWorkerResponse | LogicWorkerErrorResponse)[] = [];
   const scope = Object.assign(new EventTarget(), {
-    postMessage: (res: LogicWorkerResponse) => responses.push(res),
+    postMessage: (res: LogicWorkerResponse | LogicWorkerErrorResponse) => responses.push(res),
   });
   setGlobal(t, "self", scope);
   await import("./src/logicWorker.ts");
@@ -46,15 +50,35 @@ test("the worker posts a response with the original ID and kind for each operati
   const cases: [LogicWorkerRequest, LogicWorkerResponse][] = [
     [
       { id: 1, kind: "classify", flatRegions, prevFlat, r, c, mark },
-      { id: 1, kind: "classify", level: Number(Pekopuzzle.classifyMoveFlat(SIZE, flatRegions, prevFlat, r, c, mark)) },
+      {
+        id: 1,
+        kind: "classify",
+        level: Number(Pekopuzzle.classifyMoveFlat(SIZE, flatRegions, prevFlat, r, c, mark)),
+      },
     ],
     [
       { id: 2, kind: "explain", regionGrid, flatRegions, solutionCols, move },
-      { id: 2, kind: "explain", explanation: explainPlayerMove(regionGrid, flatRegions, solutionCols, move) },
+      {
+        id: 2,
+        kind: "explain",
+        explanation: explainPlayerMove(regionGrid, flatRegions, solutionCols, move),
+      },
     ],
     [
-      { id: 3, kind: "hint", regionGrid, flatRegions, playerStateGrid: prevState, solutionCols, maxLevel },
-      { id: 3, kind: "hint", hint: findHumanHint(regionGrid, flatRegions, prevState, solutionCols, maxLevel) },
+      {
+        id: 3,
+        kind: "hint",
+        regionGrid,
+        flatRegions,
+        playerStateGrid: prevState,
+        solutionCols,
+        maxLevel,
+      },
+      {
+        id: 3,
+        kind: "hint",
+        hint: findHumanHint(regionGrid, flatRegions, prevState, solutionCols, maxLevel),
+      },
     ],
     [
       { id: 4, kind: "loadShared", code },
@@ -65,6 +89,17 @@ test("the worker posts a response with the original ID and kind for each operati
     scope.dispatchEvent(new MessageEvent("message", { data: request }));
     assert.deepEqual(responses.splice(0), [response]);
   }
+
+  // Malformed payload inside the worker returns an error response instead of crashing silently.
+  scope.dispatchEvent(
+    new MessageEvent("message", {
+      data: { id: 99, kind: "loadShared", code: null as unknown as string },
+    }),
+  );
+  const errResponses = responses.splice(0);
+  assert.equal(errResponses.length, 1);
+  assert.equal(errResponses[0]?.id, 99);
+  assert.equal(errResponses[0]?.kind, "error");
 });
 
 test("the client runs interactive requests ahead of queued scoring and drains both queues on worker error", async (t) => {
@@ -85,7 +120,7 @@ test("the client runs interactive requests ahead of queued scoring and drains bo
   const move = { r: 0, c, mark: EXCLUDED, prevState } as const;
   const expectedExplanation = explainPlayerMove(regionGrid, flatRegions, solutionCols, {
     ...move,
-    prevState: prevState.map(row => row.slice()),
+    prevState: prevState.map((row) => row.slice()),
   });
   const expectedLevel = Number(
     Pekopuzzle.classifyMoveFlat(SIZE, flatRegions, prevState.flat(), 0, excludedCol, EXCLUDED),
@@ -101,17 +136,27 @@ test("the client runs interactive requests ahead of queued scoring and drains bo
   prevState[0][c] = UNKNOWN;
   state[0][c] = UNKNOWN;
 
-  assert.deepEqual(posted.map(req => req.kind), ["classify"]);
-  worker.dispatchEvent(new MessageEvent("message", {
-    data: { id: posted[0].id, kind: "classify", level: expectedLevel },
-  }));
+  assert.deepEqual(
+    posted.map((req) => req.kind),
+    ["classify"],
+  );
+  worker.dispatchEvent(
+    new MessageEvent("message", {
+      data: { id: posted[0].id, kind: "classify", level: expectedLevel },
+    }),
+  );
   assert.equal(await first, expectedLevel);
-  assert.deepEqual(posted.map(req => req.kind), ["classify", "loadShared"]);
+  assert.deepEqual(
+    posted.map((req) => req.kind),
+    ["classify", "loadShared"],
+  );
 
   // A late duplicate must not displace the in-flight shared board request.
-  worker.dispatchEvent(new MessageEvent("message", {
-    data: { id: posted[0].id, kind: "classify", level: expectedLevel },
-  }));
+  worker.dispatchEvent(
+    new MessageEvent("message", {
+      data: { id: posted[0].id, kind: "classify", level: expectedLevel },
+    }),
+  );
   assert.equal(posted.length, 2);
   worker.dispatchEvent(new Event("error"));
   assert.deepEqual(await shared, puzzle);
@@ -119,4 +164,62 @@ test("the client runs interactive requests ahead of queued scoring and drains bo
   assert.equal((await hint)?.kind, "mistakeX");
   assert.equal(await queued, expectedLevel);
   assert.equal(await client.loadShared("invalid"), null);
+});
+
+test("messageerror terminates the worker and drains remaining tasks even when one task fails", async (t) => {
+  const posted: LogicWorkerRequest[] = [];
+  let terminated = false;
+  const worker = new EventTarget();
+  class FakeWorker {
+    addEventListener = worker.addEventListener.bind(worker);
+    postMessage(req: LogicWorkerRequest) {
+      posted.push(req);
+    }
+    terminate() {
+      terminated = true;
+    }
+  }
+  setGlobal(t, "Worker", FakeWorker);
+  const client = new LogicWorkerClient();
+
+  const failingShared = client.loadShared(null as unknown as string);
+  const validShared = client.loadShared(code);
+  const prevState = emptyBoard();
+  const c = solutionCols[0];
+  const excludedCol = (c + 1) % SIZE;
+  prevState[0][c] = PLACED;
+  const expectedLevel = Number(
+    Pekopuzzle.classifyMoveFlat(SIZE, flatRegions, prevState.flat(), 0, excludedCol, EXCLUDED),
+  );
+  const scorePromise = client.classifyMove(flatRegions, prevState, 0, excludedCol, EXCLUDED);
+
+  assert.equal(posted.length, 1);
+  worker.dispatchEvent(new MessageEvent("messageerror"));
+  assert.equal(terminated, true);
+
+  await assert.rejects(failingShared, TypeError);
+  assert.deepEqual(await validShared, puzzle);
+  assert.equal(await scorePromise, expectedLevel);
+});
+
+test("synchronous exceptions without a Worker return rejected Promises instead of throwing", async (t) => {
+  setGlobal(t, "Worker", undefined);
+  const client = new LogicWorkerClient();
+
+  let syncThrew = false;
+  let rejectedPromise: Promise<unknown> | null = null;
+  try {
+    rejectedPromise = client.loadShared(null as unknown as string);
+  } catch {
+    syncThrew = true;
+  }
+  assert.equal(syncThrew, false);
+  assert.ok(rejectedPromise);
+  await assert.rejects(rejectedPromise, TypeError);
+
+  await assert.rejects(
+    client.classifyMove(flatRegions, null as unknown as number[][], 0, 0, EXCLUDED),
+    TypeError,
+  );
+  assert.deepEqual(await client.loadShared(code), puzzle);
 });

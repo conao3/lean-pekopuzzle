@@ -4,10 +4,12 @@ import {
   type LogicWorkerRequest,
   type LogicWorkerResponse,
 } from "./logicDispatch.ts";
+import type { LogicWorkerErrorResponse } from "./logicWorker.ts";
 
 interface QueuedTask {
   req: LogicWorkerRequest;
   resolve: (res: LogicWorkerResponse) => void;
+  reject: (err: unknown) => void;
 }
 
 /**
@@ -26,21 +28,35 @@ export class LogicWorkerClient {
   private hintCache = new Map<number, Promise<HumanHint | null>>();
 
   constructor() {
-    if (typeof Worker !== "undefined") {
-      try {
-        this.worker = new Worker(new URL("./logicWorker.ts", import.meta.url), {
-          type: "module",
-        });
-        this.worker.addEventListener("message", (e: MessageEvent<LogicWorkerResponse>) => {
-          this.onResponse(e.data);
-        });
-        this.worker.addEventListener("error", () => {
-          this.worker = null;
-          this.flushSync();
-        });
-      } catch {
+    this.createWorker();
+  }
+
+  private createWorker(): void {
+    if (typeof Worker === "undefined") {
+      this.worker = null;
+      return;
+    }
+    try {
+      const worker = new Worker(new URL("./logicWorker.ts", import.meta.url), {
+        type: "module",
+      });
+      this.worker = worker;
+      const onFailure = () => {
+        if (this.worker !== worker) return;
+        worker.terminate?.();
         this.worker = null;
-      }
+        this.flushSync();
+      };
+      worker.addEventListener(
+        "message",
+        (e: MessageEvent<LogicWorkerResponse | LogicWorkerErrorResponse>) => {
+          if (this.worker === worker) this.onResponse(e.data);
+        },
+      );
+      worker.addEventListener("error", onFailure);
+      worker.addEventListener("messageerror", onFailure);
+    } catch {
+      this.worker = null;
     }
   }
 
@@ -48,10 +64,14 @@ export class LogicWorkerClient {
     req: T,
   ): Promise<Extract<LogicWorkerResponse, { kind: T["kind"] }>>;
   private request(req: LogicWorkerRequest): Promise<LogicWorkerResponse> {
-    if (!this.worker) return Promise.resolve(dispatchLogicRequest(req));
-    return new Promise((resolve) => {
+    if (!this.worker) {
+      return new Promise<LogicWorkerResponse>((resolve) => {
+        resolve(dispatchLogicRequest(req));
+      });
+    }
+    return new Promise<LogicWorkerResponse>((resolve, reject) => {
       const queue = req.kind === "classify" ? this.classifyQueue : this.priorityQueue;
-      queue.push({ req, resolve });
+      queue.push({ req, resolve, reject });
       this.pump();
     });
   }
@@ -63,15 +83,21 @@ export class LogicWorkerClient {
     c: number,
     mark: 1 | 2,
   ): Promise<number> {
+    let prevFlat: number[];
+    try {
+      prevFlat = prevState.flat();
+    } catch (err) {
+      return Promise.reject(err);
+    }
     return this.request({
       id: this.nextId++,
       kind: "classify",
       flatRegions,
-      prevFlat: prevState.flat(),
+      prevFlat,
       r,
       c,
       mark,
-    }).then(res => res.level);
+    }).then((res) => res.level);
   }
 
   explainMove(
@@ -80,9 +106,16 @@ export class LogicWorkerClient {
     solutionCols: number[],
     move: LastPlayerMove,
   ): Promise<MoveExplanation> {
-    const { r, c, mark, prevState } = move;
-    const key = JSON.stringify([regionGrid, flatRegions, solutionCols, r, c, mark, prevState]);
-    if (this.explanationCache?.key === key) return this.explanationCache.result;
+    let key: string;
+    let copiedMove: LastPlayerMove;
+    try {
+      const { r, c, mark, prevState } = move;
+      key = JSON.stringify([regionGrid, flatRegions, solutionCols, r, c, mark, prevState]);
+      if (this.explanationCache?.key === key) return this.explanationCache.result;
+      copiedMove = { r, c, mark, prevState: prevState.map((row) => row.slice()) };
+    } catch (err) {
+      return Promise.reject(err);
+    }
 
     const result = this.request({
       id: this.nextId++,
@@ -90,8 +123,8 @@ export class LogicWorkerClient {
       regionGrid,
       flatRegions,
       solutionCols,
-      move: { r, c, mark, prevState: prevState.map(row => row.slice()) },
-    }).then(res => res.explanation);
+      move: copiedMove,
+    }).then((res) => res.explanation);
     this.explanationCache = { key, result };
     void result.catch(() => {
       if (this.explanationCache?.result === result) this.explanationCache = null;
@@ -112,7 +145,14 @@ export class LogicWorkerClient {
     solutionCols: number[],
     maxLevel = 5,
   ): Promise<HumanHint | null> {
-    const board = JSON.stringify([regionGrid, flatRegions, solutionCols, playerStateGrid]);
+    let board: string;
+    let copiedGrid: number[][];
+    try {
+      board = JSON.stringify([regionGrid, flatRegions, solutionCols, playerStateGrid]);
+      copiedGrid = playerStateGrid.map((row) => row.slice());
+    } catch (err) {
+      return Promise.reject(err);
+    }
     if (board !== this.hintBoard) {
       this.hintCache.clear();
       this.hintBoard = board;
@@ -125,10 +165,10 @@ export class LogicWorkerClient {
       kind: "hint",
       regionGrid,
       flatRegions,
-      playerStateGrid: playerStateGrid.map(row => row.slice()),
+      playerStateGrid: copiedGrid,
       solutionCols,
       maxLevel,
-    }).then(res => res.hint);
+    }).then((res) => res.hint);
     this.hintCache.set(maxLevel, result);
     void result.catch(() => {
       if (this.hintCache.get(maxLevel) === result) this.hintCache.delete(maxLevel);
@@ -137,7 +177,7 @@ export class LogicWorkerClient {
   }
 
   loadShared(code: string): Promise<VerifiedPuzzle | null> {
-    return this.request({ id: this.nextId++, kind: "loadShared", code }).then(res => res.puzzle);
+    return this.request({ id: this.nextId++, kind: "loadShared", code }).then((res) => res.puzzle);
   }
 
   clearPendingClassifications(): void {
@@ -152,14 +192,30 @@ export class LogicWorkerClient {
     const next = this.priorityQueue.shift() ?? this.classifyQueue.shift();
     if (!next) return;
     this.inFlight = next;
-    this.worker.postMessage(next.req);
+    try {
+      this.worker.postMessage(next.req);
+    } catch (err) {
+      this.inFlight = null;
+      next.reject(err);
+      this.pump();
+    }
   }
 
-  private onResponse(res: LogicWorkerResponse): void {
+  private onResponse(res: LogicWorkerResponse | LogicWorkerErrorResponse): void {
     const current = this.inFlight;
-    if (!current || current.req.id !== res.id) return;
+    if (!current || !res || current.req.id !== res.id) return;
     this.inFlight = null;
-    current.resolve(res.kind === current.req.kind ? res : dispatchLogicRequest(current.req));
+    if (res.kind === "error") {
+      current.reject(new Error(res.error));
+    } else if (res.kind === current.req.kind) {
+      current.resolve(res);
+    } else {
+      try {
+        current.resolve(dispatchLogicRequest(current.req));
+      } catch (err) {
+        current.reject(err);
+      }
+    }
     this.pump();
   }
 
@@ -171,7 +227,11 @@ export class LogicWorkerClient {
     }
     tasks.push(...this.priorityQueue.splice(0), ...this.classifyQueue.splice(0));
     for (const task of tasks) {
-      task.resolve(dispatchLogicRequest(task.req));
+      try {
+        task.resolve(dispatchLogicRequest(task.req));
+      } catch (err) {
+        task.reject(err);
+      }
     }
   }
 }

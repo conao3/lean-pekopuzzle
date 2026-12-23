@@ -1,12 +1,18 @@
 import { loadSharedPuzzle, type Difficulty, type VerifiedPuzzle } from "./generator.ts";
+import type { PuzzleWorkerResponse } from "./puzzleWorker.ts";
 
-interface WorkerResponse {
+interface ActiveJob {
   id: number;
   difficulty: Difficulty;
-  puzzle: VerifiedPuzzle;
+}
+
+interface WaiterEntry {
+  deliver: (puzzle: VerifiedPuzzle) => void;
+  fail: (err: unknown) => void;
 }
 
 const ALL_DIFFS: readonly Difficulty[] = ["normal", "peko", "easy", "hard", "pekora"];
+const MAX_ERROR_RESPAWNS = 2;
 
 export const RESERVE: Record<Difficulty, string[]> = {
   peko: [
@@ -68,38 +74,63 @@ export class PuzzlePool {
     hard: [],
     pekora: [],
   };
-  private waiters: Record<Difficulty, ((p: VerifiedPuzzle) => void)[]> = {
+  private waiters: Record<Difficulty, WaiterEntry[]> = {
     peko: [],
     easy: [],
     normal: [],
     hard: [],
     pekora: [],
   };
-  private active: Difficulty | null = null;
+  private active: ActiveJob | null = null;
   private reserveIndex = new Map<Difficulty, number>();
   private nextId = 1;
   private currentPriority: Difficulty = "normal";
+  private errorRespawns = 0;
 
   constructor() {
     this.createWorker();
   }
 
   private createWorker(): void {
+    if (typeof Worker === "undefined") {
+      this.worker = null;
+      return;
+    }
     try {
       const worker = new Worker(new URL("./puzzleWorker.ts", import.meta.url), { type: "module" });
       this.worker = worker;
-      worker.addEventListener("message", (e: MessageEvent<WorkerResponse>) => {
+      const onFailure = () => {
+        if (worker !== this.worker) return;
+        this.handleWorkerFailure(worker);
+      };
+      worker.addEventListener("message", (e: MessageEvent<PuzzleWorkerResponse>) => {
         if (worker === this.worker) this.onWorkerResult(e.data);
       });
-      worker.addEventListener("error", () => {
-        if (worker !== this.worker) return;
-        worker.terminate();
-        this.worker = null;
-        this.active = null;
-        this.flushWaitersSync();
-      });
+      worker.addEventListener("error", onFailure);
+      worker.addEventListener("messageerror", onFailure);
     } catch {
       this.worker = null;
+    }
+  }
+
+  private restartWorker(): void {
+    if (this.worker) {
+      this.worker.terminate?.();
+      this.worker = null;
+    }
+    this.active = null;
+    this.createWorker();
+  }
+
+  private handleWorkerFailure(worker: Worker): void {
+    worker.terminate?.();
+    this.worker = null;
+    this.active = null;
+    this.flushWaitersSync();
+    if (this.errorRespawns < MAX_ERROR_RESPAWNS) {
+      this.errorRespawns++;
+      this.createWorker();
+      this.scheduleNext();
     }
   }
 
@@ -124,25 +155,37 @@ export class PuzzlePool {
       return cached;
     }
 
-    if (this.worker && this.active && this.active !== diff && !this.waiters[this.active].length) {
-      this.worker.terminate();
-      this.active = null;
-      this.createWorker();
+    if (this.worker && this.active && this.active.difficulty !== diff) {
+      this.restartWorker();
     }
     if (!this.worker) return this.reserve(diff);
 
-    return new Promise<VerifiedPuzzle>((resolve) => {
-      const deliver = (puzzle: VerifiedPuzzle) => {
-        clearTimeout(timer);
-        resolve(puzzle);
+    return new Promise<VerifiedPuzzle>((resolve, reject) => {
+      const entry: WaiterEntry = {
+        deliver: (puzzle: VerifiedPuzzle) => {
+          clearTimeout(timer);
+          resolve(puzzle);
+        },
+        fail: (err: unknown) => {
+          clearTimeout(timer);
+          reject(err);
+        },
       };
       const timer = setTimeout(() => {
-        const index = this.waiters[diff].indexOf(deliver);
+        const index = this.waiters[diff].indexOf(entry);
         if (index < 0) return;
         this.waiters[diff].splice(index, 1);
-        resolve(this.reserve(diff));
+        if (this.waiters[diff].length === 0 && this.active?.difficulty === diff && this.worker) {
+          this.restartWorker();
+          this.scheduleNext();
+        }
+        try {
+          resolve(this.reserve(diff));
+        } catch (err) {
+          reject(err);
+        }
       }, MAX_WAIT_MS[diff]);
-      this.waiters[diff].push(deliver);
+      this.waiters[diff].push(entry);
       this.scheduleNext();
     });
   }
@@ -152,11 +195,18 @@ export class PuzzlePool {
     this.scheduleNext();
   }
 
-  private onWorkerResult(res: WorkerResponse): void {
+  private onWorkerResult(res: PuzzleWorkerResponse): void {
+    if (!res || !this.active || this.active.id !== res.id) return;
+    if ("error" in res) {
+      if (this.worker) this.handleWorkerFailure(this.worker);
+      return;
+    }
+    if (res.difficulty !== this.active.difficulty) return;
     this.active = null;
+    this.errorRespawns = 0;
     const waiter = this.waiters[res.difficulty].shift();
     if (waiter) {
-      waiter(res.puzzle);
+      waiter.deliver(res.puzzle);
     } else {
       this.cache[res.difficulty].push(res.puzzle);
     }
@@ -166,8 +216,12 @@ export class PuzzlePool {
   private flushWaitersSync(): void {
     for (const diff of ALL_DIFFS) {
       while (this.waiters[diff].length > 0) {
-        const w = this.waiters[diff].shift()!;
-        w(this.reserve(diff));
+        const waiter = this.waiters[diff].shift()!;
+        try {
+          waiter.deliver(this.reserve(diff));
+        } catch (err) {
+          waiter.fail(err);
+        }
       }
     }
   }
@@ -197,7 +251,12 @@ export class PuzzlePool {
     if (!this.worker || this.active) return;
     const nextDiff = this.pickNextDifficulty();
     if (!nextDiff) return;
-    this.active = nextDiff;
-    this.worker.postMessage({ id: this.nextId++, difficulty: nextDiff });
+    const id = this.nextId++;
+    this.active = { id, difficulty: nextDiff };
+    try {
+      this.worker.postMessage({ id, difficulty: nextDiff });
+    } catch {
+      this.handleWorkerFailure(this.worker);
+    }
   }
 }
