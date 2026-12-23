@@ -5,6 +5,8 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     flake-parts.url = "github:hercules-ci/flake-parts";
     treefmt-nix.url = "github:numtide/treefmt-nix";
+    leanfran.url = "github:conao3/lean-leanfran/v0.23.0";
+    leanfran.inputs.nixpkgs.follows = "nixpkgs";
     leankeel.url = "github:conao3/rust-leankeel";
     leankeel.inputs.nixpkgs.follows = "nixpkgs";
   };
@@ -29,6 +31,7 @@
               nodejs_24
               git
               gnumake
+              inputs.leanfran.packages.${system}.default
               inputs.leankeel.packages.${system}.default
             ];
           };

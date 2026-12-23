@@ -23,7 +23,7 @@
 
 # pekopuzzle
 
-The [9x9 web puzzle](https://pekopuzzle.conao3.com) runs a Lean 4 deduction engine compiled to TypeScript by [leanfran](https://github.com/conao3/lean-leanfran). The proofs use Lean's standard library without Mathlib.
+The [9x9 web puzzle](https://pekopuzzle.conao3.com) runs a Lean 4 deduction engine compiled to TypeScript by [leanfran](https://github.com/conao3/lean-leanfran). The proofs use Lean's standard library without Mathlib. Technical write-ups are available in [English](https://s.conao3.com/blog/2026/968559) and [Japanese](https://s.conao3.com/blog/2026/2ce74f).
 
 ## Problem
 
@@ -31,27 +31,37 @@ Place one piece in every row, column and colored region. Pieces cannot touch, ev
 
 ## Quick Start
 
-Run `make check` to build Lean with warnings as errors, check the library, CLI and audit with leankeel, audit axioms against `audit.expected`, build the web app, run all Node tests and compare the browser solver with native Lean on 25 generated puzzles.
+Requires [Nix](https://nixos.org/) with flakes enabled (`flake.nix` provides Lean 4.35.0, `leanfran` 0.23.0, `leankeel`, and Node.js 24).
+
+Run `make check` to verify the Lean toolchain version, build Lean with warnings as errors, check `web/src/_lean/Pekopuzzle/Api.ts` freshness with `leanfran generate`, check the library, CLI and audit with `leankeel`, audit axioms against `audit.expected`, typecheck and build the web app, run all Node tests, and compare the browser solver with native Lean across 15 fixed reserve puzzles, 25 generated puzzles, and negative cases.
 
 ```bash
 nix develop -c npm --prefix web ci --no-audit --no-fund
 nix develop -c make check
 ```
 
-Run the web demo locally:
+Run the web demo locally in development mode:
 
 ```bash
-cd web && npm install && npm run dev
+nix develop -c npm --prefix web ci --no-audit --no-fund && nix develop -c npm --prefix web run dev
+```
+
+Common maintenance targets:
+
+```bash
+nix develop -c make generate # Regenerate web/src/_lean/Pekopuzzle/Api.ts after Lean edits
+nix develop -c make audit    # Refresh audit.expected from Audit.lean
+nix develop -c make serve    # Preview the built production bundle on http://127.0.0.1:8765
 ```
 
 ### Native Verification CLI (`VerifyCli.lean`)
 
 `VerifyCli.lean` builds the native Lean executable `.lake/build/bin/pekopuzzle-verify`, which `web/verify.ts` uses to differential-test the `leanfran`-generated TypeScript solver against Lean's native C backend.
 
-Build the binary and pass one puzzle per line on stdin as `<size> <maxLevel> <n*n space-separated region IDs (row-major, 0..n-1)>`:
+Build the binary and pass one puzzle per line on stdin as `<size> <maxLevel> <n*n space-separated region IDs (row-major, 0..n-1)>` (pass `--help` for usage; invalid tokens or out-of-range region IDs emit an error JSON object and exit with status `1`):
 
 ```bash
-lake build pekopuzzle-verify
+nix develop -c lake build pekopuzzle-verify
 printf '4 2 2 0 1 1 2 3 1 1 2 3 3 3 2 3 3 3\n' | .lake/build/bin/pekopuzzle-verify
 ```
 
@@ -65,9 +75,9 @@ Each line outputs a JSON object containing `solved`, `maxLevelUsed`, `steps`, `s
 
 The generator grows connected regions around a solution. It searches for alternative solutions to guide local repairs. For the two hardest tiers, Lean screens candidate boards using conflict masks and the Hall rule finders.
 
-Both generated boards and shared links must pass `solveFlat`. Lean checks each deduction and validates the final solution. The theorem `solveFlat_unique` guarantees uniqueness for every accepted board. The highest deduction level in the solver trace determines the difficulty.
+Both generated boards and shared links must pass `solveFlat`, which requires `0 < n` and `n * n` region IDs all strictly below `n`. Lean checks each deduction and validates the final solution. Under `0 < n`, the theorem `solveFlat_unique` guarantees uniqueness on `boardOfFlat n hpos flatRegions` for every accepted board (where all region IDs are verified in bounds without clamping). The highest deduction level in the solver trace determines the difficulty.
 
-The automated comparison runs five puzzles per tier. It checks solved status, solution coordinates, maximum level and each exported deduction in order against the native executable. It also checks each generated board with an independent solution search.
+The automated comparison in `web/verify.ts` checks all 15 fixed reserve puzzles, five freshly generated puzzles per tier (25 generated boards), and 5 negative cases (unsolvable, multi-solution, level-capped, and out-of-range region IDs). It verifies solved status, solution coordinates, maximum level and each exported deduction in order against the native executable. It also checks each positive board with an independent brute-force solution counter (`findUpToTwoSolutions`).
 
 ## Web Demo
 
@@ -102,7 +112,7 @@ Live at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com/?lang=en) (support
 
 The six rules in `leankeel.toml` reject proof holes, custom and nonstandard axioms, unsafe declarations, external declarations and `implementedBy` overrides.
 
-The deduction and uniqueness theorems apply to arbitrary board sizes and region partitions. A separate 4x4 counterexample demonstrates why a cell must be distinct from its neighbors. `Audit.lean` verifies that all 15 audited theorems depend only on standard Lean axioms (`[propext, Classical.choice, Quot.sound]`), with neither `sorryAx` nor `Lean.ofReduceBool`.
+The deduction and uniqueness theorems apply to arbitrary board sizes and region partitions. A separate 4x4 counterexample demonstrates why a cell must be distinct from its neighbors. `Audit.lean` verifies that all 15 audited theorems depend only on subsets of the standard Lean axioms `[propext, Classical.choice, Quot.sound]` (six theorems use only `[propext, Quot.sound]`), with neither `sorryAx` nor `Lean.ofReduceBool`.
 
 | Theorem | File | Statement |
 |---|---|---|
@@ -114,7 +124,7 @@ The deduction and uniqueness theorems apply to arbitrary board sizes and region 
 | `buggy_common_neighbor_unsound` | `Pekopuzzle/Soundness.lean` | Constructive 4x4 counterexample proving that omitting `q ≠ p` (`isAdjacentBuggy`) in Level 3 destroys soundness. |
 | `checkActionB_sound` | `Pekopuzzle/Solver.lean` | Passing the executable Boolean checker `checkActionB` implies the propositional `Step` relation. |
 | `solveBoard_unique` | `Pekopuzzle/Solver.lean` | If the `Array CellMark` solver `solveBoard` returns `some cand`, then `HasUniqueSolution b cand` holds. |
-| `solveFlat_unique` | `Pekopuzzle/Api.lean` | If the `leanfran`-exported `solveFlat` returns `solved = true`, the board has a unique solution. |
+| `solveFlat_unique` | `Pekopuzzle/Api.lean` | For `0 < n`, if the `leanfran`-exported `solveFlat n maxLevel flatRegions` returns `solved = true` (which requires `n * n` region IDs all strictly below `n`), then `boardOfFlat n hpos flatRegions` has a unique valid solution. |
 | `findHintAction_sound` | `Pekopuzzle/Api.lean` | Every hint returned by `findHintAction` is a valid single-step deduction from the current visible board state. |
 | `findHintBatch_sound` | `Pekopuzzle/Api.lean` | Every target cell in a batched hint returned by `findHintBatch` is justified by a sound single-step deduction on the visible board state. |
 | `explainExclude_sound` | `Pekopuzzle/Api.lean` | Every deduction action returned by `explainExclude` to justify a player's `×` mark is a provably sound `Step` excluding that cell. |
@@ -124,9 +134,11 @@ The deduction and uniqueness theorems apply to arbitrary board sizes and region 
 
 ### Trusted Computing Base
 
-- **Lean 4 kernel and standard axioms**: `[propext, Classical.choice, Quot.sound]` (pinned in `audit.expected`).
-- **`leanfran` transpiler and runtime (`leanfran@0.17.0`)**: Trusted for IR-to-TypeScript translation, cross-checked across 25 puzzles (5 per difficulty) against the native Lean binary (`pekopuzzle-verify`) in `web/verify.ts`.
-- **Board generation heuristics**: Region growth, local repair and candidate screening only propose boards. The Lean-generated `Pekopuzzle.solveFlat` enforces uniqueness and deduction-only solvability.
+- **Lean 4 kernel and standard axioms**: Subsets of `[propext, Classical.choice, Quot.sound]` (pinned in `audit.expected`).
+- **Lean native C backend and `VerifyCli.lean`**: Compiles `pekopuzzle-verify`, trusted as the reference executable in differential testing (`web/verify.ts`).
+- **`leanfran` transpiler and runtime (`leanfran@0.23.0`, declared in `flake.nix` and `web/package.json`)**: Trusted for IR-to-TypeScript translation and runtime execution, verified for freshness by `make check-generate` and cross-checked across 40 positive puzzles (15 reserve + 25 generated) and 5 negative cases against `pekopuzzle-verify` in `web/verify.ts`.
+- **`leankeel` static source verifier**: Trusted to enforce the six deny rules in `leankeel.toml` across `Pekopuzzle.lean`, `Pekopuzzle/`, `VerifyCli.lean`, and `Audit.lean`.
+- **Handwritten TypeScript glue and browser JavaScript engine**: `web/src/generator.ts` (`verifyPuzzle`), `web/src/shareCode.ts`, worker coordination, and UI interpretation of `solved`, executed by the host JavaScript engine. Region growth, local repair and `findUpToTwoSolutions` only propose or cross-check candidates; Lean's `Pekopuzzle.solveFlat` enforces uniqueness and deduction-only solvability.
 
 ## Repository Structure
 

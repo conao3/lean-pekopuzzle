@@ -2,10 +2,26 @@ LEANFRAN ?= leanfran
 
 .PHONY: check
 check:
+	@expected=$$(sed 's#^.*:v\{0,1\}##; s/[[:space:]]//g' lean-toolchain); \
+	actual=$$(lean --version | sed -n 's/^Lean (version \([^, )]*\).*/\1/p' | head -n 1); \
+	test -n "$$expected" && test "$$actual" = "$$expected" || { \
+		echo "Lean version mismatch: lean-toolchain expects $$expected, got $$actual" >&2; \
+		exit 1; \
+	}
 	lake build --wfail
+	$(MAKE) check-generate
 	leankeel --output text source check-source --config leankeel.toml --paths Pekopuzzle.lean Pekopuzzle VerifyCli.lean Audit.lean
 	lake env lean Audit.lean | diff -u audit.expected -
-	cd web && npm run build && node --test *.test.ts && node verify.ts
+	npm --prefix web run build
+	node --test --test-concurrency=2 web/*.test.ts
+	node web/verify.ts
+
+.PHONY: check-generate
+check-generate:
+	lake build --wfail
+	$(LEANFRAN) generate
+	git diff --exit-code -- web/src/_lean
+	test -z "$$(git status --porcelain -- web/src/_lean)"
 
 .PHONY: generate
 generate:
@@ -19,8 +35,8 @@ audit:
 
 .PHONY: serve
 serve:
-	cd web && npm run preview
+	npm --prefix web run preview
 
 .PHONY: deploy
-deploy:
-	cd web && npm run build && cf deploy --profile personal dist
+deploy: check
+	npm --prefix web run build && cd web && cf --profile personal deploy dist
