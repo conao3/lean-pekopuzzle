@@ -1,8 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Pekopuzzle } from "./src/_lean/Pekopuzzle/Api.ts";
-import { EXCLUDED, PLACED, SIZE, UNKNOWN, awardFromLevel, findHumanHint, loadSharedPuzzle } from "./src/generator.ts";
+import {
+  CUD_REGIONS,
+  EXCLUDED,
+  PASTEL_REGIONS,
+  PLACED,
+  SIZE,
+  UNKNOWN,
+  awardFromLevel,
+  explainPlayerMove,
+  findHumanHint,
+  getActiveColorTheme,
+  loadSharedPuzzle,
+} from "./src/generator.ts";
 import type { LastPlayerMove } from "./src/generator.ts";
+import { describeAction, describeHint, describeMoveExplanation } from "./src/hints.ts";
+import { UI_STRINGS } from "./src/i18n.ts";
 import { LogicWorkerClient } from "./src/logicClient.ts";
 import type { LogicWorkerRequest } from "./src/logicWorker.ts";
 
@@ -281,4 +295,67 @@ test("unproven placements receive no deduction points", () => {
   const level = Number(Pekopuzzle.classifyMoveFlat(4, regions, marks, 0, 1, PLACED));
   assert.equal(level, 0);
   assert.equal(awardFromLevel(level, PLACED).points, 0);
+});
+
+test("hint formatters accept an explicit colorTheme without mutating global theme state", () => {
+  assert.equal(getActiveColorTheme(), "pastel");
+  assert.deepEqual(
+    PASTEL_REGIONS.map(r => r.name),
+    [...UI_STRINGS.en.regionNames.pastel],
+  );
+  assert.deepEqual(
+    CUD_REGIONS.map(r => r.name),
+    [...UI_STRINGS.en.regionNames.cud],
+  );
+
+  // Region 8 is "Pink" / "ピンク" in pastel, and "Ivory" / "クリーム" in CUD.
+  const forcedAction = {
+    level: 1n,
+    rule: 0n,
+    targetRow: 0n,
+    targetCol: 0n,
+    fromRow: 0n,
+    fromCol: 0n,
+    groups1: [{ kind: 2n, idx: 8n, idx2: 0n }],
+    groups2: [],
+  };
+  const forcedHint = {
+    kind: "deduction" as const,
+    action: forcedAction,
+    targets: [[0, 0]] as [[number, number]],
+    premiseCells: [],
+    scopeCells: [],
+  };
+
+  assert.match(describeHint(forcedHint, regionGrid, "en", "pastel").message, /Pink region/);
+  assert.match(describeHint(forcedHint, regionGrid, "en", "cud").message, /Ivory region/);
+  assert.match(describeHint(forcedHint, regionGrid, "ja", "pastel").message, /ピンクエリア/);
+  assert.match(describeHint(forcedHint, regionGrid, "ja", "cud").message, /クリームエリア/);
+  assert.equal(getActiveColorTheme(), "pastel");
+
+  // Same-region conflict (rule 1) at a cell belonging to region 3 ("Lime"/"黄緑" vs "Green"/"緑").
+  const grid3 = Array.from({ length: SIZE }, () => Array<number>(SIZE).fill(3));
+  const conflictAction = {
+    level: 1n,
+    rule: 1n,
+    targetRow: 0n,
+    targetCol: 4n,
+    fromRow: 4n,
+    fromCol: 0n,
+    groups1: [],
+    groups2: [],
+  };
+  assert.match(describeAction(conflictAction, grid3, undefined, "en", 1, "pastel").message, /Lime region/);
+  assert.match(describeAction(conflictAction, grid3, undefined, "en", 1, "cud").message, /Green region/);
+  assert.match(describeAction(conflictAction, grid3, undefined, "ja", 1, "pastel").message, /黄緑エリア/);
+  assert.match(describeAction(conflictAction, grid3, undefined, "ja", 1, "cud").message, /緑エリア/);
+
+  // Move explanation uses the passed colorTheme for both direct and chain descriptions.
+  const prevState = regionGrid.map(row => row.map((): number => UNKNOWN));
+  const move: LastPlayerMove = { r: 0, c: solutionCols[0], mark: PLACED, prevState };
+  const exp = explainPlayerMove(regionGrid, flatRegions, solutionCols, move);
+  const pastelExp = describeMoveExplanation(exp, regionGrid, "en", "pastel");
+  const cudExp = describeMoveExplanation(exp, regionGrid, "en", "cud");
+  assert.notDeepEqual(pastelExp.steps, cudExp.steps);
+  assert.equal(getActiveColorTheme(), "pastel");
 });

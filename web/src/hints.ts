@@ -1,7 +1,12 @@
 // Player-facing hint formatting built on the Lean-verified deduction engine (see generator.ts).
 // All localized templates live in i18n.ts.
 
-import { getActiveColorTheme, type HumanHint, type MoveExplanation } from "./generator.ts";
+import {
+  getActiveColorTheme,
+  type ColorTheme,
+  type HumanHint,
+  type MoveExplanation,
+} from "./generator.ts";
 import {
   formatCoordForLang,
   formatColLabel,
@@ -22,11 +27,20 @@ export interface HintView {
   legend: string;
 }
 
-function localizedRegionName(idx: number, lang: Lang): string | undefined {
-  return UI_STRINGS[lang].regionNames[getActiveColorTheme()][idx];
+function localizedRegionName(
+  idx: number,
+  lang: Lang,
+  colorTheme: ColorTheme,
+): string | undefined {
+  return UI_STRINGS[lang].regionNames[colorTheme][idx];
 }
 
-function groupLabel(g: Pekopuzzle_ApiGroup, n: number, lang: Lang): string {
+function groupLabel(
+  g: Pekopuzzle_ApiGroup,
+  n: number,
+  lang: Lang,
+  colorTheme: ColorTheme,
+): string {
   const kind = Number(g.kind);
   const idx = Number(g.idx);
   if (kind === 0) return formatRowLabel(idx, lang);
@@ -37,7 +51,7 @@ function groupLabel(g: Pekopuzzle_ApiGroup, n: number, lang: Lang): string {
     const br = formatCoordForLang(Math.min(n - 1, idx + 1), Math.min(n - 1, idx2 + 1), n, lang);
     return UI_STRINGS[lang].hints.box2Group(tl, br);
   }
-  return UI_STRINGS[lang].hints.regionGroup(localizedRegionName(idx, lang), idx);
+  return UI_STRINGS[lang].hints.regionGroup(localizedRegionName(idx, lang, colorTheme), idx);
 }
 
 function relationKind(fr: number, fc: number, r: number, c: number): RelationKind {
@@ -63,6 +77,7 @@ export function describeMoveExplanation(
   exp: MoveExplanation,
   regionGrid: number[][],
   lang: Lang = "en",
+  colorTheme: ColorTheme = getActiveColorTheme(),
 ): MoveExplanationView {
   const n = regionGrid.length;
   const coord = formatCoordForLang(exp.move.r, exp.move.c, n, lang);
@@ -92,7 +107,7 @@ export function describeMoveExplanation(
 
   if (exp.kind === "direct" && exp.steps.length === 1) {
     const step = exp.steps[0];
-    const stepView = describeAction(step.action, regionGrid, coord, lang, 1);
+    const stepView = describeAction(step.action, regionGrid, coord, lang, 1, colorTheme);
     const isPlace = Number(step.action.rule) === 0;
     return {
       tag: ex.directTag(stepView.tag),
@@ -106,7 +121,7 @@ export function describeMoveExplanation(
   }
 
   const renderedSteps = exp.steps.map((s) => {
-    const stepView = describeAction(s.action, regionGrid, undefined, lang, 1);
+    const stepView = describeAction(s.action, regionGrid, undefined, lang, 1, colorTheme);
     return { level: stepView.level ?? 1, message: stepView.message };
   });
   return {
@@ -120,7 +135,12 @@ export function describeMoveExplanation(
   };
 }
 
-export function describeHint(hint: HumanHint, regionGrid: number[][], lang: Lang = "en"): HintView {
+export function describeHint(
+  hint: HumanHint,
+  regionGrid: number[][],
+  lang: Lang = "en",
+  colorTheme: ColorTheme = getActiveColorTheme(),
+): HintView {
   const [r, c] = hint.targets[0];
   const count = hint.targets.length;
   const coord = formatCoordForLang(r, c, regionGrid.length, lang);
@@ -131,7 +151,7 @@ export function describeHint(hint: HumanHint, regionGrid: number[][], lang: Lang
     return { level: null, legend: "", ...h.mistake(here) };
   }
 
-  return describeAction(hint.action, regionGrid, here, lang, count);
+  return describeAction(hint.action, regionGrid, here, lang, count, colorTheme);
 }
 
 /** Friendly wording for one deduction step (single or batched targets). */
@@ -141,12 +161,13 @@ export function describeAction(
   here?: string,
   lang: Lang = "en",
   targetCount = 1,
+  colorTheme: ColorTheme = getActiveColorTheme(),
 ): HintView {
   const n = regionGrid.length;
   const r = Number(act.targetRow);
   const c = Number(act.targetCol);
   const targetLabel = here ?? formatCoordForLang(r, c, n, lang);
-  const groupName = (g: Pekopuzzle_ApiGroup) => groupLabel(g, n, lang);
+  const groupName = (g: Pekopuzzle_ApiGroup) => groupLabel(g, n, lang, colorTheme);
   const rule = Number(act.rule);
   const level = Number(act.level);
   const g1 = act.groups1[0];
@@ -165,7 +186,10 @@ export function describeAction(
     const fr = Number(act.fromRow);
     const fc = Number(act.fromCol);
     const fromCoord = formatCoordForLang(fr, fc, n, lang);
-    const rel = h.relation(relationKind(fr, fc, r, c), localizedRegionName(regionGrid[r][c], lang));
+    const rel = h.relation(
+      relationKind(fr, fc, r, c),
+      localizedRegionName(regionGrid[r][c], lang, colorTheme),
+    );
     return {
       level,
       legend: h.legendExclude,

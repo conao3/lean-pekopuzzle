@@ -2036,6 +2036,7 @@ function updateDifficultyTabs(): void {
     const isActive = btn.dataset.diff === currentDifficulty;
     btn.classList.toggle("active", isActive);
     btn.setAttribute("aria-selected", String(isActive));
+    btn.tabIndex = isActive ? 0 : -1;
   });
 }
 
@@ -2067,7 +2068,7 @@ function openProofModal(): void {
   listEl.innerHTML = "";
   for (const act of puzzle.trace) {
     const li = document.createElement("li");
-    const view = describeAction(act, puzzle.regionGrid, undefined, currentLang);
+    const view = describeAction(act, puzzle.regionGrid, undefined, currentLang, 1, colorTheme);
     const lv = document.createElement("span");
     lv.className = `proof-level lv${view.level ?? 1}`;
     lv.textContent = `Lv${view.level}`;
@@ -2184,8 +2185,9 @@ function rebuildBoardDom(p: VerifiedPuzzle): void {
 function render(): void {
   if (!puzzle) return;
   const hintPanel = helpPanel?.kind === "hint" ? helpPanel : null;
+  const explainPanel = helpPanel?.kind === "explain" ? helpPanel : null;
   const activeHint = hintPanel?.hint;
-  const activeExplanation = helpPanel?.kind === "explain" ? helpPanel.explanation : null;
+  const activeExplanation = explainPanel?.explanation ?? null;
   const hintPremiseSet = new Set<string>();
   const hintScopeSet = new Set<string>();
   const hintTargetSet = new Set<string>();
@@ -2254,7 +2256,7 @@ function render(): void {
   const endedOrLoading = isLoadingPuzzle || gameOver || isCleared;
   hintBtnEl.disabled = endedOrLoading;
   hintBtnEl.setAttribute("aria-expanded", String(Boolean(hintPanel)));
-  explainLastBtnEl.setAttribute("aria-expanded", String(Boolean(activeExplanation)));
+  explainLastBtnEl.setAttribute("aria-expanded", String(helpPanel?.kind === "explain"));
   undoBtnEl.disabled = !moveHistory.canUndo || endedOrLoading;
   redoBtnEl.disabled = !moveHistory.canRedo || endedOrLoading;
   explainLastBtnEl.disabled = !lastMove || endedOrLoading;
@@ -2338,7 +2340,7 @@ function render(): void {
   }
 
   if (hintPanel) {
-    const view = activeHint ? describeHint(activeHint, puzzle.regionGrid, currentLang) : {
+    const view = activeHint ? describeHint(activeHint, puzzle.regionGrid, currentLang, colorTheme) : {
       message: hintPanel.pending ? s.hintSearching : s.hintUnavailable(hintLimit),
       tag: s.hintBtn,
       level: null,
@@ -2360,8 +2362,18 @@ function render(): void {
     hintApplyBtnEl.hidden = !activeHint;
     hintApplyBtnEl.textContent = view.applyLabel;
     hintCardEl.classList.add("open");
-  } else if (activeExplanation) {
-    const view = describeMoveExplanation(activeExplanation, puzzle.regionGrid, currentLang);
+  } else if (explainPanel) {
+    const view = activeExplanation
+      ? describeMoveExplanation(activeExplanation, puzzle.regionGrid, currentLang, colorTheme)
+      : {
+          tag: s.explainLastBtn,
+          level: null,
+          legend: "",
+          message: s.explainSearching,
+          steps: [],
+          canRemoveMistake: false,
+          removeLabel: "",
+        };
     hintCardEl.classList.add("explain-mode");
     hintTextEl.textContent = view.message;
     hintPillEl.className = view.level !== null ? `hint-pill lv${view.level}` : "hint-pill";
@@ -2449,10 +2461,12 @@ function render(): void {
     const actions = document.createElement("span");
     actions.className = "banner-actions";
     const retryBtn = document.createElement("button");
+    retryBtn.type = "button";
     retryBtn.className = "banner-sub-btn";
     retryBtn.textContent = s.retryBtn;
     retryBtn.onclick = () => retryCurrentPuzzle();
     const btn = document.createElement("button");
+    btn.type = "button";
     btn.className = "next-stage-btn";
     btn.textContent = s.newPuzzleBtn;
     btn.onclick = () => startNewPuzzle(currentDifficulty);
@@ -2656,12 +2670,27 @@ document.getElementById("hintApplyBtn")!.onclick = () => applyActiveHint();
 document.getElementById("hintCloseBtn")!.onclick = closeHelp;
 document.getElementById("newPuzzleBtn")!.onclick = () => requestNewPuzzleWithConfirm(currentDifficulty);
 
-document.querySelectorAll<HTMLButtonElement>(".diff-tab").forEach((btn) => {
+const diffTabEls = Array.from(document.querySelectorAll<HTMLButtonElement>(".diff-tab"));
+diffTabEls.forEach((btn, idx) => {
   btn.onclick = () => {
     const nextDiff = (btn.dataset.diff as Difficulty) || "normal";
     if (nextDiff === currentDifficulty) return;
     requestNewPuzzleWithConfirm(nextDiff);
   };
+  btn.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    let nextIdx = idx;
+    if (e.key === "ArrowRight") nextIdx = (idx + 1) % diffTabEls.length;
+    else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + diffTabEls.length) % diffTabEls.length;
+    else if (e.key === "Home") nextIdx = 0;
+    else if (e.key === "End") nextIdx = diffTabEls.length - 1;
+    else return;
+    e.preventDefault();
+    diffTabEls.forEach((tab, i) => {
+      tab.tabIndex = i === nextIdx ? 0 : -1;
+    });
+    diffTabEls[nextIdx]?.focus();
+  });
 });
 
 const tutorialModal = document.getElementById("tutorialModal") as HTMLDivElement;

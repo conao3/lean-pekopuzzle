@@ -54,6 +54,27 @@ button {
   font-family: inherit;
 }
 
+.circle-icon-btn:focus-visible,
+.score-pill:focus-visible,
+.diff-tab:focus-visible,
+.clear-action-btn:focus-visible,
+.tool-btn:focus-visible,
+.hint-mini-btn:focus-visible,
+.hint-chain-btn:focus-visible,
+.hint-limit select:focus-visible,
+.next-stage-btn:focus-visible,
+.banner-sub-btn:focus-visible,
+.footer-link:focus-visible,
+.modal-btn:focus-visible,
+.stats-lv-chip:focus-visible,
+.hall-proof-link:focus-visible,
+.about-link-btn:focus-visible,
+.about-author-link:focus-visible,
+.about-text a:focus-visible {
+  outline: 2px solid var(--accent-blue-deep);
+  outline-offset: 2px;
+}
+
 .app-shell {
   width: 100%;
   max-width: 460px;

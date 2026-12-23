@@ -147,6 +147,7 @@ export interface UiStrings {
   hintUnavailable: (maxLevel: number) => string;
   explainLastBtn: string;
   explainLastTitle: string;
+  explainSearching: string;
   newPuzzleBtn: string;
   hintCloseBtn: string;
   statusPlaying: string;
@@ -295,6 +296,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       : "今の盤面で使えるヒントはありません。",
     explainLastBtn: "直前の根拠",
     explainLastTitle: "直前に開けた1手の論理根拠を逆推論 (E)",
+    explainSearching: "根拠を探しています…",
     newPuzzleBtn: "新しい問題",
     hintCloseBtn: "閉じる",
     statusPlaying: "タップで ×、ダブルタップでぺこら",
@@ -609,6 +611,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       : "No hint is available on this board right now.",
     explainLastBtn: "Explain Last",
     explainLastTitle: "Reverse-infer why your last move works (E)",
+    explainSearching: "Analyzing your last move...",
     newPuzzleBtn: "New Puzzle",
     hintCloseBtn: "Close",
     statusPlaying: "Tap for ×, double-tap for Pekora",
@@ -804,7 +807,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       highlightedCell: (coord) => `the highlighted cell (${coord})`,
       highlightedCells: (count) => `the ${count} cells marked in red`,
       regionGroup: (name, idx) => (name ? `the ${name} region` : `region ${idx + 1}`),
-      box2Group: (tl, br) => `the 2×2 box (${tl}–${br})`,
+      box2Group: (tl, br) => `the 2×2 box (${tl}-${br})`,
       joinList: joinListEn,
       legendExclude: "Blue: premise / Red ×: eliminate",
       legendPlace: "Orange: forced spot",
@@ -884,7 +887,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
       }),
       undetermined: (coord, mark) => ({
         tag: "Why: Not Deducible Yet",
-        message: `Your last ${mark} at ${coord} could not yet be deduced by Lv1–Lv5 logic from the marks visible at that moment. Fill in another clue first to uncover the chain.`,
+        message: `Your last ${mark} at ${coord} could not yet be deduced by Lv1 through Lv5 logic from the marks visible at that moment. Fill in another clue first to uncover the chain.`,
       }),
     },
   },

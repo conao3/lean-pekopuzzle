@@ -76,10 +76,10 @@
   <div class="app-shell">
     <header class="header-bar">
       <div class="header-actions">
-        <button id="retryBtn" class="circle-icon-btn" title="Restart puzzle" aria-label="Restart puzzle">
+        <button id="retryBtn" class="circle-icon-btn" type="button" title="Restart puzzle" aria-label="Restart puzzle">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5" /><path d="M19.6 3.8v4.6H15" /></svg>
         </button>
-        <button id="undoBtn" class="circle-icon-btn" title="Undo (Z)" aria-label="Undo (Z)" disabled>
+        <button id="undoBtn" class="circle-icon-btn" type="button" title="Undo (Z)" aria-label="Undo (Z)" disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4 5 4 9.4l4.4 4.4" /><path d="M4.4 9.4h9.8a5.3 5.3 0 0 1 0 10.6h-3" /></svg>
         </button>
         <button id="redoBtn" class="circle-icon-btn" type="button" title="Redo (Y or Shift+Z)" aria-label="Redo (Y or Shift+Z)" disabled>
@@ -88,10 +88,10 @@
       </div>
       <h1 id="headerTitle" class="header-title">Find Pekora</h1>
       <div class="header-actions">
-        <button id="helpBtn" class="circle-icon-btn" title="How to play" aria-label="How to play">
+        <button id="helpBtn" class="circle-icon-btn" type="button" title="How to play" aria-label="How to play">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 9a3.5 3.5 0 1 1 5.2 3c-1 .6-1.8 1.3-1.8 2.5" /><path d="M12 18.300v.2" /></svg>
         </button>
-        <button id="menuBtn" class="circle-icon-btn" title="Menu" aria-label="Menu">
+        <button id="menuBtn" class="circle-icon-btn" type="button" title="Menu" aria-label="Menu">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7.500h14M5 12h14M5 16.500h14" /></svg>
         </button>
       </div>
@@ -115,11 +115,11 @@
     <div id="saveWarning" role="alert" hidden></div>
 
     <div class="difficulty-tabs" role="tablist" aria-label="Difficulty">
-      <button class="diff-tab diff-peko" data-diff="peko" role="tab" aria-selected="false">Peko</button>
-      <button class="diff-tab" data-diff="easy" role="tab" aria-selected="false">Easy</button>
-      <button class="diff-tab active" data-diff="normal" role="tab" aria-selected="true">Normal</button>
-      <button class="diff-tab" data-diff="hard" role="tab" aria-selected="false">Hard</button>
-      <button class="diff-tab diff-pekora" data-diff="pekora" role="tab" aria-selected="false">Pekora</button>
+      <button class="diff-tab diff-peko" type="button" data-diff="peko" role="tab" aria-selected="false" tabindex="-1">Peko</button>
+      <button class="diff-tab" type="button" data-diff="easy" role="tab" aria-selected="false" tabindex="-1">Easy</button>
+      <button class="diff-tab active" type="button" data-diff="normal" role="tab" aria-selected="true" tabindex="0">Normal</button>
+      <button class="diff-tab" type="button" data-diff="hard" role="tab" aria-selected="false" tabindex="-1">Hard</button>
+      <button class="diff-tab diff-pekora" type="button" data-diff="pekora" role="tab" aria-selected="false" tabindex="-1">Pekora</button>
     </div>
 
     <main class="board-card">
@@ -191,15 +191,15 @@
     </section>
 
     <div class="action-toolbar">
-      <button id="hintBtn" class="tool-btn hint-btn">
+      <button id="hintBtn" class="tool-btn hint-btn" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.200a6 6 0 0 0-3.6 10.800c.6.5 1 1.2 1 2v.4h5.200V16c0-.8.4-1.5 1-2A6 6 0 0 0 12 3.200Z" /><path d="M9.8 19.600h4.4" /></svg>
         <span id="hintBtnLabel">Hint</span>
       </button>
-      <button id="explainLastBtn" class="tool-btn explain-btn" title="Reverse-infer why your last move works (E)" disabled>
+      <button id="explainLastBtn" class="tool-btn explain-btn" type="button" title="Reverse-infer why your last move works (E)" disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.2 4.2" /><path d="M9.2 9.5a2 2 0 1 1 2.8 1.8c-.6.3-1 .7-1 1.4" /><path d="M11 15.2v.1" /></svg>
         <span id="explainLastBtnLabel">Explain Last</span>
       </button>
-      <button id="newPuzzleBtn" class="tool-btn">
+      <button id="newPuzzleBtn" class="tool-btn" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h14" /><path d="M13 6.500l5.5 5.5-5.5 5.5" /></svg>
         <span id="newPuzzleBtnLabel">New Puzzle</span>
       </button>
@@ -223,8 +223,8 @@
       <p id="hintText" class="hint-text"></p>
       <ol id="hintChainList" class="hint-chain-list"></ol>
       <div class="hint-actions">
-        <button id="hintCloseBtn" class="hint-mini-btn close">Close</button>
-        <button id="hintApplyBtn" class="hint-mini-btn apply">Apply</button>
+        <button id="hintCloseBtn" class="hint-mini-btn close" type="button">Close</button>
+        <button id="hintApplyBtn" class="hint-mini-btn apply" type="button">Apply</button>
       </div>
     </div>
 
@@ -263,7 +263,7 @@
     </div>
 
     <footer class="footer-credit">
-      <button id="aboutBtn" class="footer-link">About (Unofficial Fan-Made)</button>
+      <button id="aboutBtn" class="footer-link" type="button">About (Unofficial Fan-Made)</button>
       <span class="footer-group">
         <a id="footerBlogLink" class="footer-link" href="https://s.conao3.com/blog/2026/2ce74f" target="_blank" rel="noopener">解説ブログ</a>
         <a id="footerSitesLink" class="footer-link" href="https://s.conao3.com/sites/" target="_blank" rel="noopener">他のツール</a>
@@ -284,31 +284,32 @@
         <li><span class="howto-mark rule">Rules</span><span>Place <strong>exactly 1 Pekora</strong> in every row, column, and color region. Pekoras <strong>cannot touch</strong>, even diagonally.</span></li>
         <li><span class="howto-mark x">×</span><span><strong>Tap</strong> to mark × where Pekora cannot be. Drag across cells to mark or clear multiple at once.</span></li>
         <li><span class="howto-mark peko">Place</span><span><strong>Double-tap</strong> (or right-click on desktop) to place Pekora.</span></li>
+        <li><span class="howto-mark rule">Keys</span><span>Use arrow keys to move, Space to mark × and Enter to place Pekora.</span></li>
         <li><span class="howto-mark life">Lives</span><span>A wrong placement costs 1 carrot. Losing all 3 carrots ends the puzzle.</span></li>
       </ul>
       <p id="tutorialNote" class="howto-note">Every puzzle has a unique, guess-free logical solution. Use Hint whenever you get stuck.</p>
-      <button id="tutorialLogicGuideBtn" class="modal-btn">Logic Guide &amp; Hall's Theorem</button>
-      <button id="closeTutorialBtn" class="modal-btn primary">Start</button>
+      <button id="tutorialLogicGuideBtn" class="modal-btn" type="button">Logic Guide &amp; Hall's Theorem</button>
+      <button id="closeTutorialBtn" class="modal-btn primary" type="button">Start</button>
     </div>
   </div>
 
   <div id="menuModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
     <div class="modal-card">
       <div id="menuTitle" class="modal-title">Menu</div>
-      <button id="menuShareBtn" class="modal-btn modal-btn-icon">
+      <button id="menuShareBtn" class="modal-btn modal-btn-icon" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><line x1="8.6" y1="13.5" x2="15.4" y2="17.5" /><line x1="15.4" y1="6.5" x2="8.6" y2="10.5" /></svg>
         <span id="menuShareBtnLabel">Share This Puzzle</span>
       </button>
-      <button id="menuProofBtn" class="modal-btn">View Proof Log</button>
-      <button id="menuThemeBtn" class="modal-btn">Color Theme: Pastel</button>
-      <button id="menuPatternBtn" class="modal-btn">Region Patterns: Off</button>
-      <button id="menuLangBtn" class="modal-btn">Language: English</button>
+      <button id="menuProofBtn" class="modal-btn" type="button">View Proof Log</button>
+      <button id="menuThemeBtn" class="modal-btn" type="button">Color Theme: Pastel</button>
+      <button id="menuPatternBtn" class="modal-btn" type="button">Region Patterns: Off</button>
+      <button id="menuLangBtn" class="modal-btn" type="button">Language: English</button>
       <a id="menuGithubLink" class="modal-btn modal-btn-icon modal-btn-github" href="https://github.com/conao3/lean-pekopuzzle" target="_blank" rel="noopener noreferrer">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.5 1.5-4.5-2.5-6-3m12 6v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V22" /></svg>
         <span id="menuGithubLabel">Lean 4 Proofs &amp; Code (GitHub)</span>
       </a>
-      <button id="menuAboutBtn" class="modal-btn">About This Game</button>
-      <button id="menuCloseBtn" class="modal-btn ghost">Close</button>
+      <button id="menuAboutBtn" class="modal-btn" type="button">About This Game</button>
+      <button id="menuCloseBtn" class="modal-btn ghost" type="button">Close</button>
     </div>
   </div>
 
@@ -343,7 +344,7 @@
         <a id="aboutPortfolioLink" class="about-author-link" href="https://s.conao3.com/ja/portfolio/" target="_blank" rel="noopener">ポートフォリオ</a>
         <a id="aboutXLink" class="about-author-link" href="https://x.com/conao_3" target="_blank" rel="noopener noreferrer">X (@conao_3)</a>
       </nav>
-      <button id="aboutCloseBtn" class="modal-btn primary">Close</button>
+      <button id="aboutCloseBtn" class="modal-btn primary" type="button">Close</button>
     </div>
   </div>
 
@@ -371,10 +372,10 @@
         <button type="button" class="stats-lv-chip" data-guide-lv="4"><span id="statsLv4Label">Lv4 Hall's Theorem</span><strong id="statsLv4">0</strong></button>
         <button type="button" class="stats-lv-chip span-full" data-guide-lv="5"><span id="statsLv5Label">Lv5 Mixed Hall</span><strong id="statsLv5">0</strong></button>
       </div>
-      <button id="openLogicGuideBtn" class="modal-btn">Logic Guide &amp; Hall's Theorem</button>
+      <button id="openLogicGuideBtn" class="modal-btn" type="button">Logic Guide &amp; Hall's Theorem</button>
       <p id="statsNote" class="howto-note">Higher-level deductions earn more points. Unopened cells left at clear award +10pt each, plus bonuses for no misses and no hints.</p>
-      <button id="exportBtn" class="modal-btn">Download scores and settings (JSON)</button>
-      <button id="statsCloseBtn" class="modal-btn primary">Close</button>
+      <button id="exportBtn" class="modal-btn" type="button">Download scores and settings (JSON)</button>
+      <button id="statsCloseBtn" class="modal-btn primary" type="button">Close</button>
     </div>
   </div>
 
@@ -470,8 +471,8 @@
         </div>
       </section>
 
-      <button id="logicGuideBackBtn" class="modal-btn">Back to Logic Points</button>
-      <button id="logicGuideCloseBtn" class="modal-btn primary">Close</button>
+      <button id="logicGuideBackBtn" class="modal-btn" type="button">Back to Logic Points</button>
+      <button id="logicGuideCloseBtn" class="modal-btn primary" type="button">Close</button>
     </div>
   </div>
 
@@ -479,8 +480,8 @@
     <div class="modal-card">
       <div id="confirmTitle" class="modal-title">Start a new puzzle?</div>
       <p id="confirmText" class="howto-note">Your progress on this board will be reset. Total points are kept.</p>
-      <button id="confirmOkBtn" class="modal-btn primary">New Puzzle</button>
-      <button id="confirmCancelBtn" class="modal-btn ghost">Keep Playing</button>
+      <button id="confirmOkBtn" class="modal-btn primary" type="button">New Puzzle</button>
+      <button id="confirmCancelBtn" class="modal-btn ghost" type="button">Keep Playing</button>
     </div>
   </div>
 
@@ -493,7 +494,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.5 1.5-4.5-2.5-6-3m12 6v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V22" /></svg>
         <span id="proofGithubLabel">Inspect Lean 4 Proof (GitHub)</span>
       </a>
-      <button id="proofCloseBtn" class="modal-btn primary">Close</button>
+      <button id="proofCloseBtn" class="modal-btn primary" type="button">Close</button>
     </div>
   </div>
 

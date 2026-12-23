@@ -26,32 +26,44 @@ export interface RegionMeta {
 
 export type ColorTheme = "pastel" | "cud";
 
-// Default modern airy pastel 9-color palette
-export const PASTEL_REGIONS: readonly RegionMeta[] = [
-  { id: 0, code: "R", name: "Coral", color: "#f7b2ad" },
-  { id: 1, code: "O", name: "Apricot", color: "#fcd1a1" },
-  { id: 2, code: "Y", name: "Yellow", color: "#faeaa0" },
-  { id: 3, code: "L", name: "Lime", color: "#cde9a8" },
-  { id: 4, code: "G", name: "Mint", color: "#a6e3d3" },
-  { id: 5, code: "C", name: "Sky Blue", color: "#b0defa" },
-  { id: 6, code: "B", name: "Periwinkle", color: "#bfc9fa" },
-  { id: 7, code: "V", name: "Lavender", color: "#e1bcf7" },
-  { id: 8, code: "P", name: "Pink", color: "#fbcbe0" },
+// Default modern airy pastel 9-color palette (English names sourced from UI_STRINGS.en.regionNames)
+const PASTEL_PALETTE: readonly { code: string; color: string }[] = [
+  { code: "R", color: "#f7b2ad" },
+  { code: "O", color: "#fcd1a1" },
+  { code: "Y", color: "#faeaa0" },
+  { code: "L", color: "#cde9a8" },
+  { code: "G", color: "#a6e3d3" },
+  { code: "C", color: "#b0defa" },
+  { code: "B", color: "#bfc9fa" },
+  { code: "V", color: "#e1bcf7" },
+  { code: "P", color: "#fbcbe0" },
 ];
+
+export const PASTEL_REGIONS: readonly RegionMeta[] = PASTEL_PALETTE.map((entry, id) => ({
+  id,
+  ...entry,
+  name: UI_STRINGS.en.regionNames.pastel[id] ?? `Region ${id + 1}`,
+}));
 
 // Color Universal Design (CUD) 9-color palette optimized across Normal / P / D / T vision
 // (Machado 2009 simulation, CIEDE2000 min ΔE00 >= 12.0 for every CVD type, >= 20.6 normal)
-export const CUD_REGIONS: readonly RegionMeta[] = [
-  { id: 0, code: "R", name: "Red", color: "#d8534c" },
-  { id: 1, code: "O", name: "Orange", color: "#f58d42" },
-  { id: 2, code: "Y", name: "Yellow", color: "#f1e67a" },
-  { id: 3, code: "G", name: "Green", color: "#49c987" },
-  { id: 4, code: "C", name: "Sky Blue", color: "#a4dff8" },
-  { id: 5, code: "B", name: "Blue", color: "#6799e5" },
-  { id: 6, code: "V", name: "Purple", color: "#8b5bc2" },
-  { id: 7, code: "P", name: "Pink", color: "#ecabbe" },
-  { id: 8, code: "W", name: "Ivory", color: "#f7f5ec" },
+const CUD_PALETTE: readonly { code: string; color: string }[] = [
+  { code: "R", color: "#d8534c" },
+  { code: "O", color: "#f58d42" },
+  { code: "Y", color: "#f1e67a" },
+  { code: "G", color: "#49c987" },
+  { code: "C", color: "#a4dff8" },
+  { code: "B", color: "#6799e5" },
+  { code: "V", color: "#8b5bc2" },
+  { code: "P", color: "#ecabbe" },
+  { code: "W", color: "#f7f5ec" },
 ];
+
+export const CUD_REGIONS: readonly RegionMeta[] = CUD_PALETTE.map((entry, id) => ({
+  id,
+  ...entry,
+  name: UI_STRINGS.en.regionNames.cud[id] ?? `Region ${id + 1}`,
+}));
 
 export const COLOR_THEMES: Record<ColorTheme, { regions: readonly RegionMeta[] }> = {
   pastel: { regions: PASTEL_REGIONS },
@@ -68,8 +80,11 @@ export function setActiveColorTheme(theme: ColorTheme): void {
   activeColorTheme = theme;
 }
 
-export function getRegionMeta(idx: number): RegionMeta | undefined {
-  return COLOR_THEMES[activeColorTheme].regions[idx];
+export function getRegionMeta(
+  idx: number,
+  theme: ColorTheme = activeColorTheme,
+): RegionMeta | undefined {
+  return COLOR_THEMES[theme].regions[idx];
 }
 
 export const DIFFICULTY_CONFIG: Record<
