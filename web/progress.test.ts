@@ -163,3 +163,70 @@ test("new awards survive a refresh while the previous save still holds its lock"
   await saving;
   assert.equal(scores.unsaved, false);
 });
+
+test("rejects inconsistent streak counters, oversized levelCounts, and non-object JSON without overwriting", async () => {
+  const invalidPayloads = [
+    "[]",
+    "123",
+    '"text"',
+    JSON.stringify({ ...original, streak: 6, bestStreak: 5 }),
+    JSON.stringify({ ...original, streak: 2, bestStreak: 13, clearedCount: 12 }),
+    JSON.stringify({ ...original, levelCounts: new Array<number>(17).fill(1) }),
+  ];
+  for (const raw of invalidPayloads) {
+    const { open, items } = fixture(raw);
+    const scores = open();
+    assert.equal(scores.unsaved, true);
+    scores.record(move);
+    await scores.flush();
+    assert.equal(items.get(PROGRESS_KEY), raw);
+    assert.equal(items.has(BACKUP_KEY), false);
+    assert.equal(scores.unsaved, true);
+  }
+});
+
+test("strips unsafe prototype keys while preserving extra fields and original backup bytes", async () => {
+  const raw =
+    '{"totalPoints":1873,"clearedCount":12,"streak":3,"bestStreak":5,' +
+    '"levelCounts":[101,25,13,9,6],"__proto__":{"polluted":true},' +
+    '"constructor":{"bad":1},"prototype":{"bad":2},' +
+    '"extra":{"badge":"first","__proto__":{"nestedPolluted":true}}}';
+  const { open, items } = fixture(raw);
+  const scores = open();
+  assert.equal(scores.unsaved, false);
+  assert.equal(Object.prototype.hasOwnProperty.call(scores.value, "__proto__"), false);
+  assert.equal("polluted" in scores.value, false);
+  assert.equal("polluted" in ({} as Record<string, unknown>), false);
+  assert.deepEqual((scores.value as unknown as { extra: unknown }).extra, { badge: "first" });
+
+  scores.record(move);
+  await scores.flush();
+  assert.equal(items.get(BACKUP_KEY), raw);
+  const saved = items.get(PROGRESS_KEY)!;
+  assert.equal(saved.includes("__proto__"), false);
+  assert.deepEqual(open().value, {
+    ...original,
+    totalPoints: 1888,
+    levelCounts: [101, 25, 14, 9, 6],
+  });
+});
+
+test("ignores out-of-range move levels in record() without NaN corruption", async () => {
+  const raw = JSON.stringify(original);
+  const { open } = fixture(raw);
+  const scores = open();
+
+  for (const badLevel of [0, -1, 6, 99, 1.5, Number.NaN]) {
+    scores.record({ kind: "move", points: 50, level: badLevel, count: 1 });
+  }
+  assert.deepEqual(scores.value, original);
+
+  scores.record(move);
+  await scores.flush();
+  assert.equal(scores.unsaved, false);
+  assert.deepEqual(open().value, {
+    ...original,
+    totalPoints: 1888,
+    levelCounts: [101, 25, 14, 9, 6],
+  });
+});

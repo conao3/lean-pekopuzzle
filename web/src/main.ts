@@ -496,7 +496,9 @@ document.getElementById("exportBtn")!.onclick = () => {
   const link = document.createElement("a");
   link.download = "pekopuzzle-backup.json";
   link.href = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+  document.body.appendChild(link);
   link.click();
+  link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
 
@@ -1691,6 +1693,19 @@ function retryCurrentPuzzle(): void {
   redoBtnEl.disabled = true;
   wrongFlashGrid = Array.from({ length: SIZE }, () => Array<boolean>(SIZE).fill(false));
   stateGrid = Array.from({ length: SIZE }, () => Array<number>(SIZE).fill(UNKNOWN));
+  for (const row of cellEls) {
+    for (const cell of row) {
+      cell.classList.remove(
+        "wrong-flash",
+        "sweep-flash",
+        "sweep-flash-wave",
+        "sweep-flash-gold",
+        "sweep-flash-xonly",
+        "last-mistake",
+        "revealed-pekora",
+      );
+    }
+  }
   resetPuzzleTimer();
   updateScorePill(false);
   render();
@@ -1733,7 +1748,9 @@ function togglePekoraAt(r: number, c: number): void {
   } else {
     lives = Math.max(0, lives - 1);
     wrongFlashGrid[r][c] = true;
+    const seq = puzzleRunSeq;
     setTimeout(() => {
+      if (seq !== puzzleRunSeq) return;
       wrongFlashGrid[r][c] = false;
       render();
     }, 360);

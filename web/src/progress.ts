@@ -1,6 +1,9 @@
 export const PROGRESS_KEY = "pekopuzzle_progress_v1";
 export const BACKUP_KEY = "pekopuzzle_progress_v1.original";
 
+const MAX_LEVEL_COUNTS_LENGTH = 16;
+const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 interface PlayerProgress {
   totalPoints: number;
   clearedCount: number;
@@ -22,19 +25,55 @@ function validCount(value: unknown): boolean {
   return Number.isSafeInteger(value) && Number(value) >= 0;
 }
 
+function sanitizeValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sanitizeValue);
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+      if (!UNSAFE_KEYS.has(key)) {
+        Object.defineProperty(out, key, {
+          value: sanitizeValue(val),
+          writable: true,
+          enumerable: true,
+          configurable: true,
+        });
+      }
+    }
+    return out;
+  }
+  return value;
+}
+
 function decode(raw: string): PlayerProgress {
-  const data = JSON.parse(raw);
+  const data = JSON.parse(raw) as unknown;
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("Unrecognized progress data");
+  }
+  const rec = data as Record<string, unknown>;
   if (
-    !data ||
-    ![data.totalPoints, data.clearedCount, data.streak, data.bestStreak].every(validCount) ||
-    !Array.isArray(data.levelCounts) ||
-    data.levelCounts.length < 4 ||
-    !data.levelCounts.every(validCount)
+    ![rec.totalPoints, rec.clearedCount, rec.streak, rec.bestStreak].every(validCount) ||
+    Number(rec.streak) > Number(rec.bestStreak) ||
+    Number(rec.bestStreak) > Number(rec.clearedCount) ||
+    !Array.isArray(rec.levelCounts) ||
+    rec.levelCounts.length < 4 ||
+    rec.levelCounts.length > MAX_LEVEL_COUNTS_LENGTH ||
+    !rec.levelCounts.every(validCount)
   ) {
     throw new Error("Unrecognized progress data");
   }
-  if (data.levelCounts.length === 4) data.levelCounts.push(0);
-  return data;
+  const clean = sanitizeValue(rec) as unknown as PlayerProgress;
+  clean.levelCounts = (rec.levelCounts as number[]).slice();
+  if (clean.levelCounts.length === 4) clean.levelCounts.push(0);
+  return clean;
+}
+
+function isValidChange(change: ProgressChange): boolean {
+  if (change.kind === "loss") return true;
+  if (!validCount(change.points) || !validCount(change.count)) return false;
+  if (change.kind === "move") {
+    return Number.isInteger(change.level) && change.level >= 1 && change.level <= 5;
+  }
+  return change.kind === "clear";
 }
 
 function applyChange(progress: PlayerProgress, change: ProgressChange): void {
@@ -97,6 +136,7 @@ export class ProgressStore {
   }
 
   record(change: ProgressChange): void {
+    if (!isValidChange(change)) return;
     applyChange(this.value, change);
     this.pending.push(change);
   }
