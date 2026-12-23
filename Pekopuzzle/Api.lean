@@ -101,10 +101,13 @@ private def stateOfFlat (n : Nat) (flatState : Array Nat) : BoardState n :=
     | 2 => .excluded
     | _ => .unknown
 
+private def validFlatRegions (n : Nat) (flatRegions : Array Nat) : Bool :=
+  flatRegions.size == n * n && flatRegions.all (fun v => decide (v < n))
+
 /-- Solve a flat n*n region board purely by Lean-verified deduction rules up to `maxLevel`. -/
 def solveFlat (n : Nat) (maxLevel : Nat) (flatRegions : Array Nat) : ApiSolveResult :=
   if hpos : 0 < n then
-    if flatRegions.size == n * n then
+    if validFlatRegions n flatRegions then
       let b := boardOfFlat n hpos flatRegions
       let res := solveBoard maxLevel b
       match res.solution with
@@ -301,7 +304,7 @@ theorem findHintAction_sound {n : Nat} {maxLevel : Nat} {b : Board n} {st : Boar
 def findHintFlat (n : Nat) (maxLevel : Nat) (flatRegions : Array Nat) (flatState : Array Nat) :
     Option ApiAction :=
   if hpos : 0 < n then
-    if flatRegions.size == n * n && flatState.size == n * n then
+    if validFlatRegions n flatRegions && flatState.size == n * n then
       let b := boardOfFlat n hpos flatRegions
       let st := stateOfFlat n flatState
       (findHintAction maxLevel b st).map toApiAction
@@ -401,7 +404,7 @@ theorem findHintBatch_sound {n : Nat} {maxLevel : Nat} {b : Board n} {st : Board
 def findHintBatchFlat (n : Nat) (maxLevel : Nat) (flatRegions : Array Nat) (flatState : Array Nat) :
     Option ApiHintBatch :=
   if hpos : 0 < n then
-    if flatRegions.size == n * n && flatState.size == n * n then
+    if validFlatRegions n flatRegions && flatState.size == n * n then
       let b := boardOfFlat n hpos flatRegions
       let st := stateOfFlat n flatState
       match findHintBatch maxLevel b st with
@@ -532,7 +535,7 @@ theorem findBasicAutoPlace_sound {n : Nat} {b : Board n} {st : BoardState n} {ac
 def findBasicAutoPlaceFlat (n : Nat) (flatRegions : Array Nat) (flatState : Array Nat) :
     Option ApiAction :=
   if hpos : 0 < n then
-    if flatRegions.size == n * n && flatState.size == n * n then
+    if validFlatRegions n flatRegions && flatState.size == n * n then
       let b := boardOfFlat n hpos flatRegions
       let st := stateOfFlat n flatState
       (findBasicAutoPlace b st).map toApiAction
@@ -542,7 +545,7 @@ def findBasicAutoPlaceFlat (n : Nat) (flatRegions : Array Nat) (flatState : Arra
 /-- Check whether `solCols` is a valid solution for `flatRegions`. -/
 def isValidSolutionFlat (n : Nat) (flatRegions : Array Nat) (solCols : Array Nat) : Bool :=
   if hpos : 0 < n then
-    if flatRegions.size == n * n && solCols.size == n then
+    if validFlatRegions n flatRegions && solCols.size == n then
       let b := boardOfFlat n hpos flatRegions
       if solCols.all (fun c => decide (c < n)) then
         let sol : Solution n := fun r =>
@@ -593,7 +596,7 @@ private def needsAdvancedRule {n : Nat} (b : Board n) (groups : List (List (Nat 
 /-- Cheap rejection of candidates that do not need Hall or Mixed Hall deductions. -/
 def mayRequireHallFlat (n level : Nat) (flatRegions : Array Nat) : Bool :=
   if hpos : 0 < n then
-    if flatRegions.size != n * n then false else
+    if !validFlatRegions n flatRegions then false else
     let b := boardOfFlat n hpos flatRegions
     needsAdvancedRule b (screenGroups b) level (n * n + 1) ((1 <<< (n * n)) - 1)
   else false
@@ -1006,7 +1009,7 @@ private def explainMark {n : Nat} (b : Board n) (q : Coord n) (desired : CellMar
 private def withOpenTarget {α : Type} (n : Nat) (flatRegions prevFlatState : Array Nat)
     (r c : Nat) (invalid : α) (evaluate : Board n → Coord n → Array CellMark → α) : α :=
   if hpos : 0 < n then
-    if flatRegions.size == n * n && prevFlatState.size == n * n then
+    if validFlatRegions n flatRegions && prevFlatState.size == n * n then
       if hr : r < n then
         if hc : c < n then
           let q : Coord n := (⟨r, hr⟩, ⟨c, hc⟩)

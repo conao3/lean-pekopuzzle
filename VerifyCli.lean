@@ -31,39 +31,55 @@ private def actionToJson {n : Nat} : Action n → String
     let s2 := String.intercalate "," (Ss₂.map slotToJson)
     s!"\{\"level\":5,\"rule\":\"mixedHall\",\"gs1\":[{s1}],\"ss2\":[{s2}],\"s0\":{slotToJson S₀},\"target\":[{q.1.val},{q.2.val}]}"
 
-private def solveLine (line : String) : String :=
-  let tokens := (line.trimAscii.toString.splitOn " ").filter (fun s => !s.isEmpty)
-  let nums := tokens.filterMap String.toNat?
-  match nums with
-  | n :: maxLevel :: rest =>
+private def usageText : String :=
+  "Usage: pekopuzzle-verify [--help | -h]\n\n" ++
+  "Read whitespace-separated board lines from stdin:\n" ++
+  "  <n> <maxLevel> <r_0> <r_1> ... <r_{n*n-1}>\n\n" ++
+  "Each non-empty input line prints one JSON object to stdout.\n" ++
+  "Exits with 0 when all lines are valid, or 1 on invalid input or unknown arguments."
+
+private def solveLine (line : String) : Bool × String :=
+  let normalized := line.trimAscii.toString.replace "\t" " "
+  let tokens := (normalized.splitOn " ").filter (fun s => !s.isEmpty)
+  match tokens.mapM String.toNat? with
+  | none => (false, "{\"error\":\"invalid token\"}")
+  | some (n :: maxLevel :: rest) =>
     if hpos : 0 < n then
       if rest.length == n * n then
-        let arr := rest.toArray
-        let board : Board n := {
-          region := fun r c =>
-            let idx := r.val * n + c.val
-            let v := arr.getD idx 0
-            if hv : v < n then ⟨v, hv⟩ else ⟨0, hpos⟩
-        }
-        let res := solveBoard maxLevel board
-        let solJson :=
-          match res.solution with
-          | none => "null"
-          | some sol =>
-            let vals := (allFins n).map (fun r => toString (sol r).val)
-            "[" ++ String.intercalate "," vals ++ "]"
-        let solvedStr := if res.solution.isSome then "true" else "false"
-        let traceJson := "[" ++ String.intercalate "," (res.trace.map actionToJson) ++ "]"
-        s!"\{\"solved\":{solvedStr},\"maxLevelUsed\":{res.maxLevelUsed},\"steps\":{res.trace.length},\"solution\":{solJson},\"trace\":{traceJson}}"
+        if rest.all (fun v => decide (v < n)) then
+          let board := boardOfFlat n hpos rest.toArray
+          let res := solveBoard maxLevel board
+          let solJson :=
+            match res.solution with
+            | none => "null"
+            | some sol =>
+              let vals := (allFins n).map (fun r => toString (sol r).val)
+              "[" ++ String.intercalate "," vals ++ "]"
+          let solvedStr := if res.solution.isSome then "true" else "false"
+          let traceJson := "[" ++ String.intercalate "," (res.trace.map actionToJson) ++ "]"
+          (true, s!"\{\"solved\":{solvedStr},\"maxLevelUsed\":{res.maxLevelUsed},\"steps\":{res.trace.length},\"solution\":{solJson},\"trace\":{traceJson}}")
+        else
+          (false, "{\"error\":\"invalid region id\"}")
       else
-        "{\"error\":\"invalid cell count\"}"
+        (false, "{\"error\":\"invalid cell count\"}")
     else
-      "{\"error\":\"invalid size\"}"
-  | _ => "{\"error\":\"invalid input\"}"
+      (false, "{\"error\":\"invalid size\"}")
+  | some _ => (false, "{\"error\":\"invalid input\"}")
 
-def main : IO Unit := do
+def main (args : List String) : IO UInt32 := do
+  if args.contains "--help" || args.contains "-h" then
+    IO.println usageText
+    return 0
+  if !args.isEmpty then
+    IO.eprintln s!"Unknown arguments: {String.intercalate " " args}\n{usageText}"
+    return 1
   let stdin ← IO.getStdin
   let content ← stdin.readToEnd
+  let mut hasError := false
   for line in content.splitOn "\n" do
     if !line.trimAscii.toString.isEmpty then
-      IO.println (solveLine line)
+      let (ok, out) := solveLine line
+      if !ok then
+        hasError := true
+      IO.println out
+  return if hasError then 1 else 0
