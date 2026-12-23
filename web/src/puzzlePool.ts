@@ -8,7 +8,7 @@ interface WorkerResponse {
 
 const ALL_DIFFS: readonly Difficulty[] = ["normal", "peko", "easy", "hard", "pekora"];
 
-const RESERVE: Record<Difficulty, string[]> = {
+export const RESERVE: Record<Difficulty, string[]> = {
   peko: [
     "AKMEnOCj1RC85VwjbOdDvWT1z9U142dFAT-98lki8n2N",
     "AQ_rma6BwR4KPbsWEPqzqBogp2OSMJR3N982q84bxDhH",
