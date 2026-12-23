@@ -161,7 +161,7 @@ test("recompute mixed Hall covers after each visible batch without counting mark
     const next = hint(state);
     assert.equal(Number(next.action?.rule), rule);
     assert.equal(next.targets.length, count);
-    assert.equal(next.kind, "deduction");
+    assert.ok(next.kind === "deduction");
     const { targetRow, targetCol } = next.action;
     assert.ok(next.targets.some(([r, c]) => r === Number(targetRow) && c === Number(targetCol)));
     for (const [r, c] of next.targets) {

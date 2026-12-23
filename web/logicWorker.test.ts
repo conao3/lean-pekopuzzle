@@ -45,7 +45,7 @@ test("the worker posts a response with the original ID and kind for each operati
   const r = 0;
   const c = solutionCols[r];
   const mark = EXCLUDED;
-  const move = { r, c, mark, prevState };
+  const move = { r, c, mark, prevState } as const;
   const maxLevel = 2;
   const cases: [LogicWorkerRequest, LogicWorkerResponse][] = [
     [
