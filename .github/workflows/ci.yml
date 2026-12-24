@@ -24,8 +24,27 @@ jobs:
 
       - uses: cachix/install-nix-action@v32.1.1
 
+      - name: Verify the action lockfile
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh extension install github/gh-actions-lock
+          gh actions-lock --verify
+
+      - name: Check the flake
+        run: nix flake check
+
+      - name: Build the default package
+        run: nix build --no-link
+
       - name: Install web dependencies
         run: nix develop -c npm --prefix web ci --no-audit --no-fund
 
       - name: Build and verify
         run: nix develop -c make check
+
+      - name: Run the mutation audit
+        run: nix develop -c make assay
+
+      - name: Run the browser smoke check
+        run: nix develop -c make e2e

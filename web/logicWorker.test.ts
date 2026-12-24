@@ -10,7 +10,7 @@ import {
   findHumanHint,
   loadSharedPuzzle,
 } from "./src/generator.ts";
-import { LogicWorkerClient } from "./src/logicClient.ts";
+import { LogicWorkerClient, SHARED_VERIFY_TIMEOUT_MS } from "./src/logicClient.ts";
 import type {
   LogicWorkerErrorResponse,
   LogicWorkerRequest,
@@ -222,4 +222,53 @@ test("synchronous exceptions without a Worker return rejected Promises instead o
     TypeError,
   );
   assert.deepEqual(await client.loadShared(code), puzzle);
+});
+
+test("a shared board that exceeds the time limit resolves to null and the queue continues on a new worker", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const workers: FakeWorker[] = [];
+  class FakeWorker extends EventTarget {
+    posted: LogicWorkerRequest[] = [];
+    terminated = false;
+    constructor() {
+      super();
+      workers.push(this);
+    }
+    postMessage(req: LogicWorkerRequest) {
+      this.posted.push(req);
+    }
+    terminate() {
+      this.terminated = true;
+    }
+    reply(res: LogicWorkerResponse) {
+      this.dispatchEvent(new MessageEvent("message", { data: res }));
+    }
+  }
+  setGlobal(t, "Worker", FakeWorker);
+  const client = new LogicWorkerClient();
+
+  const slow = client.loadShared(code);
+  const next = client.loadShared(code);
+  t.mock.timers.tick(SHARED_VERIFY_TIMEOUT_MS - 1);
+  assert.equal(workers.length, 1);
+  t.mock.timers.tick(1);
+  assert.equal(await slow, null);
+  assert.equal(workers[0].terminated, true);
+  assert.equal(workers.length, 2);
+
+  // The next request gets its own full time limit, and an answer in time stops the timer.
+  assert.deepEqual(workers[1].posted.map((req) => req.kind), ["loadShared"]);
+  t.mock.timers.tick(SHARED_VERIFY_TIMEOUT_MS - 1);
+  workers[0].reply({ id: workers[1].posted[0].id, kind: "loadShared", puzzle: null });
+  workers[1].reply({ id: workers[1].posted[0].id, kind: "loadShared", puzzle });
+  assert.deepEqual(await next, puzzle);
+  t.mock.timers.tick(SHARED_VERIFY_TIMEOUT_MS * 2);
+  assert.equal(workers.length, 2);
+
+  // Other request kinds never time out.
+  const level = client.classifyMove(flatRegions, emptyBoard(), 0, solutionCols[0], PLACED);
+  t.mock.timers.tick(SHARED_VERIFY_TIMEOUT_MS * 2);
+  assert.equal(workers.length, 2);
+  workers[1].reply({ id: workers[1].posted[1].id, kind: "classify", level: 1 });
+  assert.equal(await level, 1);
 });

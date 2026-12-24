@@ -13,3 +13,5 @@
 'Pekopuzzle.classifyExclude_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Pekopuzzle.basicConflictClosure_compatible' depends on axioms: [propext, Quot.sound]
 'Pekopuzzle.findBasicAutoPlace_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Pekopuzzle.isValidSolutionFlat_sound' depends on axioms: [propext, Quot.sound]
+'Pekopuzzle.explainMark_sound' depends on axioms: [propext, Classical.choice, Quot.sound]

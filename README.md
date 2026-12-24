@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="#problem">Problem</a> |
+  <a href="#rules">Rules</a> |
   <a href="#quick-start">Quick Start</a> |
   <a href="#puzzle-verification">Puzzle Verification</a> |
   <a href="#web-demo">Web Demo</a> |
@@ -23,9 +23,43 @@
 
 # pekopuzzle
 
-The [9x9 web puzzle](https://pekopuzzle.conao3.com) runs a Lean 4 deduction engine compiled to TypeScript by [leanfran](https://github.com/conao3/lean-leanfran). The proofs use Lean's standard library without Mathlib. Technical write-ups are available in [English](https://s.conao3.com/blog/2026/968559) and [Japanese](https://s.conao3.com/blog/2026/2ce74f).
+Star Battle boards often come without guarantees. A board can have two solutions, or one that you reach only by guessing, and nothing on the page tells you. `pekopuzzle` accepts a board only after a solver proved in Lean 4 finds its one solution through deductions alone.
 
-## Problem
+Play in the browser at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com/?lang=en), or check a board with one command:
+
+```bash
+printf '4 5 2 0 1 1 2 3 1 1 2 3 3 3 2 3 3 3\n' | nix run github:conao3/lean-pekopuzzle
+```
+
+The two boards below differ in two cells. Letters are regions, and `*` marks a piece.
+
+**Before: a board without a guarantee.** It has two solutions, so no deduction can decide between them.
+
+```text
+ Board      Solution 1   Solution 2
+ C A A B    . * . .      . . * .
+ C D B B    . . . *      * . . .
+ C D D B    * . . .      . . . *
+ C D D D    . . * .      . * . .
+
+{"solved":false, ... ,"solution":null, ...}
+```
+
+**After: a verified board.** The solver places every piece by deduction, and `solveFlat_unique` proves that no other solution exists.
+
+```text
+ Board      Only solution
+ C A B B    . * . .
+ C D B B    . . . *
+ C D D D    * . . .
+ C D D D    . . * .
+
+{"solved":true,"maxLevelUsed":1,"steps":16,"solution":[1,3,0,2], ...}
+```
+
+The [9x9 web puzzle](https://pekopuzzle.conao3.com) runs the same engine compiled to TypeScript by [leanfran](https://github.com/conao3/lean-leanfran). The proofs use Lean's standard library without Mathlib. Technical write-ups are available in [English](https://s.conao3.com/blog/2026/968559) and [Japanese](https://s.conao3.com/blog/2026/2ce74f).
+
+## Rules
 
 Place one piece in every row, column and colored region. Pieces cannot touch, even diagonally. A puzzle needs a unique solution and a sequence of deductions that a player can follow without guessing.
 
@@ -51,7 +85,19 @@ Common maintenance targets:
 ```bash
 nix develop -c make generate # Regenerate web/src/_lean/Pekopuzzle/Api.ts after Lean edits
 nix develop -c make audit    # Refresh audit.expected from Audit.lean
+nix develop -c make assay    # Mutation audit of the executable Lean checkers
+nix develop -c make e2e      # Browser smoke check of the production build
 nix develop -c make serve    # Preview the built production bundle on http://127.0.0.1:8765
+```
+
+`nix flake check` builds the `pekopuzzle-verify` and `web` packages in a clean sandbox and checks Nix formatting. `nix build --no-link .#web` builds the static site alone.
+
+### Browser Smoke Check
+
+`make e2e` builds the web app, serves `web/dist` with the rules in `web/public/_headers`, and drives it in a browser. It covers moves, undo and redo, drag, keyboard, hints, explanations, auto assist, clearing, sharing, dialogs, language and theme settings, and score backup export and import. Any script error, failed request, or Content Security Policy violation fails the run. It uses the installed Google Chrome, or the Chromium-based browser at `CHROMIUM_PATH`:
+
+```bash
+CHROMIUM_PATH=/path/to/chromium nix develop -c make e2e
 ```
 
 ### Native Verification CLI (`VerifyCli.lean`)
@@ -74,6 +120,8 @@ Each line outputs a JSON object containing `solved`, `maxLevelUsed`, `steps`, `s
 ## Puzzle Verification
 
 The generator grows connected regions around a solution. It searches for alternative solutions to guide local repairs. For the two hardest tiers, Lean screens candidate boards using conflict masks and the Hall rule finders.
+
+Shared links must also contain nine regions that are each connected through shared edges. A shared board that Lean cannot verify within 10 seconds is rejected, and the worker restarts for the next request.
 
 Both generated boards and shared links must pass `solveFlat`, which requires `0 < n` and `n * n` region IDs all strictly below `n`. Lean checks each deduction and validates the final solution. Under `0 < n`, the theorem `solveFlat_unique` guarantees uniqueness on `boardOfFlat n hpos flatRegions` for every accepted board (where all region IDs are verified in bounds without clamping). The highest deduction level in the solver trace determines the difficulty.
 
@@ -99,11 +147,11 @@ Live at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com/?lang=en) (support
 
 - **Touch and mouse.** Tap to toggle × or drag to mark or erase multiple cells. Double-tap or right-click to place or remove a piece. The second tap must start on the same cell within 300 ms of releasing the first.
 - **Auto assist.** The Auto menu next to the status line toggles two independent options. Auto × marks the row, column, region and neighbors of each placed piece. Auto Pekora places every piece forced by the basic rules alone (Lv1, computed by the Lean-verified `findBasicAutoPlaceFlat`), one at a time: the forcing row, column or region flashes, an arc relays from the previous piece, the piece lands, and its Auto × wave finishes before the next step. Auto Pekora never places a piece that differs from the solution, so a mistaken × only pauses it. Undo reverts the triggering move together with its chain.
-- **Keyboard and history.** Tab to the board, move with the arrow keys, or jump to either end of the row with Home and End. Toggle × with Space and place or remove a piece with Enter. Use the header buttons, Z to undo, or Y or Shift+Z to redo. A drag or an Auto Pekora chain is one board change. Undo and redo do not change your points or lives. Each cell announces its coordinates, region and mark.
+- **Keyboard and history.** Tab to the board, move with the arrow keys, or jump to either end of the row with Home and End. Toggle × with Space and place or remove a piece with Enter. Use the header buttons, Z to undo, or Y or Shift+Z to redo. A drag or an Auto Pekora chain is one board change, and the last 500 changes can be undone. Undo and redo do not change your points or lives. Each cell announces its coordinates, region and mark.
 - **Hints (H).** A mistaken cross takes priority. Lv1 basic rules come next: a forced placement in a group with one open cell, then the conflict exclusion from a placed Pekora that rules out the most unmarked cells. Only when no Lv1 move exists does the game choose the Lv2+ deduction that rules out the most unmarked cells within the selected level limit. Ties favor simpler rules. The hint card saves its level limit in the browser.
 - **Last move (E).** The game shows a direct deduction, a sequence of steps, a mistaken cross or a message that no explanation was found. Press H or E again to close the corresponding card. The game caches hints by level limit for the current board and explanations for the last move.
 - **Scoring.** A placement earns points for the level of its explanation, including when it replaces a cross. A manual cross earns points only for a direct deduction. Each mark on each cell earns points at most once per attempt. Clearing the board awards 10 points for each remaining unmarked cell eligible for credit.
-- **Local records.** The star button downloads scores and settings as JSON. The file excludes the board in play. If a save warning appears, download the file before closing the tab. The game preserves the original score record under `pekopuzzle_progress_v1.original` before updating an existing save. Unreadable records stay untouched.
+- **Local records.** The star button downloads scores and settings as JSON and restores them from that file. The file excludes the board in play. Restoring accepts only a file with the exact exported structure and asks for confirmation before it lowers any score. Reload other open tabs of the game afterwards. If a save warning appears, download the file before closing the tab. The game preserves the original score record under `pekopuzzle_progress_v1.original` before updating or replacing an existing save, and never overwrites that copy. Unreadable records stay untouched until you restore a backup.
 - **Sharing.** The menu and clear overlay offer a link containing a 44-character Base64url board code (`?b=...`).
 - **Difficulty.** The five tiers are `peko` (Lv1), `easy` (Lv2), `normal` (Lv3), `hard` (Lv4 Hall) and `pekora` (Lv5 Mixed Hall). A worker prepares one puzzle per tier in the background, then a second `pekora` puzzle. After 2.5 seconds (4 seconds for `pekora`) or a worker failure, the game verifies one of three reserve boards for the requested tier. A separate worker handles scoring, hints, explanations and shared links.
 - **Display.** Choose English or Japanese coordinates, a pastel or Color Universal Design palette and optional geometric region patterns.
@@ -112,7 +160,7 @@ Live at [pekopuzzle.conao3.com](https://pekopuzzle.conao3.com/?lang=en) (support
 
 The six rules in `leankeel.toml` reject proof holes, custom and nonstandard axioms, unsafe declarations, external declarations and `implementedBy` overrides.
 
-The deduction and uniqueness theorems apply to arbitrary board sizes and region partitions. A separate 4x4 counterexample demonstrates why a cell must be distinct from its neighbors. `Audit.lean` verifies that all 15 audited theorems depend only on subsets of the standard Lean axioms `[propext, Classical.choice, Quot.sound]` (six theorems use only `[propext, Quot.sound]`), with neither `sorryAx` nor `Lean.ofReduceBool`.
+The deduction and uniqueness theorems apply to arbitrary board sizes and region partitions. A separate 4x4 counterexample demonstrates why a cell must be distinct from its neighbors. `Audit.lean` verifies that all 17 audited theorems depend only on subsets of the standard Lean axioms `[propext, Classical.choice, Quot.sound]` (seven theorems use only `[propext, Quot.sound]`), with neither `sorryAx` nor `Lean.ofReduceBool`.
 
 | Theorem | File | Statement |
 |---|---|---|
@@ -131,6 +179,12 @@ The deduction and uniqueness theorems apply to arbitrary board sizes and region 
 | `classifyExclude_sound` | `Pekopuzzle/Api.lean` | Whenever `classifyExclude` assigns a positive logic level (Lv1 through Lv5) to a player's `×` mark, that elimination is a sound `Step`. |
 | `basicConflictClosure_compatible` | `Pekopuzzle/Api.lean` | Treating every unknown cell that conflicts with a placed Pekora as `×` (the virtual Level 1 closure) keeps compatibility with every valid solution. |
 | `findBasicAutoPlace_sound` | `Pekopuzzle/Api.lean` | Every Pekora that Auto Pekora places via `findBasicAutoPlace` is on an unknown cell, is a Level 1 forced-cell step on the virtual closure, and agrees with every valid solution compatible with the visible board. |
+| `explainMark_sound` | `Pekopuzzle/Api.lean` | Every sequence returned by `explainMark` to justify a player's mark is a chain of sound `Step`s from the visible board that ends with exactly that mark. |
+| `isValidSolutionFlat_sound` | `Pekopuzzle/Api.lean` | If `isValidSolutionFlat` accepts a flat board and column list, the columns form a valid solution of the board. |
+
+### Mutation Audit
+
+`audit/` is a separate Lake package that uses [leanassay](https://github.com/conao3/lean-leanassay) to check that the theorem statements pin down the executable code. `make assay` mutates each audited definition and fails if a mutant still satisfies its theorems. It covers the adjacency, group, slot, conflict, distinctness and solution checks and the flat state writes. `checkActionB_sound` and other theorems about `Step` are outside this audit because their statements are not executable.
 
 ### Trusted Computing Base
 
@@ -138,7 +192,7 @@ The deduction and uniqueness theorems apply to arbitrary board sizes and region 
 - **Lean native C backend and `VerifyCli.lean`**: Compiles `pekopuzzle-verify`, trusted as the reference executable in differential testing (`web/verify.ts`).
 - **`leanfran` transpiler and runtime (`leanfran@0.23.0`, declared in `flake.nix` and `web/package.json`)**: Trusted for IR-to-TypeScript translation and runtime execution, verified for freshness by `make check-generate` and cross-checked across 40 positive puzzles (15 reserve + 25 generated) and 5 negative cases against `pekopuzzle-verify` in `web/verify.ts`.
 - **`leankeel` static source verifier**: Trusted to enforce the six deny rules in `leankeel.toml` across `Pekopuzzle.lean`, `Pekopuzzle/`, `VerifyCli.lean`, and `Audit.lean`.
-- **Handwritten TypeScript glue and browser JavaScript engine**: `web/src/generator.ts` (`verifyPuzzle`), `web/src/shareCode.ts`, worker coordination, and UI interpretation of `solved`, executed by the host JavaScript engine. Region growth, local repair and `findUpToTwoSolutions` only propose or cross-check candidates; Lean's `Pekopuzzle.solveFlat` enforces uniqueness and deduction-only solvability.
+- **Handwritten TypeScript glue and browser JavaScript engine**: `web/src/generator.ts` (`verifyPuzzle`), `web/src/shareCode.ts`, worker coordination, and UI interpretation of `solved`, executed by the host JavaScript engine. The `Content-Security-Policy` in `web/public/_headers` limits the page to its own scripts, workers and styles. Region growth, local repair and `findUpToTwoSolutions` only propose or cross-check candidates; Lean's `Pekopuzzle.solveFlat` enforces uniqueness and deduction-only solvability.
 
 ## Repository Structure
 
@@ -151,7 +205,9 @@ The deduction and uniqueness theorems apply to arbitrary board sizes and region 
 - `leanfran.toml`: Code generation config (`Pekopuzzle.Api` -> `web/src/_lean/Pekopuzzle/Api.ts`)
 - `VerifyCli.lean`: Native Lean verification CLI (`pekopuzzle-verify`)
 - `Audit.lean` / `audit.expected`: Automated axiom audit
-- `web/`: Vite + TypeScript web application (`src/`, `public/`, `cloudflare.config.ts`, `verify.ts`)
+- `audit/`: Mutation audit of the executable checkers (separate Lake package)
+- `flake.nix`: Development shell, `pekopuzzle-verify` and `web` packages, and checks
+- `web/`: Vite + TypeScript web application (`src/`, `public/`, `e2e/`, `cloudflare.config.ts`, `verify.ts`). `src/main.ts` starts the UI modules, which share the state in `src/state.ts`
 
 ## Name
 

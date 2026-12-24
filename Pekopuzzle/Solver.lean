@@ -181,6 +181,17 @@ theorem listNodupB_sound {α : Type} [DecidableEq α] {xs : List α}
     intro hx
     exact hnot x hx rfl
 
+theorem listNodupB_eq_true_iff {α : Type} [DecidableEq α] (xs : List α) :
+    listNodupB xs = true ↔ xs.Nodup := by
+  refine ⟨listNodupB_sound, fun h => ?_⟩
+  induction xs with
+  | nil => rfl
+  | cons x t ih =>
+    rw [List.nodup_cons] at h
+    unfold listNodupB
+    simp only [Bool.and_eq_true, Bool.not_eq_true', List.any_eq_false, decide_eq_true_eq]
+    exact ⟨fun y hy hyx => h.1 (hyx ▸ hy), ih h.2⟩
+
 def pairwiseDisjointB {n : Nat} (b : Board n) (Gs : List (Group n)) : Bool :=
   listNodupB Gs &&
   Gs.all (fun G =>
@@ -605,7 +616,7 @@ def runSolverFlat {n : Nat} (maxLevel : Nat) (b : Board n) :
       else
         (arr, acc.reverse, maxLvl)
 
-private theorem steps_prepend {n : Nat} {b : Board n} {st₁ st₂ st₃ : BoardState n}
+theorem steps_prepend {n : Nat} {b : Board n} {st₁ st₂ st₃ : BoardState n}
     (hstep : Step b st₁ st₂) (hrest : Steps b st₂ st₃) : Steps b st₁ st₃ := by
   induction hrest with
   | refl => exact Steps.tail (Steps.refl st₁) hstep

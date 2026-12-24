@@ -1,3 +1,5 @@
+export const DEFAULT_HISTORY_LIMIT = 500;
+
 // Snapshots belong to one attempt. They contain board state, not score or lives.
 export class MoveHistory<T> {
   private past: T[] = [];
@@ -5,7 +7,7 @@ export class MoveHistory<T> {
 
   private readonly limit: number;
 
-  constructor(limit = 100) {
+  constructor(limit = DEFAULT_HISTORY_LIMIT) {
     this.limit = limit;
   }
 

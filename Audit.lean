@@ -15,3 +15,5 @@ import Pekopuzzle
 #print axioms Pekopuzzle.classifyExclude_sound
 #print axioms Pekopuzzle.basicConflictClosure_compatible
 #print axioms Pekopuzzle.findBasicAutoPlace_sound
+#print axioms Pekopuzzle.isValidSolutionFlat_sound
+#print axioms Pekopuzzle.explainMark_sound

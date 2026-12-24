@@ -2,7 +2,7 @@
 // The forced Pekora comes from the Lean-verified `findBasicAutoPlaceFlat`; this module only
 // sequences the steps in time. It has no DOM access, so tests can drive it with a fake clock.
 
-import { Pekopuzzle } from "./_lean/Pekopuzzle/Api.ts";
+import { Pekopuzzle, type Pekopuzzle_ApiGroupKind } from "./_lean/Pekopuzzle/Api.ts";
 import { SIZE, UNKNOWN } from "./generator.ts";
 
 export interface AssistCoord {
@@ -10,9 +10,8 @@ export interface AssistCoord {
   c: number;
 }
 
-/** kind: 0 = row, 1 = column, 2 = region (as in `ApiGroup`). */
 export interface AssistGroup {
-  kind: number;
+  kind: Exclude<Pekopuzzle_ApiGroupKind, "box2">;
   idx: number;
 }
 
@@ -36,13 +35,13 @@ export function findBasicAutoPlaceStep(
   solutionCols: readonly number[],
 ): AutoPlaceStep | null {
   const act = Pekopuzzle.findBasicAutoPlaceFlat(SIZE, flatRegions, stateGrid.flat());
-  if (!act || Number(act.rule) !== 0) return null;
+  if (!act || act.rule !== "placeSingle") return null;
   const r = Number(act.targetRow);
   const c = Number(act.targetCol);
   if (stateGrid[r]?.[c] !== UNKNOWN || solutionCols[r] !== c) return null;
   const g = act.groups1[0];
-  if (!g) return null;
-  return { r, c, group: { kind: Number(g.kind), idx: Number(g.idx) } };
+  if (!g || g.kind === "box2") return null;
+  return { r, c, group: { kind: g.kind, idx: Number(g.idx) } };
 }
 
 /** Cells of a row, column, or region group. */
@@ -51,7 +50,7 @@ export function groupCellsOf(regionGrid: readonly (readonly number[])[], group: 
   for (let r = 0; r < SIZE; r++) {
     for (let c = 0; c < SIZE; c++) {
       const inGroup =
-        group.kind === 0 ? r === group.idx : group.kind === 1 ? c === group.idx : regionGrid[r][c] === group.idx;
+        group.kind === "row" ? r === group.idx : group.kind === "col" ? c === group.idx : regionGrid[r][c] === group.idx;
       if (inGroup) cells.push({ r, c });
     }
   }

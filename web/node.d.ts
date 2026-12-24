@@ -76,7 +76,28 @@ declare module "node:child_process" {
 
 declare module "node:fs" {
   export function readFileSync(path: string, encoding: "utf8" | "utf-8"): string;
+  export function readFileSync(path: string): Uint8Array;
   export function existsSync(path: string): boolean;
+}
+
+declare module "node:http" {
+  interface IncomingMessage {
+    url?: string;
+  }
+
+  interface ServerResponse {
+    setHeader(name: string, value: string): void;
+    writeHead(status: number): void;
+    end(body?: Uint8Array): void;
+  }
+
+  interface Server {
+    listen(port: number, host: string, onListening: () => void): void;
+    address(): { port: number };
+    close(): void;
+  }
+
+  export function createServer(handler: (req: IncomingMessage, res: ServerResponse) => void): Server;
 }
 
 declare module "node:url" {
@@ -88,8 +109,25 @@ declare module "node:path" {
     dirname(p: string): string;
     resolve(...paths: string[]): string;
     join(...paths: string[]): string;
+    extname(p: string): string;
+    basename(p: string): string;
+    sep: string;
   }
 
   const path: PlatformPath;
   export default path;
 }
+
+declare const process: {
+  argv: readonly string[];
+  env: Record<string, string | undefined>;
+  exit(code: number): never;
+};
+
+interface Buffer extends Uint8Array {
+  toString(encoding?: string): string;
+}
+
+declare const Buffer: {
+  from(data: string): Buffer;
+};

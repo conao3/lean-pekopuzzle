@@ -278,11 +278,16 @@ type BrowserAction = PositiveCase["puzzle"]["trace"][number];
 type BrowserGroup = BrowserAction["groups1"][number];
 
 function groupCode(group: BrowserGroup): string {
-  const kind = Number(group.kind);
-  if (kind === 3) return "B" + group.idx + "_" + group.idx2;
-  const prefix = ["R", "C", "G"][kind];
-  assert.ok(prefix, "Unrecognized group kind: " + kind);
-  return prefix + group.idx;
+  switch (group.kind) {
+    case "row":
+      return "R" + group.idx;
+    case "col":
+      return "C" + group.idx;
+    case "region":
+      return "G" + group.idx;
+    case "box2":
+      return "B" + group.idx + "_" + group.idx2;
+  }
 }
 
 function comparableAction(action: BrowserAction) {
@@ -290,28 +295,26 @@ function comparableAction(action: BrowserAction) {
   const level = Number(action.level);
   const groups1 = action.groups1.map(groupCode);
   const groups2 = action.groups2.map(groupCode);
-  switch (Number(action.rule)) {
-    case 0:
-      return { level, target, rule: "placeSingle", group: groups1[0] };
-    case 1:
+  switch (action.rule) {
+    case "placeSingle":
+      return { level, target, rule: action.rule, group: groups1[0] };
+    case "excludeConflict":
       return {
         level,
         target,
-        rule: "excludeConflict",
+        rule: action.rule,
         from: [Number(action.fromRow), Number(action.fromCol)],
       };
-    case 2:
-      return { level, target, rule: "groupContainment", g1: groups1[0], g2: groups2[0] };
-    case 3:
-      return { level, target, rule: "commonNeighbor", group: groups1[0] };
-    case 4:
-      return { level, target, rule: "subsetExclusion", gs1: groups1, gs2: groups2 };
-    case 5:
-      return { level, target, rule: "mixedHall", gs1: groups1, ss2: groups2 };
-    case 6:
-      return { level, target, rule: "commonConflict", group: groups1[0] };
-    default:
-      throw new Error("Unrecognized deduction rule: " + action.rule);
+    case "groupContainment":
+      return { level, target, rule: action.rule, g1: groups1[0], g2: groups2[0] };
+    case "commonNeighbor":
+      return { level, target, rule: action.rule, group: groups1[0] };
+    case "subsetExclusion":
+      return { level, target, rule: action.rule, gs1: groups1, gs2: groups2 };
+    case "mixedHall":
+      return { level, target, rule: action.rule, gs1: groups1, ss2: groups2 };
+    case "commonConflict":
+      return { level, target, rule: action.rule, group: groups1[0] };
   }
 }
 

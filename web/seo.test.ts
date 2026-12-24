@@ -3,7 +3,9 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { UI_STRINGS } from "./src/i18n.ts";
+import { parseHeaderRules } from "./e2e/server.ts";
+import { UI_STRINGS, getCoordHeaders } from "./src/i18n.ts";
+import { STATIC_ATTRIBUTES, STATIC_HTML, STATIC_TEXT } from "./src/staticText.ts";
 
 const webDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(webDir, "..");
@@ -129,6 +131,96 @@ test("all static buttons in web/index.html specify type=\"button\" and tutorial 
   const liCount = (tutorialBlock[1].match(/<li>/gi) ?? []).length;
   assert.equal(liCount, UI_STRINGS.en.tutorialItems.length);
   assert.equal(liCount, UI_STRINGS.ja.tutorialItems.length);
+});
+
+function escapeHtml(text: string): string {
+  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+test("the static body of web/index.html is the Japanese UI from i18n", () => {
+  const html = readRepoFile("web/index.html");
+  const s = UI_STRINGS.ja;
+  assert.match(html, /<html lang="ja">/);
+
+  const openingTag = (id: string) => {
+    const match = new RegExp(`<(\\w+)\\b[^>]*\\sid="${id}"[^>]*>`).exec(html);
+    assert.ok(match, `Missing #${id} in web/index.html`);
+    return match;
+  };
+  const inner = (id: string) => {
+    const open = openingTag(id);
+    const start = open.index + open[0].length;
+    return html.slice(start, html.indexOf(`</${open[1]}>`, start));
+  };
+  const normalize = (markup: string) => markup.replace(/\s+/g, " ").replace(/> </g, "><").trim();
+
+  const initialText: Record<string, string> = {
+    status: s.loadingBoard,
+    pekoraCountDisplay: s.remainingCount(9),
+    autoAssistSummary: s.autoAssistOff,
+    statsRankTitle: s.rankTitles[0],
+    confirmTitle: s.confirmNewTitle,
+    confirmText: s.confirmDefaultText,
+    confirmOkBtn: s.confirmNewOk,
+  };
+  for (let lv = 1; lv <= 5; lv++) initialText[`statsLv${lv}`] = s.statsLvCount(0);
+  for (const [id, text] of Object.entries(STATIC_TEXT)) initialText[id] = text(s);
+  for (const [id, text] of Object.entries(initialText)) {
+    assert.equal(inner(id), escapeHtml(text), `Text of #${id}`);
+  }
+  for (const [id, markup] of Object.entries(STATIC_HTML)) {
+    assert.equal(normalize(inner(id)), normalize(markup(s)), `Markup of #${id}`);
+  }
+  for (const [id, attribute, text] of STATIC_ATTRIBUTES) {
+    assert.ok(openingTag(id)[0].includes(`${attribute}="${text(s)}"`), `Attribute ${attribute} of #${id}`);
+  }
+  for (const [diff, label] of Object.entries(s.difficultyLabels)) {
+    assert.match(html, new RegExp(`data-diff="${diff}"[^>]*>${label}</button>`));
+  }
+  const { cols, rows } = getCoordHeaders("ja");
+  for (const labels of [cols, rows]) {
+    assert.ok(html.includes(labels.map((label) => `<span>${label}</span>`).join("")));
+  }
+  s.guideSections.forEach((section, idx) => {
+    const start = html.indexOf(`id="guideLv${idx + 1}"`);
+    const block = html.slice(start, html.indexOf("</section>", start));
+    for (const text of [escapeHtml(section.badge), escapeHtml(section.pts), section.descHtml]) {
+      assert.ok(block.includes(`>${text}</`), `Guide section Lv${idx + 1}: ${text}`);
+    }
+  });
+});
+
+test("_headers restricts scripts, embedding, and browser features on every path", () => {
+  const rules = parseHeaderRules(readRepoFile("web/public/_headers"));
+  const all = new Map(rules.filter((rule) => rule.pattern.test("/any/path")).flatMap((rule) => rule.headers));
+  const csp = new Map(
+    all.get("Content-Security-Policy")!.split(";").map((directive) => {
+      const [name, ...sources] = directive.trim().split(/\s+/);
+      return [name, sources.join(" ")] as const;
+    }),
+  );
+  assert.deepEqual(Object.fromEntries(csp), {
+    "default-src": "'none'",
+    "script-src": "'self'",
+    "worker-src": "'self'",
+    "style-src": "'self'",
+    "img-src": "'self' data:",
+    "connect-src": "'self'",
+    "base-uri": "'none'",
+    "form-action": "'none'",
+    "frame-ancestors": "'none'",
+  });
+  assert.equal(all.get("Cross-Origin-Opener-Policy"), "same-origin");
+  const permissions = all.get("Permissions-Policy")!.split(/,\s*/);
+  for (const feature of ["camera", "geolocation", "microphone", "payment", "usb"]) {
+    assert.ok(permissions.includes(`${feature}=()`), `Permissions-Policy must disable ${feature}`);
+  }
+
+  const html = readRepoFile("web/index.html");
+  assert.doesNotMatch(html, /\sstyle="|\son\w+="|<style\b/i);
+  for (const [tag] of html.matchAll(/<script\b[^>]*>/gi)) {
+    assert.match(tag, /type="application\/ld\+json"|\ssrc="\//);
+  }
 });
 
 test("robots.txt, sitemap.xml, and _headers expose expected crawler and security metadata", () => {

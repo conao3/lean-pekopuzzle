@@ -4,7 +4,7 @@ export const BACKUP_KEY = "pekopuzzle_progress_v1.original";
 const MAX_LEVEL_COUNTS_LENGTH = 16;
 const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
-interface PlayerProgress {
+export interface PlayerProgress {
   totalPoints: number;
   clearedCount: number;
   streak: number;
@@ -65,6 +65,22 @@ function decode(raw: string): PlayerProgress {
   clean.levelCounts = (rec.levelCounts as number[]).slice();
   if (clean.levelCounts.length === 4) clean.levelCounts.push(0);
   return clean;
+}
+
+// Validate an untrusted progress value with the same rules as a stored record.
+export function parseProgress(value: unknown): PlayerProgress {
+  return decode(JSON.stringify(value) ?? "null");
+}
+
+// True when replacing `from` with `to` would lose a score the player can see.
+export function lowersProgress(from: PlayerProgress, to: PlayerProgress): boolean {
+  return (
+    to.totalPoints < from.totalPoints ||
+    to.clearedCount < from.clearedCount ||
+    to.streak < from.streak ||
+    to.bestStreak < from.bestStreak ||
+    from.levelCounts.some((count, i) => (to.levelCounts[i] ?? 0) < count)
+  );
 }
 
 function isValidChange(change: ProgressChange): boolean {
@@ -158,6 +174,38 @@ export class ProgressStore {
     this.value = { ...next, levelCounts: next.levelCounts.slice() };
     this.pending = [];
     this.unsaved = false;
+  }
+
+  // Replace the whole record, lower counters included, on an explicit restore. The backup of the
+  // first record is created if it is missing and is never overwritten. Changes recorded before the
+  // call are replaced with it. Resolves to false, leaving the current record in place, if storage
+  // fails.
+  async replace(progress: PlayerProgress): Promise<boolean> {
+    const next = parseProgress(progress);
+    const replaced = new Set(this.pending);
+    const commit = () => {
+      const storage = this.storage();
+      const raw = storage.getItem(PROGRESS_KEY);
+      if (raw !== null && storage.getItem(BACKUP_KEY) === null) storage.setItem(BACKUP_KEY, raw);
+      storage.setItem(PROGRESS_KEY, JSON.stringify(next));
+      this.hasRecord = true;
+      this.saved = next;
+      this.pending = this.pending.filter((change) => !replaced.has(change));
+      this.value = { ...next, levelCounts: next.levelCounts.slice() };
+      for (const change of this.pending) applyChange(this.value, change);
+      this.unsaved = this.pending.length > 0;
+    };
+    await this.saving;
+    try {
+      if (globalThis.navigator?.locks) {
+        await navigator.locks.request(PROGRESS_KEY, async () => commit());
+      } else {
+        commit();
+      }
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   flush(): Promise<void> {

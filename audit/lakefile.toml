@@ -1,0 +1,15 @@
+name = "pekopuzzle-assay"
+defaultTargets = ["Assay"]
+
+[[lean_lib]]
+name = "Assay"
+globs = ["Assay.+"]
+
+[[require]]
+name = "pekopuzzle"
+path = ".."
+
+[[require]]
+name = "leanassay"
+git = "https://github.com/conao3/lean-leanassay"
+rev = "da091b2d76c449ecb2894de1e7f9650c5a2edb0f"

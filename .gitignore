@@ -1,5 +1,6 @@
 /result
 /.lake/
+/audit/.lake/
 /web/node_modules/
 /web/dist/
 /.wrangler/

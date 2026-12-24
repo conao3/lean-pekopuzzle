@@ -22,8 +22,66 @@
       imports = [ inputs.treefmt-nix.flakeModule ];
 
       perSystem =
-        { pkgs, system, ... }:
         {
+          pkgs,
+          lib,
+          self',
+          system,
+          ...
+        }:
+        {
+          packages = {
+            default = self'.packages.pekopuzzle-verify;
+
+            pekopuzzle-verify = pkgs.stdenv.mkDerivation {
+              name = "pekopuzzle-verify";
+              src = lib.fileset.toSource {
+                root = ./.;
+                fileset = lib.fileset.unions [
+                  ./Pekopuzzle
+                  ./Pekopuzzle.lean
+                  ./VerifyCli.lean
+                  ./lake-manifest.json
+                  ./lakefile.toml
+                  ./lean-toolchain
+                ];
+              };
+              nativeBuildInputs = [ pkgs.lean4 ];
+              buildPhase = ''
+                runHook preBuild
+                lake build --wfail
+                runHook postBuild
+              '';
+              installPhase = ''
+                runHook preInstall
+                install -Dm755 .lake/build/bin/pekopuzzle-verify $out/bin/pekopuzzle-verify
+                runHook postInstall
+              '';
+              meta = {
+                description = "Native Lean verifier for 1-Star Star Battle boards";
+                license = lib.licenses.asl20;
+                mainProgram = "pekopuzzle-verify";
+              };
+            };
+
+            web = pkgs.buildNpmPackage {
+              name = "pekopuzzle-web";
+              src = ./web;
+              nodejs = pkgs.nodejs_24;
+              npmDepsHash = "sha256-jhKJJeH3LHDv4mcAyq/KcVbRCTZZPSDHmkRmQx4bwMQ=";
+              installPhase = ''
+                runHook preInstall
+                cp -r dist $out
+                runHook postInstall
+              '';
+              meta.license = lib.licenses.asl20;
+            };
+          };
+
+          checks = {
+            inherit (self'.packages) pekopuzzle-verify web;
+          };
+
           devShells.default = pkgs.mkShell {
             packages = with pkgs; [
               lean4

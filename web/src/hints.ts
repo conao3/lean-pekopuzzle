@@ -41,11 +41,11 @@ function groupLabel(
   lang: Lang,
   colorTheme: ColorTheme,
 ): string {
-  const kind = Number(g.kind);
+  const { kind } = g;
   const idx = Number(g.idx);
-  if (kind === 0) return formatRowLabel(idx, lang);
-  if (kind === 1) return formatColLabel(idx, n, lang);
-  if (kind === 3) {
+  if (kind === "row") return formatRowLabel(idx, lang);
+  if (kind === "col") return formatColLabel(idx, n, lang);
+  if (kind === "box2") {
     const idx2 = Number(g.idx2 ?? 0);
     const tl = formatCoordForLang(idx, idx2, n, lang);
     const br = formatCoordForLang(Math.min(n - 1, idx + 1), Math.min(n - 1, idx2 + 1), n, lang);
@@ -108,7 +108,7 @@ export function describeMoveExplanation(
   if (exp.kind === "direct" && exp.steps.length === 1) {
     const step = exp.steps[0];
     const stepView = describeAction(step.action, regionGrid, coord, lang, 1, colorTheme);
-    const isPlace = Number(step.action.rule) === 0;
+    const isPlace = step.action.rule === "placeSingle";
     return {
       tag: ex.directTag(stepView.tag),
       level: stepView.level,
@@ -168,13 +168,13 @@ export function describeAction(
   const c = Number(act.targetCol);
   const targetLabel = here ?? formatCoordForLang(r, c, n, lang);
   const groupName = (g: Pekopuzzle_ApiGroup) => groupLabel(g, n, lang, colorTheme);
-  const rule = Number(act.rule);
+  const { rule } = act;
   const level = Number(act.level);
   const g1 = act.groups1[0];
   const g2 = act.groups2[0];
   const h = UI_STRINGS[lang].hints;
 
-  if (rule === 0) {
+  if (rule === "placeSingle") {
     return {
       level,
       legend: h.legendPlace,
@@ -182,7 +182,7 @@ export function describeAction(
     };
   }
 
-  if (rule === 1) {
+  if (rule === "excludeConflict") {
     const fr = Number(act.fromRow);
     const fc = Number(act.fromCol);
     const fromCoord = formatCoordForLang(fr, fc, n, lang);
@@ -197,7 +197,7 @@ export function describeAction(
     };
   }
 
-  if (rule === 2) {
+  if (rule === "groupContainment") {
     return {
       level,
       legend: h.legendExclude,
@@ -210,7 +210,7 @@ export function describeAction(
     };
   }
 
-  if (rule === 3) {
+  if (rule === "commonNeighbor") {
     return {
       level,
       legend: h.legendExclude,
@@ -218,7 +218,7 @@ export function describeAction(
     };
   }
 
-  if (rule === 6) {
+  if (rule === "commonConflict") {
     return {
       level,
       legend: h.legendExclude,
@@ -228,7 +228,7 @@ export function describeAction(
 
   const s1 = h.joinList(act.groups1.map(groupName));
   const s2 = h.joinList(act.groups2.map(groupName));
-  if (rule === 4) {
+  if (rule === "subsetExclusion") {
     return {
       level,
       legend: h.legendExclude,

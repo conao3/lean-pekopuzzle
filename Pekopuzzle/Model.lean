@@ -18,6 +18,10 @@ theorem natDist_self (a : Nat) : natDist a a = 0 := by
   unfold natDist
   omega
 
+theorem natDist_eq_max_sub_min (a b : Nat) : natDist a b = max a b - min a b := by
+  unfold natDist
+  omega
+
 def isAdjacent {n : Nat} (p q : Coord n) : Prop :=
   p ≠ q ∧ natDist p.1.val q.1.val ≤ 1 ∧ natDist p.2.val q.2.val ≤ 1
 
@@ -260,5 +264,27 @@ theorem isValidSolutionB_sound {n : Nat} (b : Board n) (sol : Solution n)
         (isAdjacentB_eq_true_iff _ _).2 hadj
       rw [htrue] at hnotAdj
       cases hnotAdj
+
+theorem isValidSolutionB_eq_true_iff {n : Nat} (b : Board n) (sol : Solution n) :
+    isValidSolutionB b sol = true ↔ ValidSolution b sol := by
+  refine ⟨isValidSolutionB_sound b sol, fun hval => ?_⟩
+  unfold isValidSolutionB
+  simp only [Bool.and_eq_true, List.all_eq_true, List.any_eq_true,
+    Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq]
+  refine ⟨⟨fun r₁ _ r₂ _ => ⟨⟨?_, ?_⟩, ?_⟩, fun c _ => ?_⟩, fun g _ => ?_⟩
+  · by_cases h : sol r₁ = sol r₂
+    · exact Or.inr (hval.col_inj r₁ r₂ h)
+    · exact Or.inl h
+  · by_cases h : b.region r₁ (sol r₁) = b.region r₂ (sol r₂)
+    · exact Or.inr (hval.reg_inj r₁ r₂ h)
+    · exact Or.inl h
+  · by_cases h : r₁ = r₂
+    · exact Or.inl h
+    · refine Or.inr (Bool.eq_false_iff.mpr fun hadj => ?_)
+      exact hval.no_adj r₁ r₂ h ((isAdjacentB_eq_true_iff _ _).1 hadj)
+  · obtain ⟨r, hr⟩ := hval.col_surj c
+    exact ⟨r, mem_allFins r, hr⟩
+  · obtain ⟨r, hr⟩ := hval.reg_surj g
+    exact ⟨r, mem_allFins r, hr⟩
 
 end Pekopuzzle

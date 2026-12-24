@@ -6,6 +6,9 @@ import {
 } from "./logicDispatch.ts";
 import type { LogicWorkerErrorResponse } from "./logicWorker.ts";
 
+// Milliseconds a shared board may occupy the worker before it is rejected as unverifiable.
+export const SHARED_VERIFY_TIMEOUT_MS = 10_000;
+
 interface QueuedTask {
   req: LogicWorkerRequest;
   resolve: (res: LogicWorkerResponse) => void;
@@ -16,11 +19,14 @@ interface QueuedTask {
  * Dedicated off-main-thread client for Lean-verified move scoring, hints,
  * reverse-inference explanations, and shared board verification.
  * Interactive requests (hint, explain, loadShared) always run ahead of queued scoring tasks.
+ * A shared board that exceeds SHARED_VERIFY_TIMEOUT_MS resolves to null, and the remaining
+ * requests continue on a fresh worker.
  */
 export class LogicWorkerClient {
   private worker: Worker | null = null;
   private nextId = 1;
   private inFlight: QueuedTask | null = null;
+  private sharedTimer: ReturnType<typeof setTimeout> | null = null;
   private priorityQueue: QueuedTask[] = [];
   private classifyQueue: QueuedTask[] = [];
   private explanationCache: { key: string; result: Promise<MoveExplanation> } | null = null;
@@ -194,6 +200,9 @@ export class LogicWorkerClient {
     this.inFlight = next;
     try {
       this.worker.postMessage(next.req);
+      if (next.req.kind === "loadShared") {
+        this.sharedTimer = setTimeout(() => this.onSharedTimeout(next), SHARED_VERIFY_TIMEOUT_MS);
+      }
     } catch (err) {
       this.inFlight = null;
       next.reject(err);
@@ -201,9 +210,26 @@ export class LogicWorkerClient {
     }
   }
 
+  private clearSharedTimer(): void {
+    if (this.sharedTimer !== null) clearTimeout(this.sharedTimer);
+    this.sharedTimer = null;
+  }
+
+  private onSharedTimeout(task: QueuedTask): void {
+    this.sharedTimer = null;
+    if (this.inFlight !== task) return;
+    this.inFlight = null;
+    task.resolve({ id: task.req.id, kind: "loadShared", puzzle: null });
+    this.worker?.terminate();
+    this.createWorker();
+    if (this.worker) this.pump();
+    else this.flushSync();
+  }
+
   private onResponse(res: LogicWorkerResponse | LogicWorkerErrorResponse): void {
     const current = this.inFlight;
     if (!current || !res || current.req.id !== res.id) return;
+    this.clearSharedTimer();
     this.inFlight = null;
     if (res.kind === "error") {
       current.reject(new Error(res.error));
@@ -220,6 +246,7 @@ export class LogicWorkerClient {
   }
 
   private flushSync(): void {
+    this.clearSharedTimer();
     const tasks: QueuedTask[] = [];
     if (this.inFlight) {
       tasks.push(this.inFlight);

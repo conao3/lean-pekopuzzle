@@ -33,6 +33,18 @@ audit:
 	lake build
 	lake env lean Audit.lean > audit.expected
 
+# Mutation audit of the executable checkers in the separate Lake package `audit/`.
+.PHONY: assay
+assay:
+	lake -d audit build --wfail
+
+# Browser smoke check of the production build. Set CHROMIUM_PATH to use a browser other than
+# the installed Google Chrome.
+.PHONY: e2e
+e2e:
+	npm --prefix web run build
+	node web/e2e/smoke.ts
+
 .PHONY: serve
 serve:
 	npm --prefix web run preview

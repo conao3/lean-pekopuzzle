@@ -141,17 +141,17 @@ export interface MoveExplanation {
 
 function groupCells(regionGrid: number[][], g: Pekopuzzle_ApiGroup): [number, number][] {
   const n = regionGrid.length;
-  const kind = Number(g.kind);
+  const { kind } = g;
   const idx = Number(g.idx);
   const idx2 = Number(g.idx2 ?? 0);
   const out: [number, number][] = [];
   for (let r = 0; r < n; r++) {
     for (let c = 0; c < n; c++) {
       if (
-        (kind === 0 && r === idx) ||
-        (kind === 1 && c === idx) ||
-        (kind === 2 && regionGrid[r][c] === idx) ||
-        (kind === 3 && r >= idx && r <= idx + 1 && c >= idx2 && c <= idx2 + 1)
+        (kind === "row" && r === idx) ||
+        (kind === "col" && c === idx) ||
+        (kind === "region" && regionGrid[r][c] === idx) ||
+        (kind === "box2" && r >= idx && r <= idx + 1 && c >= idx2 && c <= idx2 + 1)
       ) {
         out.push([r, c]);
       }
@@ -166,7 +166,7 @@ function computeActionHighlights(
   act: Pekopuzzle_ApiAction,
   targets: [number, number][],
 ): { premiseCells: [number, number][]; scopeCells: [number, number][] } {
-  const rule = Number(act.rule);
+  const { rule } = act;
   const premiseSet = new Set<string>();
   const scopeSet = new Set<string>();
   const targetSet = new Set(targets.map(([r, c]) => `${r},${c}`));
@@ -184,17 +184,17 @@ function computeActionHighlights(
     }
   };
 
-  if (rule === 0) {
+  if (rule === "placeSingle") {
     // Forced single placement: frame the whole group so the single open cell stands out
     for (const g of act.groups1) addCells(scopeSet, g, false);
-  } else if (rule === 1) {
+  } else if (rule === "excludeConflict") {
     // Conflict with a placed Pekora: premise is the placed Pekora itself
     premiseSet.add(`${Number(act.fromRow)},${Number(act.fromCol)}`);
-  } else if (rule === 2 || rule === 4 || rule === 5) {
+  } else if (rule === "groupContainment" || rule === "subsetExclusion" || rule === "mixedHall") {
     // Group containment / Hall / Mixed Hall: open candidates of groups1 are premise; groups2 is scope
     for (const g of act.groups1) addCells(premiseSet, g, true);
     for (const g of act.groups2) addCells(scopeSet, g, false);
-  } else if (rule === 3 || rule === 6) {
+  } else if (rule === "commonNeighbor" || rule === "commonConflict") {
     // Common 8-neighbor / common conflict: open candidates of groups1 are premise
     for (const g of act.groups1) addCells(premiseSet, g, true);
   }
@@ -280,8 +280,7 @@ export function explainPlayerMove(
     move.c,
     move.mark,
   );
-  const mode = Number(res.mode);
-  if (mode === 0 || res.steps.length === 0) {
+  if (res.mode === "undetermined" || res.steps.length === 0) {
     return {
       kind: "undetermined",
       move,
@@ -299,11 +298,11 @@ export function explainPlayerMove(
       target,
     ]);
     steps.push({ action: act, target, premiseCells, scopeCells });
-    simState[target[0]][target[1]] = Number(act.rule) === 0 ? PLACED : EXCLUDED;
+    simState[target[0]][target[1]] = act.rule === "placeSingle" ? PLACED : EXCLUDED;
   }
 
   return {
-    kind: mode === 1 ? "direct" : "chain",
+    kind: res.mode,
     move,
     level: Number(res.level),
     steps,
@@ -457,7 +456,7 @@ function generateConnectedRegions(
   return grid;
 }
 
-function isRegionConnected(grid: number[][], reg: number): boolean {
+export function isRegionConnected(grid: number[][], reg: number): boolean {
   const n = grid.length;
   let total = 0;
   let start: [number, number] | null = null;
@@ -684,13 +683,17 @@ export function computeClearBonus(
   return { total, parts };
 }
 
+function toRegionGrid(flatRegions: number[]): number[][] {
+  return Array.from({ length: SIZE }, (_, r) => flatRegions.slice(r * SIZE, (r + 1) * SIZE));
+}
+
 function verifyPuzzle(flatRegions: number[], maxLevel: number): VerifiedPuzzle | null {
   const solved = Pekopuzzle.solveFlat(SIZE, maxLevel, flatRegions);
   if (!solved.solved) return null;
 
   const maxLevelUsed = Number(solved.maxLevelUsed);
   return {
-    regionGrid: Array.from({ length: SIZE }, (_, r) => flatRegions.slice(r * SIZE, (r + 1) * SIZE)),
+    regionGrid: toRegionGrid(flatRegions),
     flatRegions,
     solutionCols: solved.solution.map(Number),
     maxLevelUsed,
@@ -728,8 +731,14 @@ export function difficultyFromMaxLevel(maxLevelUsed: number): Difficulty {
   return "pekora";
 }
 
-// Decode a 44-char shared board code and verify uniqueness + guess-free solvability in Lean.
+// Decode a 44-char shared board code, require every region to be orthogonally connected, and
+// verify uniqueness + guess-free solvability in Lean.
 export function loadSharedPuzzle(code: string): VerifiedPuzzle | null {
   const flatRegions = decodeBoardCode(code);
-  return flatRegions ? verifyPuzzle(flatRegions, 5) : null;
+  if (!flatRegions) return null;
+  const regionGrid = toRegionGrid(flatRegions);
+  for (let reg = 0; reg < SIZE; reg++) {
+    if (!isRegionConnected(regionGrid, reg)) return null;
+  }
+  return verifyPuzzle(flatRegions, 5);
 }

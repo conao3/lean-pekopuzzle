@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Pekopuzzle } from "./src/_lean/Pekopuzzle/Api.ts";
+import { Pekopuzzle, type Pekopuzzle_ApiAction } from "./src/_lean/Pekopuzzle/Api.ts";
 import {
   CUD_REGIONS,
   EXCLUDED,
@@ -48,10 +48,10 @@ function batch(level: number, state: number[][]) {
 test("a six-cell Hall deduction beats a one-cell common conflict", () => {
   const smaller = hint(position, 3);
   assert.equal(smaller.kind, "deduction");
-  assert.equal(Number(smaller.action?.rule), 6);
+  assert.equal(smaller.action?.rule, "commonConflict");
   assert.deepEqual(smaller.targets, [[5, 8]]);
   const best = hint(position);
-  assert.equal(Number(best.action?.rule), 4);
+  assert.equal(best.action?.rule, "subsetExclusion");
   assert.deepEqual(best.targets, [[3, 0], [3, 5], [4, 0], [4, 5], [5, 0], [6, 0]]);
   assert.deepEqual(batch(4, position), batch(5, position));
   assert.deepEqual(Pekopuzzle.findHintFlat(SIZE, 5, flatRegions, position.flat()), best.action);
@@ -157,16 +157,16 @@ test("the logic client reuses hint promises for the same puzzle, marks, and cap"
 
 test("recompute mixed Hall covers after each visible batch without counting marked cells twice", () => {
   const state = position.map(row => row.slice());
-  for (const [rule, count] of [[4, 6], [5, 4], [0, 1]]) {
+  for (const [rule, count] of [["subsetExclusion", 6], ["mixedHall", 4], ["placeSingle", 1]] as const) {
     const next = hint(state);
-    assert.equal(Number(next.action?.rule), rule);
+    assert.equal(next.action?.rule, rule);
     assert.equal(next.targets.length, count);
     assert.ok(next.kind === "deduction");
     const { targetRow, targetCol } = next.action;
     assert.ok(next.targets.some(([r, c]) => r === Number(targetRow) && c === Number(targetCol)));
     for (const [r, c] of next.targets) {
       assert.equal(state[r][c], UNKNOWN);
-      if (rule === 0) {
+      if (rule === "placeSingle") {
         assert.equal(solutionCols[r], c);
         state[r][c] = PLACED;
       } else {
@@ -183,7 +183,7 @@ test("compare different placements within the same rule", () => {
   state[1][0] = PLACED;
   state[8][6] = PLACED;
   const best = hint(state);
-  assert.equal(Number(best.action?.rule), 1);
+  assert.equal(best.action?.rule, "excludeConflict");
   assert.deepEqual(best.premiseCells, [[1, 0]]);
   assert.equal(best.targets.length, 26);
 });
@@ -209,7 +209,7 @@ test("a forced placement beats a conflict exclusion and a larger Lv2+ exclusion"
   assert.deepEqual(directLevels(state, hallTargets), [4, 4, 4, 4, 4, 4]);
   for (const level of [1, 2, 3, 4, 5]) {
     const next = hint(state, level);
-    assert.equal(Number(next.action?.rule), 0);
+    assert.equal(next.action?.rule, "placeSingle");
     assert.deepEqual(next.targets, [[0, 2]]);
   }
 });
@@ -219,7 +219,7 @@ test("without a forced placement a conflict exclusion beats a larger Lv2+ exclus
   assert.deepEqual(directLevels(state, hallTargets), [4, 4, 4, 4, 4, 4]);
   for (const level of [1, 5]) {
     const next = hint(state, level);
-    assert.equal(Number(next.action?.rule), 1);
+    assert.equal(next.action?.rule, "excludeConflict");
     assert.deepEqual(next.premiseCells, [[7, 3]]);
     assert.deepEqual(next.targets, conflictTargets);
   }
@@ -229,11 +229,11 @@ test("place forced cells first on an open board", () => {
   const state = regionGrid.map(row => row.map(() => UNKNOWN));
   for (const level of [1, 2, 3, 5]) {
     const next = batch(level, state)!;
-    assert.equal(Number(next.action.rule), 0);
+    assert.equal(next.action.rule, "placeSingle");
     assert.deepEqual(next.targets.map(t => [Number(t.row), Number(t.col)]), [[8, solutionCols[8]]]);
   }
   const singles = regionGrid.map((row, r) => row.map((_, c) => solutionCols[r] === c ? UNKNOWN : EXCLUDED));
-  assert.equal(Number(hint(singles).action?.rule), 0);
+  assert.equal(hint(singles).action?.rule, "placeSingle");
 });
 
 test("prefer the simpler rule on a tie between Lv2+ exclusions", () => {
@@ -246,7 +246,7 @@ test("prefer the simpler rule on a tie between Lv2+ exclusions", () => {
   assert.equal(Pekopuzzle.findHintBatchFlat(4, 2, regions, state), null);
   for (const level of [3, 4, 5]) {
     const next = Pekopuzzle.findHintBatchFlat(4, level, regions, state)!;
-    assert.equal(Number(next.action.rule), 3);
+    assert.equal(next.action.rule, "commonNeighbor");
     assert.deepEqual(next.targets.map(t => [Number(t.row), Number(t.col)]), [[1, 2], [3, 2]]);
   }
 });
@@ -263,7 +263,7 @@ test("correct a mistaken cross before a forced placement", () => {
   const state = withConflict();
   state[5][2] = EXCLUDED;
   state[5][solutionCols[5]] = EXCLUDED;
-  assert.equal(Number(batch(5, state)!.action.rule), 0);
+  assert.equal(batch(5, state)!.action.rule, "placeSingle");
   for (const level of [1, 5]) {
     const result = hint(state, level);
     assert.equal(result.kind, "mistakeX");
@@ -309,14 +309,14 @@ test("hint formatters accept an explicit colorTheme without mutating global them
   );
 
   // Region 8 is "Pink" / "ピンク" in pastel, and "Ivory" / "クリーム" in CUD.
-  const forcedAction = {
+  const forcedAction: Pekopuzzle_ApiAction = {
     level: 1n,
-    rule: 0n,
+    rule: "placeSingle",
     targetRow: 0n,
     targetCol: 0n,
     fromRow: 0n,
     fromCol: 0n,
-    groups1: [{ kind: 2n, idx: 8n, idx2: 0n }],
+    groups1: [{ kind: "region", idx: 8n, idx2: 0n }],
     groups2: [],
   };
   const forcedHint = {
@@ -333,11 +333,11 @@ test("hint formatters accept an explicit colorTheme without mutating global them
   assert.match(describeHint(forcedHint, regionGrid, "ja", "cud").message, /クリームエリア/);
   assert.equal(getActiveColorTheme(), "pastel");
 
-  // Same-region conflict (rule 1) at a cell belonging to region 3 ("Lime"/"黄緑" vs "Green"/"緑").
+  // Same-region conflict at a cell belonging to region 3 ("Lime"/"黄緑" vs "Green"/"緑").
   const grid3 = Array.from({ length: SIZE }, () => Array<number>(SIZE).fill(3));
-  const conflictAction = {
+  const conflictAction: Pekopuzzle_ApiAction = {
     level: 1n,
-    rule: 1n,
+    rule: "excludeConflict",
     targetRow: 0n,
     targetCol: 4n,
     fromRow: 4n,

@@ -2,20 +2,46 @@ import Pekopuzzle.Solver
 
 namespace Pekopuzzle
 
+/-- Kind of a group or slot, exported as a TypeScript string literal union. -/
+inductive ApiGroupKind where
+  | row
+  | col
+  | region
+  | box2
+  deriving DecidableEq, Repr
+
+/-- Deduction rule of an exported step, named after the constructors of `Action`. -/
+inductive ApiRule where
+  | placeSingle
+  | excludeConflict
+  | groupContainment
+  | commonNeighbor
+  | commonConflict
+  | subsetExclusion
+  | mixedHall
+  deriving DecidableEq, Repr
+
+/-- How a player move is justified: `undetermined` when it is not deducible yet, `direct`
+    for a single deduction step, and `chain` for a multi-step lookahead. -/
+inductive ApiExplanationMode where
+  | undetermined
+  | direct
+  | chain
+  deriving DecidableEq, Repr
+
 /-- Plain data representation of a group or slot for leanfran TypeScript export.
-    kind: 0 = row, 1 = col, 2 = region, 3 = 2x2 box (top-left at (idx, idx2)). -/
+    A row, column, or region is identified by `idx`; a 2x2 box has its top-left cell
+    at `(idx, idx2)`. -/
 structure ApiGroup where
-  kind : Nat
+  kind : ApiGroupKind
   idx : Nat
   idx2 : Nat
   deriving Repr
 
-/-- Plain data representation of a deduction step for leanfran TypeScript export.
-    rule: 0 = placeSingle, 1 = excludeConflict, 2 = groupContainment,
-          3 = commonNeighbor, 4 = subsetExclusion, 5 = mixedHall, 6 = commonConflict. -/
+/-- Plain data representation of a deduction step for leanfran TypeScript export. -/
 structure ApiAction where
   level : Nat
-  rule : Nat
+  rule : ApiRule
   targetRow : Nat
   targetCol : Nat
   fromRow : Nat
@@ -45,47 +71,44 @@ structure ApiSolveResult where
   trace : List ApiAction
   deriving Repr
 
-/-- Plain data representation of reverse-inferred justification for a player move.
-    mode: 0 = not logically deducible yet from prevState,
-          1 = direct single-step deduction,
-          2 = multi-step lookahead chain. -/
+/-- Plain data representation of reverse-inferred justification for a player move. -/
 structure ApiMoveExplanation where
-  mode : Nat
+  mode : ApiExplanationMode
   level : Nat
   steps : List ApiAction
   deriving Repr
 
 private def toApiGroup {n : Nat} : Group n → ApiGroup
-  | .row r => { kind := 0, idx := r.val, idx2 := 0 }
-  | .col c => { kind := 1, idx := c.val, idx2 := 0 }
-  | .reg g => { kind := 2, idx := g.val, idx2 := 0 }
+  | .row r => { kind := .row, idx := r.val, idx2 := 0 }
+  | .col c => { kind := .col, idx := c.val, idx2 := 0 }
+  | .reg g => { kind := .region, idx := g.val, idx2 := 0 }
 
 private def toApiSlot {n : Nat} : Slot n → ApiGroup
   | .group G => toApiGroup G
-  | .box2 r c => { kind := 3, idx := r.val, idx2 := c.val }
+  | .box2 r c => { kind := .box2, idx := r.val, idx2 := c.val }
 
 private def toApiAction {n : Nat} : Action n → ApiAction
   | .placeSingle G p =>
-    { level := 1, rule := 0, targetRow := p.1.val, targetCol := p.2.val,
+    { level := 1, rule := .placeSingle, targetRow := p.1.val, targetCol := p.2.val,
       fromRow := 0, fromCol := 0, groups1 := [toApiGroup G], groups2 := [] }
   | .excludeConflict p q =>
-    { level := 1, rule := 1, targetRow := q.1.val, targetCol := q.2.val,
+    { level := 1, rule := .excludeConflict, targetRow := q.1.val, targetCol := q.2.val,
       fromRow := p.1.val, fromCol := p.2.val, groups1 := [], groups2 := [] }
   | .groupContainment G₁ G₂ q =>
-    { level := 2, rule := 2, targetRow := q.1.val, targetCol := q.2.val,
+    { level := 2, rule := .groupContainment, targetRow := q.1.val, targetCol := q.2.val,
       fromRow := 0, fromCol := 0, groups1 := [toApiGroup G₁], groups2 := [toApiGroup G₂] }
   | .commonNeighbor G q =>
-    { level := 3, rule := 3, targetRow := q.1.val, targetCol := q.2.val,
+    { level := 3, rule := .commonNeighbor, targetRow := q.1.val, targetCol := q.2.val,
       fromRow := 0, fromCol := 0, groups1 := [toApiGroup G], groups2 := [] }
   | .commonConflict G q =>
-    { level := 3, rule := 6, targetRow := q.1.val, targetCol := q.2.val,
+    { level := 3, rule := .commonConflict, targetRow := q.1.val, targetCol := q.2.val,
       fromRow := 0, fromCol := 0, groups1 := [toApiGroup G], groups2 := [] }
   | .subsetExclusion Gs₁ Gs₂ _ q =>
-    { level := 4, rule := 4, targetRow := q.1.val, targetCol := q.2.val,
+    { level := 4, rule := .subsetExclusion, targetRow := q.1.val, targetCol := q.2.val,
       fromRow := 0, fromCol := 0,
       groups1 := Gs₁.map toApiGroup, groups2 := Gs₂.map toApiGroup }
   | .mixedHall Gs₁ Ss₂ _ q =>
-    { level := 5, rule := 5, targetRow := q.1.val, targetCol := q.2.val,
+    { level := 5, rule := .mixedHall, targetRow := q.1.val, targetCol := q.2.val,
       fromRow := 0, fromCol := 0,
       groups1 := Gs₁.map toApiGroup, groups2 := Ss₂.map toApiSlot }
 
@@ -556,6 +579,29 @@ def isValidSolutionFlat (n : Nat) (flatRegions : Array Nat) (solCols : Array Nat
     else false
   else false
 
+/-- Soundness theorem for the exported solution check: an accepted `solCols` lists, row by row,
+    the columns of a valid solution of the board. -/
+theorem isValidSolutionFlat_sound (n : Nat) (flatRegions : Array Nat) (solCols : Array Nat)
+    (hpos : 0 < n) (h : isValidSolutionFlat n flatRegions solCols = true) :
+    ∃ sol : Solution n, (∀ r : Fin n, solCols[r.val]? = some (sol r).val) ∧
+      ValidSolution (boardOfFlat n hpos flatRegions) sol := by
+  unfold isValidSolutionFlat at h
+  rw [dite_eq_left hpos] at h
+  split at h
+  · rename_i hshape
+    simp only [Bool.and_eq_true, beq_iff_eq] at hshape
+    dsimp only at h
+    split at h
+    · rename_i hbound
+      refine ⟨_, ?_, isValidSolutionB_sound _ _ h⟩
+      intro r
+      have hr : r.val < solCols.size := by rw [hshape.2]; exact r.isLt
+      have hlt : solCols[r.val] < n := by
+        simpa using (Array.all_eq_true.mp hbound) r.val hr
+      simp [hr, hlt]
+    · cases h
+  · cases h
+
 /-! ### Screening candidate boards for the two highest difficulties
 
 A bit represents a cell that can still contain a piece. Intersecting the conflicts
@@ -989,21 +1035,139 @@ private def findMinimalTrace {n : Nat} (b : Board n) (target : Coord n) (desired
     runUntilMarkTrace lv b target desired fuel arr []
 
 private def noExplanation : ApiMoveExplanation :=
-  { mode := 0, level := 0, steps := [] }
+  { mode := .undetermined, level := 0, steps := [] }
 
-private def explainMark {n : Nat} (b : Board n) (q : Coord n) (desired : CellMark)
-    (arr : Array CellMark) : ApiMoveExplanation :=
+/-- Replay a deduction chain from the flat state, checking every step with `checkActionB`. -/
+def replayChain {n : Nat} (b : Board n) : Array CellMark → List (Action n) → Option (Array CellMark)
+  | arr, [] => some arr
+  | arr, act :: rest =>
+    if checkActionB b (toBoardState n arr) act then replayChain b (applyActionFlat arr act) rest
+    else none
+
+/-- Whether replaying `chain` from the flat state succeeds and gives `q` the mark `desired`. -/
+def chainReaches {n : Nat} (b : Board n) (q : Coord n) (desired : CellMark)
+    (arr : Array CellMark) (chain : List (Action n)) : Bool :=
+  match replayChain b arr chain with
+  | some final => decide (toBoardState n final q.1 q.2 = desired)
+  | none => false
+
+/-- The deduction steps that justify `desired` at `q`: a direct step when one exists, otherwise
+    the shortest checked lookahead chain. The pruned chain is preferred over the full trace,
+    and neither is returned unless `chainReaches` accepts it. -/
+def explainMarkSteps {n : Nat} (b : Board n) (q : Coord n) (desired : CellMark)
+    (arr : Array CellMark) : Option (List (Action n)) :=
   let st := toBoardState n arr
   let direct := if desired == .placed then findPlaceLv1 b st q else explainExclude b st q
   match direct with
-  | some act => { mode := 1, level := act.level, steps := [toApiAction act] }
+  | some act => some [act]
   | none =>
     match findMinimalTrace b q desired arr (2 * n * n + 8) with
-    | none => noExplanation
+    | none => none
     | some rawTrace =>
-      let chain := pruneTraceForTarget b q rawTrace
-      let level := chain.foldl (fun acc a => max acc a.level) 0
-      { mode := if chain.length == 1 then 1 else 2, level, steps := chain.map toApiAction }
+      [pruneTraceForTarget b q rawTrace, rawTrace].find? (chainReaches b q desired arr)
+
+/-- Explain `desired` at `q` as exported data, or return the `undetermined` explanation. -/
+def explainMark {n : Nat} (b : Board n) (q : Coord n) (desired : CellMark)
+    (arr : Array CellMark) : ApiMoveExplanation :=
+  match explainMarkSteps b q desired arr with
+  | none => noExplanation
+  | some chain =>
+    { mode := if chain.length == 1 then .direct else .chain
+      level := chain.foldl (fun acc a => max acc a.level) 0
+      steps := chain.map toApiAction }
+
+private theorem replayChain_sound {n : Nat} {b : Board n} :
+    ∀ {chain : List (Action n)} {arr final : Array CellMark}, arr.size = n * n →
+      replayChain b arr chain = some final →
+      toBoardState n final = chain.foldl applyAction (toBoardState n arr) ∧
+      Steps b (toBoardState n arr) (toBoardState n final)
+  | [], arr, final, _, h => by
+    simp only [replayChain, Option.some.injEq] at h
+    subst h
+    exact ⟨rfl, Steps.refl _⟩
+  | act :: rest, arr, final, hsz, h => by
+    unfold replayChain at h
+    split at h
+    · rename_i hchk
+      have hsz' : (applyActionFlat arr act).size = n * n := by rw [applyActionFlat_size, hsz]
+      obtain ⟨hfold, hsteps⟩ := replayChain_sound hsz' h
+      rw [toBoardState_applyActionFlat hsz act] at hfold hsteps
+      exact ⟨hfold, steps_prepend (checkActionB_sound hchk) hsteps⟩
+    · cases h
+
+private theorem findPlaceLv1_sound {n : Nat} {b : Board n} {st : BoardState n} {q : Coord n}
+    {act : Action n} (h : findPlaceLv1 b st q = some act) :
+    Step b st (applyAction st act) ∧ applyAction st act = setMark st q .placed := by
+  unfold findPlaceLv1 at h
+  rw [List.findSome?_eq_some_iff] at h
+  obtain ⟨_, G, _, _, hG, _⟩ := h
+  split at hG
+  · rename_i hchk
+    injection hG with hEq
+    subst hEq
+    exact ⟨checkActionB_sound hchk, rfl⟩
+  · cases hG
+
+/-- Every chain chosen for an explanation is a sequence of sound steps from the visible board
+    that ends with the player's mark at `q`. -/
+theorem explainMarkSteps_sound {n : Nat} {b : Board n} {q : Coord n} {desired : CellMark}
+    {arr : Array CellMark} {chain : List (Action n)} (hsz : arr.size = n * n)
+    (hmark : desired ≠ .unknown) (h : explainMarkSteps b q desired arr = some chain) :
+    Steps b (toBoardState n arr) (chain.foldl applyAction (toBoardState n arr)) ∧
+    chain.foldl applyAction (toBoardState n arr) q.1 q.2 = desired := by
+  unfold explainMarkSteps at h
+  dsimp only at h
+  split at h
+  · rename_i act hdirect
+    injection h with hEq
+    subst hEq
+    have hstep : Step b (toBoardState n arr) (applyAction (toBoardState n arr) act) ∧
+        applyAction (toBoardState n arr) act = setMark (toBoardState n arr) q desired := by
+      cases desired with
+      | unknown => exact absurd rfl hmark
+      | placed => exact findPlaceLv1_sound hdirect
+      | excluded => exact explainExclude_sound hdirect
+    refine ⟨Steps.tail (Steps.refl _) hstep.1, ?_⟩
+    simp only [List.foldl_cons, List.foldl_nil]
+    rw [hstep.2]
+    simp [setMark]
+  · split at h
+    · cases h
+    · have hreach := List.find?_some h
+      unfold chainReaches at hreach
+      split at hreach
+      · rename_i final hreplay
+        obtain ⟨hfold, hsteps⟩ := replayChain_sound hsz hreplay
+        rw [hfold] at hsteps hreach
+        exact ⟨hsteps, of_decide_eq_true hreach⟩
+      · cases hreach
+
+/-- Soundness theorem for move explanations: whenever `explainMark` justifies `desired` at `q`,
+    its exported steps are a chain of sound deductions from the visible board that ends with that
+    mark, and the mark agrees with every valid solution compatible with the board. -/
+theorem explainMark_sound {n : Nat} {b : Board n} {q : Coord n} {desired : CellMark}
+    {arr : Array CellMark} (hsz : arr.size = n * n) (hmark : desired ≠ .unknown)
+    (h : (explainMark b q desired arr).mode ≠ .undetermined) :
+    ∃ chain : List (Action n),
+      (explainMark b q desired arr).steps = chain.map toApiAction ∧
+      Steps b (toBoardState n arr) (chain.foldl applyAction (toBoardState n arr)) ∧
+      chain.foldl applyAction (toBoardState n arr) q.1 q.2 = desired ∧
+      ∀ sol : Solution n, ValidSolution b sol → Compatible (toBoardState n arr) sol →
+        Compatible (setMark (toBoardState n arr) q desired) sol := by
+  unfold explainMark at h ⊢
+  cases hsteps : explainMarkSteps b q desired arr with
+  | none =>
+    rw [hsteps] at h
+    exact absurd rfl h
+  | some chain =>
+    obtain ⟨hchain, hq⟩ := explainMarkSteps_sound hsz hmark hsteps
+    refine ⟨chain, rfl, hchain, hq, ?_⟩
+    intro sol hval hcomp
+    have hfinal := steps_sound hchain hval hcomp
+    cases desired with
+    | unknown => exact absurd rfl hmark
+    | placed => exact compatible_setMark_placed hcomp (hfinal.1 q.1 q.2 hq)
+    | excluded => exact compatible_setMark_excluded hcomp (hfinal.2 q.1 q.2 hq)
 
 /-- Evaluate a move with its target open, including when replacing a cross. -/
 private def withOpenTarget {α : Type} (n : Nat) (flatRegions prevFlatState : Array Nat)
@@ -1020,7 +1184,7 @@ private def withOpenTarget {α : Type} (n : Nat) (flatRegions prevFlatState : Ar
     else invalid
   else invalid
 
-/-- Return a direct deduction (mode 1), a pruned chain (mode 2), or no explanation (mode 0). -/
+/-- Return a direct deduction, a pruned chain, or the `undetermined` explanation. -/
 def explainMoveFlat (n : Nat) (flatRegions prevFlatState : Array Nat)
     (r c mark : Nat) : ApiMoveExplanation :=
   withOpenTarget n flatRegions prevFlatState r c noExplanation fun b q arr =>

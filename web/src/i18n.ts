@@ -178,6 +178,7 @@ export interface UiStrings {
   aboutGithubLabel: string;
   aboutSitesLabel: string;
   aboutPortfolioLabel: string;
+  aboutAuthorLinksAria: string;
   portfolioUrl: string;
   menuGithubLabel: string;
   hallProofLinkLabel: string;
@@ -209,6 +210,14 @@ export interface UiStrings {
   openLogicGuideBtn: string;
   statsNote: string;
   exportBtn: string;
+  importBtn: string;
+  importDone: string;
+  importInvalid: string;
+  importFailed: string;
+  confirmImportTitle: string;
+  confirmImportText: (currentPoints: number, importedPoints: number) => string;
+  confirmImportOk: string;
+  confirmImportCancel: string;
   saveWarning: string;
   guideTitle: string;
   guideIntro: string;
@@ -327,6 +336,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     aboutGithubLabel: "Lean 4 証明コードを見る (GitHub)",
     aboutSitesLabel: "公開ツール一覧",
     aboutPortfolioLabel: "ポートフォリオ",
+    aboutAuthorLinksAria: "作者のリンク",
     portfolioUrl: "https://s.conao3.com/ja/portfolio/",
     menuGithubLabel: "Lean 4 証明コードを見る (GitHub)",
     hallProofLinkLabel: "Lean 4 の証明を見る (GitHub)",
@@ -393,6 +403,15 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     statsNote:
       "高度な論理を使うほど高ポイント。最後まで開かずに残したマスはクリア時に 1 マス +10pt、ノーミスやノーヒントでもボーナスが付きます。",
     exportBtn: "成績と設定を保存する (JSON)",
+    importBtn: "成績と設定を復元する (JSON)",
+    importDone: "成績と設定を復元しました。",
+    importInvalid: "このファイルは復元できません。このゲームで保存した JSON ファイルを選んでください。",
+    importFailed: "成績を保存できなかったため、復元を中止しました。",
+    confirmImportTitle: "今より低い成績に戻しますか？",
+    confirmImportText: (current, imported) =>
+      `今の成績（${current}pt）をバックアップの成績（${imported}pt）で置き換えます。クリア数やレベル別の回数も置き換わり、元に戻せません。`,
+    confirmImportOk: "置き換える",
+    confirmImportCancel: "今の成績を残す",
     saveWarning: "成績や設定を保存できません。ページを閉じる前に、★から記録をダウンロードしてください。",
     guideTitle: "論理のテクニック図鑑",
     guideIntro:
@@ -642,6 +661,7 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     aboutGithubLabel: "Lean 4 Proofs & Code (GitHub)",
     aboutSitesLabel: "More Tools",
     aboutPortfolioLabel: "Portfolio",
+    aboutAuthorLinksAria: "Author links",
     portfolioUrl: "https://s.conao3.com/en/portfolio/",
     menuGithubLabel: "Lean 4 Proofs & Code (GitHub)",
     hallProofLinkLabel: "Inspect Lean 4 Proof (GitHub)",
@@ -708,6 +728,15 @@ export const UI_STRINGS: Record<Lang, UiStrings> = {
     statsNote:
       "Higher-level deductions earn more points. Unopened cells left at clear award +10pt each, plus bonuses for no misses and no hints.",
     exportBtn: "Download scores and settings (JSON)",
+    importBtn: "Restore scores and settings (JSON)",
+    importDone: "Scores and settings restored.",
+    importInvalid: "This file cannot be restored. Choose a JSON file downloaded from this game.",
+    importFailed: "The scores could not be saved, so nothing was restored.",
+    confirmImportTitle: "Restore lower scores?",
+    confirmImportText: (current, imported) =>
+      `Your current record (${current}pt) will be replaced by the backup (${imported}pt), including clears and level counts. This cannot be undone.`,
+    confirmImportOk: "Replace",
+    confirmImportCancel: "Keep Current Scores",
     saveWarning: "Scores or settings could not be saved. Download your records from ★ before closing this page.",
     guideTitle: "Logic Technique Guide",
     guideIntro:

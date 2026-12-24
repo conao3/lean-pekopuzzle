@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DIFFICULTY_CONFIG, SIZE, type Difficulty } from "./src/generator.ts";
+import { Pekopuzzle } from "./src/_lean/Pekopuzzle/Api.ts";
+import {
+  DIFFICULTY_CONFIG,
+  SIZE,
+  isRegionConnected,
+  loadSharedPuzzle,
+  type Difficulty,
+} from "./src/generator.ts";
 import { RESERVE } from "./src/puzzlePool.ts";
 import { decodeBoardCode, encodeBoardCode } from "./src/shareCode.ts";
 
@@ -54,6 +61,15 @@ test("accepts minimum and maximum valid base-9 integers containing all 9 regions
   assert.equal(decodeBoardCode(encodeRawBigInt(MAX_VALUE)), null);
   assert.equal(decodeBoardCode(encodeRawBigInt(MAX_VALUE + 1n)), null);
   assert.equal(decodeBoardCode("_".repeat(44)), null);
+});
+
+test("rejects a shared board with a disconnected region even though Lean solves it", () => {
+  const code = "ABIc9Q1BUUxkSFz4QVoQ6SbW5JIgBsx7FmzvR4x6qVQK";
+  const flat = decodeBoardCode(code)!;
+  const grid = Array.from({ length: SIZE }, (_, r) => flat.slice(r * SIZE, (r + 1) * SIZE));
+  assert.ok(Array.from({ length: SIZE }, (_, reg) => reg).some((reg) => !isRegionConnected(grid, reg)));
+  assert.equal(Pekopuzzle.solveFlat(SIZE, 5, flat).solved, true);
+  assert.equal(loadSharedPuzzle(code), null);
 });
 
 test("rejects boards missing any one of the 9 regions", () => {

@@ -29,9 +29,9 @@ function basic(regions: Grid, state: Grid) {
   if (!act) return null;
   return {
     level: Number(act.level),
-    rule: Number(act.rule),
+    rule: act.rule,
     target: [Number(act.targetRow), Number(act.targetCol)],
-    groups: act.groups1.map(g => [Number(g.kind), Number(g.idx)]),
+    groups: act.groups1.map(g => [g.kind, Number(g.idx)]),
   };
 }
 
@@ -73,7 +73,7 @@ const chainRegions = regionsFrom((r, c) => {
 
 test("a single-cell region forces its Pekora on an empty board", () => {
   const found = basic(singleCellRegions, emptyGrid());
-  assert.deepEqual(found, { level: 1, rule: 0, target: [0, 0], groups: [[2, 0]] });
+  assert.deepEqual(found, { level: 1, rule: "placeSingle", target: [0, 0], groups: [["region", 0]] });
 });
 
 test("groups that already hold a Pekora are ignored", () => {
@@ -86,21 +86,21 @@ test("a row narrowed to one cell by explicit x forces that cell and reports the 
   const rowRegions = regionsFrom(r => r);
   const state = emptyGrid();
   for (let c = 0; c < 8; c++) state[3][c] = EXCLUDED;
-  assert.deepEqual(basic(rowRegions, state), { level: 1, rule: 0, target: [3, 8], groups: [[0, 3]] });
+  assert.deepEqual(basic(rowRegions, state), { level: 1, rule: "placeSingle", target: [3, 8], groups: [["row", 3]] });
 });
 
 test("a column narrowed to one cell by explicit x forces that cell and reports the column", () => {
   const rowRegions = regionsFrom(r => r);
   const state = emptyGrid();
   for (let r = 1; r < SIZE; r++) state[r][5] = EXCLUDED;
-  assert.deepEqual(basic(rowRegions, state), { level: 1, rule: 0, target: [0, 5], groups: [[1, 5]] });
+  assert.deepEqual(basic(rowRegions, state), { level: 1, rule: "placeSingle", target: [0, 5], groups: [["col", 5]] });
 });
 
 test("conflicts with placed Pekoras count as x without any x on the board", () => {
   const state = emptyGrid();
   state[3][3] = PLACED;
   const found = basic(chainRegions, state);
-  assert.deepEqual(found, { level: 1, rule: 0, target: [4, 6], groups: [[2, 0]] });
+  assert.deepEqual(found, { level: 1, rule: "placeSingle", target: [4, 6], groups: [["region", 0]] });
 
   // Same answer once the conflict x marks are explicit, and the move scores as Lv1.
   const explicit = withConflictCrosses(chainRegions, state);
@@ -112,7 +112,7 @@ test("basic-rule placements chain from one Pekora to the next", () => {
   const state = emptyGrid();
   state[3][3] = PLACED;
   state[4][6] = PLACED;
-  assert.deepEqual(basic(chainRegions, state), { level: 1, rule: 0, target: [7, 1], groups: [[2, 8]] });
+  assert.deepEqual(basic(chainRegions, state), { level: 1, rule: "placeSingle", target: [7, 1], groups: [["region", 8]] });
 });
 
 const shared = loadSharedPuzzle("ARW8AagiAYZz2FSqRwIpUo3zboQj-7Yh6iV6dc5IH6Q0")!;
@@ -227,7 +227,7 @@ function runFrames(seq: AutoAssistSequencer, fake: ReturnType<typeof fakeHost>, 
   throw new Error("sequencer did not finish");
 }
 
-const step = (r: number, c: number): AutoPlaceStep => ({ r, c, group: { kind: 0, idx: r } });
+const step = (r: number, c: number): AutoPlaceStep => ({ r, c, group: { kind: "row", idx: r } });
 const T = ASSIST_TIMING;
 
 test("chain steps land one at a time, each after the previous landing and wave", () => {

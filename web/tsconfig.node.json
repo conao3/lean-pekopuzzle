@@ -8,6 +8,8 @@
   "include": [
     "node.d.ts",
     "*.test.ts",
+    "e2e/*.ts",
+    "src/debugApi.ts",
     "verify.ts",
     "vite.config.ts",
     "cloudflare.config.ts"
