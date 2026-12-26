@@ -1,0 +1,1317 @@
+8f705fc39802b7951a48d46dcd00c4df2acb8eca
+Lean declaration index by source line and TypeScript module declarations (tsc).
+Native executable: pekopuzzle-verify (VerifyCli.lean)
+
+
+[Pekopuzzle.lean]
+
+[Pekopuzzle/Api.lean]
+3 namespace Pekopuzzle
+6 inductive ApiGroupKind where
+14 inductive ApiRule where
+26 inductive ApiExplanationMode where
+35 structure ApiGroup where
+42 structure ApiAction where
+54 structure ApiCoord where
+61 structure ApiHintBatch where
+67 structure ApiSolveResult where
+75 structure ApiMoveExplanation where
+115 def boardOfFlat (n : Nat) (hpos : 0 < n) (flatRegions : Array Nat) : Board n where
+131 def solveFlat (n : Nat) (maxLevel : Nat) (flatRegions : Array Nat) : ApiSolveResult
+155 theorem solveFlat_unique (n : Nat) (maxLevel : Nat) (flatRegions : Array Nat)
+296 def findHintAction {n : Nat} (maxLevel : Nat) (b : Board n) (st : BoardState n) :
+321 theorem findHintAction_sound {n : Nat} {maxLevel : Nat} {b : Board n} {st : BoardState n}
+327 def findHintFlat (n : Nat) (maxLevel : Nat) (flatRegions : Array Nat) (flatState : Array Nat) :
+339 def collectBatchTargets {n : Nat} (b : Board n) (st : BoardState n) :
+365 def findHintBatch {n : Nat} (maxLevel : Nat) (b : Board n) (st : BoardState n) :
+373 theorem findHintBatch_sound {n : Nat} {maxLevel : Nat} {b : Board n} {st : BoardState n}
+427 def findHintBatchFlat (n : Nat) (maxLevel : Nat) (flatRegions : Array Nat) (flatState : Array Nat) :
+448 def basicClosureWith {n : Nat} (b : Board n) (st : BoardState n) (placed : List (Coord n)) :
+456 def basicConflictClosure {n : Nat} (b : Board n) (st : BoardState n) : BoardState n
+460 theorem basicConflictClosure_compatible {n : Nat} {b : Board n} {st : BoardState n}
+484 def findBasicAutoPlace {n : Nat} (b : Board n) (st : BoardState n) : Option (Action n)
+530 theorem findBasicAutoPlace_sound {n : Nat} {b : Board n} {st : BoardState n} {act : Action n}
+558 def findBasicAutoPlaceFlat (n : Nat) (flatRegions : Array Nat) (flatState : Array Nat) :
+569 def isValidSolutionFlat (n : Nat) (flatRegions : Array Nat) (solCols : Array Nat) : Bool
+584 theorem isValidSolutionFlat_sound (n : Nat) (flatRegions : Array Nat) (solCols : Array Nat)
+643 def mayRequireHallFlat (n level : Nat) (flatRegions : Array Nat) : Bool
+768 def explainExclude {n : Nat} (b : Board n) (st : BoardState n) (q : Coord n) : Option (Action n)
+784 def classifyExclude {n : Nat} (b : Board n) (st : BoardState n) (q : Coord n) : Nat
+861 theorem explainExclude_sound {n : Nat} {b : Board n} {st : BoardState n} {q : Coord n}
+959 theorem classifyExclude_sound {n : Nat} {b : Board n} {st : BoardState n} {q : Coord n}
+1041 def replayChain {n : Nat} (b : Board n) : Array CellMark → List (Action n) → Option (Array CellMark)
+1048 def chainReaches {n : Nat} (b : Board n) (q : Coord n) (desired : CellMark)
+1057 def explainMarkSteps {n : Nat} (b : Board n) (q : Coord n) (desired : CellMark)
+1070 def explainMark {n : Nat} (b : Board n) (q : Coord n) (desired : CellMark)
+1113 theorem explainMarkSteps_sound {n : Nat} {b : Board n} {q : Coord n} {desired : CellMark}
+1148 theorem explainMark_sound {n : Nat} {b : Board n} {q : Coord n} {desired : CellMark}
+1188 def explainMoveFlat (n : Nat) (flatRegions prevFlatState : Array Nat)
+1197 def classifyMoveFlat (n : Nat) (flatRegions prevFlatState : Array Nat) (r c mark : Nat) : Nat
+1203 end Pekopuzzle
+
+[Pekopuzzle/Model.lean]
+1 namespace Pekopuzzle
+3 abbrev Coord (n : Nat)
+5 structure Board (n : Nat) where
+8 abbrev Solution (n : Nat)
+10 def natDist (a b : Nat) : Nat
+13 theorem natDist_comm (a b : Nat) : natDist a b = natDist b a
+17 theorem natDist_self (a : Nat) : natDist a a = 0
+21 theorem natDist_eq_max_sub_min (a b : Nat) : natDist a b = max a b - min a b
+25 def isAdjacent {n : Nat} (p q : Coord n) : Prop
+28 def isAdjacentBuggy {n : Nat} (p q : Coord n) : Prop
+31 def isAdjacentB {n : Nat} (p q : Coord n) : Bool
+34 theorem isAdjacentB_eq_true_iff {n : Nat} (p q : Coord n) :
+40 theorem isAdjacent_symm {n : Nat} {p q : Coord n} (h : isAdjacent p q) :
+45 theorem isAdjacent_irrefl {n : Nat} (p : Coord n) : ¬ isAdjacent p p
+49 theorem isAdjacentBuggy_refl {n : Nat} (p : Coord n) : isAdjacentBuggy p p
+53 structure ValidSolution {n : Nat} (b : Board n) (sol : Solution n) : Prop where
+60 inductive Group (n : Nat) where
+66 def inGroup {n : Nat} (b : Board n) : Group n → Coord n → Prop
+71 def inGroupB {n : Nat} (b : Board n) : Group n → Coord n → Bool
+76 theorem inGroupB_eq_true_iff {n : Nat} (b : Board n) (G : Group n) (p : Coord n) :
+80 theorem group_exists_placed {n : Nat} (b : Board n) (sol : Solution n)
+93 theorem group_unique_placed {n : Nat} (b : Board n) (sol : Solution n)
+124 inductive Slot (n : Nat) where
+129 def inSlot {n : Nat} (b : Board n) : Slot n → Coord n → Prop
+134 def inSlotB {n : Nat} (b : Board n) : Slot n → Coord n → Bool
+140 theorem inSlotB_eq_true_iff {n : Nat} (b : Board n) (S : Slot n) (p : Coord n) :
+150 def conflicts {n : Nat} (b : Board n) (p q : Coord n) : Prop
+153 def conflictsB {n : Nat} (b : Board n) (p q : Coord n) : Bool
+158 theorem conflictsB_eq_true_iff {n : Nat} (b : Board n) (p q : Coord n) :
+174 theorem valid_no_conflict {n : Nat} (b : Board n) (sol : Solution n)
+196 theorem slot_unique_placed {n : Nat} (b : Board n) (sol : Solution n)
+213 def allFins (n : Nat) : List (Fin n)
+216 def allCoords (n : Nat) : List (Coord n)
+219 theorem mem_allFins {n : Nat} (x : Fin n) : x ∈ allFins n
+222 theorem mem_allCoords {n : Nat} (p : Coord n) : p ∈ allCoords n
+227 def isValidSolutionB {n : Nat} (b : Board n) (sol : Solution n) : Bool
+236 theorem isValidSolutionB_sound {n : Nat} (b : Board n) (sol : Solution n)
+268 theorem isValidSolutionB_eq_true_iff {n : Nat} (b : Board n) (sol : Solution n) :
+290 end Pekopuzzle
+
+[Pekopuzzle/Rules.lean]
+3 namespace Pekopuzzle
+5 def PairwiseDisjointGroups {n : Nat} (b : Board n) (Gs : List (Group n)) : Prop
+9 inductive Step {n : Nat} (b : Board n) : BoardState n → BoardState n → Prop where
+74 inductive Steps {n : Nat} (b : Board n) : BoardState n → BoardState n → Prop where
+79 inductive BuggyCommonNeighborStep {n : Nat} (b : Board n) : BoardState n → BoardState n → Prop where
+84 end Pekopuzzle
+
+[Pekopuzzle/Solver.lean]
+3 namespace Pekopuzzle
+5 inductive Action (n : Nat) where
+15 def Action.level {n : Nat} : Action n → Nat
+24 def applyAction {n : Nat} (st : BoardState n) : Action n → BoardState n
+35 def cellIdx {n : Nat} (p : Coord n) : Nat
+59 def toBoardState (n : Nat) (arr : Array CellMark) : BoardState n
+62 def initFlatState (n : Nat) : Array CellMark
+65 theorem initFlatState_size (n : Nat) : (initFlatState n).size = n * n
+68 theorem toBoardState_initFlatState (n : Nat) :
+76 def setFlat {n : Nat} (arr : Array CellMark) (p : Coord n) (m : CellMark) : Array CellMark
+79 theorem setFlat_size {n : Nat} (arr : Array CellMark) (p : Coord n) (m : CellMark) :
+83 theorem toBoardState_setFlat {n : Nat} {arr : Array CellMark} (hsz : arr.size = n * n)
+103 def applyActionFlat {n : Nat} (arr : Array CellMark) : Action n → Array CellMark
+112 theorem applyActionFlat_size {n : Nat} (arr : Array CellMark) (act : Action n) :
+116 theorem toBoardState_applyActionFlat {n : Nat} {arr : Array CellMark} (hsz : arr.size = n * n)
+123 def allGroups (n : Nat) : List (Group n)
+126 def groupCells {n : Nat} (b : Board n) : Group n → List (Coord n)
+131 theorem mem_groupCells_of_inGroup {n : Nat} {b : Board n} {G : Group n} {p : Coord n}
+147 def slotCells {n : Nat} (b : Board n) : Slot n → List (Coord n)
+156 def openCells {n : Nat} (b : Board n) (st : BoardState n) (G : Group n) : List (Coord n)
+159 def unknownCells {n : Nat} (b : Board n) (st : BoardState n) (G : Group n) : List (Coord n)
+162 def unknownCellsSlot {n : Nat} (b : Board n) (st : BoardState n) (S : Slot n) : List (Coord n)
+167 def listNodupB {α : Type} [DecidableEq α] : List α → Bool
+171 theorem listNodupB_sound {α : Type} [DecidableEq α] {xs : List α}
+184 theorem listNodupB_eq_true_iff {α : Type} [DecidableEq α] (xs : List α) :
+195 def pairwiseDisjointB {n : Nat} (b : Board n) (Gs : List (Group n)) : Bool
+202 theorem pairwiseDisjointB_sound {n : Nat} {b : Board n} {Gs : List (Group n)}
+220 def checkActionB {n : Nat} (b : Board n) (st : BoardState n) : Action n → Bool
+259 theorem checkActionB_sound {n : Nat} {b : Board n} {st : BoardState n} {act : Action n}
+344 def findLevel1 {n : Nat} (b : Board n) (st : BoardState n) : Option (Action n)
+361 def findLevel2 {n : Nat} (b : Board n) (st : BoardState n) : Option (Action n)
+398 def conflictCoords {n : Nat} (b : Board n) (p : Coord n) : List (Coord n)
+405 def findLevel3 {n : Nat} (b : Board n) (st : BoardState n) : Option (Action n)
+428 def subsetsOfSize {α : Type} : Nat → List α → List (List α)
+434 def dedupList {α : Type} [DecidableEq α] : List α → List α
+441 def hallCandidates {n : Nat} (k : Nat) (groups : List (Group n × List (Group n))) :
+445 def findLevel4Family {n : Nat} (b : Board n) (st : BoardState n)
+467 def findLevel4 {n : Nat} (b : Board n) (st : BoardState n) : Option (Action n)
+487 def slotsContainingCell {n : Nat} (b : Board n) (allowRow allowCol allowReg : Bool)
+497 def searchSlotCover {n : Nat} (b : Board n) (allowRow allowCol allowReg : Bool)
+512 def findLevel5FamilyForK {n : Nat} (b : Board n) (st : BoardState n)
+534 def findLevel5 {n : Nat} (b : Board n) (st : BoardState n) : Option (Action n)
+549 def findNextAction {n : Nat} (maxLevel : Nat) (b : Board n) (st : BoardState n) : Option (Action n)
+568 def extractCandidate {n : Nat} (st : BoardState n) : Option (Solution n)
+578 theorem extractCandidate_complete {n : Nat} {st : BoardState n} {cand : Solution n}
+600 structure SolveResult (n : Nat) where
+606 def runSolverFlat {n : Nat} (maxLevel : Nat) (b : Board n) :
+619 theorem steps_prepend {n : Nat} {b : Board n} {st₁ st₂ st₃ : BoardState n}
+625 theorem runSolverFlat_steps {n : Nat} (maxLevel : Nat) (b : Board n) :
+649 def solveBoard {n : Nat} (maxLevel : Nat) (b : Board n) : SolveResult n
+663 theorem solveBoard_unique {n : Nat} (maxLevel : Nat) (b : Board n) (cand : Solution n)
+688 end Pekopuzzle
+
+[Pekopuzzle/Soundness.lean]
+3 namespace Pekopuzzle
+77 theorem step_sound {n : Nat} {b : Board n} {st₁ st₂ : BoardState n}
+211 theorem steps_sound {n : Nat} {b : Board n} {st₁ st₂ : BoardState n}
+221 theorem deduction_forces_unique {n : Nat} {b : Board n} {st : BoardState n} {cand : Solution n}
+228 def HasUniqueSolution {n : Nat} (b : Board n) (cand : Solution n) : Prop
+233 theorem solved_implies_unique {n : Nat} {b : Board n} {st : BoardState n} {cand : Solution n}
+240 theorem deduction_contradiction_unsat {n : Nat} {b : Board n} {st : BoardState n}
+277 theorem buggy_common_neighbor_unsound :
+300 end Pekopuzzle
+
+[Pekopuzzle/State.lean]
+3 namespace Pekopuzzle
+5 inductive CellMark where
+11 abbrev BoardState (n : Nat)
+13 def initState (n : Nat) : BoardState n
+16 def setMark {n : Nat} (st : BoardState n) (p : Coord n) (m : CellMark) : BoardState n
+19 def Compatible {n : Nat} (st : BoardState n) (sol : Solution n) : Prop
+23 theorem initState_compatible {n : Nat} (sol : Solution n) :
+29 theorem compatible_setMark_placed {n : Nat} {st : BoardState n} {sol : Solution n} {p : Coord n}
+46 theorem compatible_setMark_excluded {n : Nat} {st : BoardState n} {sol : Solution n} {p : Coord n}
+63 def IsComplete {n : Nat} (st : BoardState n) (cand : Solution n) : Prop
+66 theorem complete_forces_solution {n : Nat} {st : BoardState n} {cand sol : Solution n}
+72 def IsContradiction {n : Nat} (b : Board n) (st : BoardState n) : Prop
+75 theorem contradiction_no_solution {n : Nat} {b : Board n} {st : BoardState n} {sol : Solution n}
+83 end Pekopuzzle
+
+CLI input: n maxLevel followed by n*n region IDs per nonempty stdin line.
+Output: one JSON record per line with solved, maxLevelUsed, steps, solution, trace or error.
+Options: --help, -h. Exit status 0 for valid input or help, 1 for errors.
+
+[web/src/_lean/Pekopuzzle/Api.ts]
+import * as L from "leanfran/runtime";
+export type Pekopuzzle_ApiRule = "placeSingle" | "excludeConflict" | "groupContainment" | "commonNeighbor" | "commonConflict" | "subsetExclusion" | "mixedHall";
+export type Pekopuzzle_ApiRuleInput = "placeSingle" | "excludeConflict" | "groupContainment" | "commonNeighbor" | "commonConflict" | "subsetExclusion" | "mixedHall";
+export type Pekopuzzle_ApiGroupKind = "row" | "col" | "region" | "box2";
+export type Pekopuzzle_ApiGroupKindInput = "row" | "col" | "region" | "box2";
+export type Pekopuzzle_ApiGroup = {
+    readonly kind: Pekopuzzle_ApiGroupKind;
+    readonly idx: bigint;
+    readonly idx2: bigint;
+};
+export type Pekopuzzle_ApiGroupInput = {
+    readonly kind: Pekopuzzle_ApiGroupKindInput;
+    readonly idx: bigint | number | string;
+    readonly idx2: bigint | number | string;
+};
+export type Pekopuzzle_ApiAction = {
+    readonly level: bigint;
+    readonly rule: Pekopuzzle_ApiRule;
+    readonly targetRow: bigint;
+    readonly targetCol: bigint;
+    readonly fromRow: bigint;
+    readonly fromCol: bigint;
+    readonly groups1: Pekopuzzle_ApiGroup[];
+    readonly groups2: Pekopuzzle_ApiGroup[];
+};
+export type Pekopuzzle_ApiActionInput = {
+    readonly level: bigint | number | string;
+    readonly rule: Pekopuzzle_ApiRuleInput;
+    readonly targetRow: bigint | number | string;
+    readonly targetCol: bigint | number | string;
+    readonly fromRow: bigint | number | string;
+    readonly fromCol: bigint | number | string;
+    readonly groups1: readonly Pekopuzzle_ApiGroupInput[];
+    readonly groups2: readonly Pekopuzzle_ApiGroupInput[];
+};
+export type Pekopuzzle_ApiExplanationMode = "undetermined" | "direct" | "chain";
+export type Pekopuzzle_ApiExplanationModeInput = "undetermined" | "direct" | "chain";
+export type Pekopuzzle_ApiMoveExplanation = {
+    readonly mode: Pekopuzzle_ApiExplanationMode;
+    readonly level: bigint;
+    readonly steps: Pekopuzzle_ApiAction[];
+};
+export type Pekopuzzle_ApiMoveExplanationInput = {
+    readonly mode: Pekopuzzle_ApiExplanationModeInput;
+    readonly level: bigint | number | string;
+    readonly steps: readonly Pekopuzzle_ApiActionInput[];
+};
+export type Pekopuzzle_ApiCoord = {
+    readonly row: bigint;
+    readonly col: bigint;
+};
+export type Pekopuzzle_ApiCoordInput = {
+    readonly row: bigint | number | string;
+    readonly col: bigint | number | string;
+};
+export type Pekopuzzle_ApiHintBatch = {
+    readonly action: Pekopuzzle_ApiAction;
+    readonly targets: Pekopuzzle_ApiCoord[];
+};
+export type Pekopuzzle_ApiHintBatchInput = {
+    readonly action: Pekopuzzle_ApiActionInput;
+    readonly targets: readonly Pekopuzzle_ApiCoordInput[];
+};
+export type Pekopuzzle_ApiSolveResult = {
+    readonly solved: boolean;
+    readonly solution: bigint[];
+    readonly maxLevelUsed: bigint;
+    readonly trace: Pekopuzzle_ApiAction[];
+};
+export type Pekopuzzle_ApiSolveResultInput = {
+    readonly solved: boolean;
+    readonly solution: readonly (bigint | number | string)[];
+    readonly maxLevelUsed: bigint | number | string;
+    readonly trace: readonly Pekopuzzle_ApiActionInput[];
+};
+export declare const Pekopuzzle_ApiRule: L.LeanSchema<Pekopuzzle_ApiRuleInput, Pekopuzzle_ApiRule>;
+export declare const Pekopuzzle_ApiGroupKind: L.LeanSchema<Pekopuzzle_ApiGroupKindInput, Pekopuzzle_ApiGroupKind>;
+export declare const Pekopuzzle_ApiGroup: L.LeanSchema<Pekopuzzle_ApiGroupInput, Pekopuzzle_ApiGroup>;
+export declare const Pekopuzzle_ApiAction: L.LeanSchema<Pekopuzzle_ApiActionInput, Pekopuzzle_ApiAction>;
+export declare const Pekopuzzle_ApiExplanationMode: L.LeanSchema<Pekopuzzle_ApiExplanationModeInput, Pekopuzzle_ApiExplanationMode>;
+export declare const Pekopuzzle_ApiMoveExplanation: L.LeanSchema<Pekopuzzle_ApiMoveExplanationInput, Pekopuzzle_ApiMoveExplanation>;
+export declare const Pekopuzzle_ApiCoord: L.LeanSchema<Pekopuzzle_ApiCoordInput, Pekopuzzle_ApiCoord>;
+export declare const Pekopuzzle_ApiHintBatch: L.LeanSchema<Pekopuzzle_ApiHintBatchInput, Pekopuzzle_ApiHintBatch>;
+export declare const Pekopuzzle_ApiSolveResult: L.LeanSchema<Pekopuzzle_ApiSolveResultInput, Pekopuzzle_ApiSolveResult>;
+declare function Pekopuzzle$findBasicAutoPlaceFlat(n: bigint | number, flatRegions: readonly (bigint | number)[], flatState: readonly (bigint | number)[]): Pekopuzzle_ApiAction | null;
+declare function Pekopuzzle$explainMoveFlat(n: bigint | number, flatRegions: readonly (bigint | number)[], prevFlatState: readonly (bigint | number)[], r: bigint | number, c: bigint | number, mark: bigint | number): Pekopuzzle_ApiMoveExplanation;
+declare function Pekopuzzle$isValidSolutionFlat(n: bigint | number, flatRegions: readonly (bigint | number)[], solCols: readonly (bigint | number)[]): boolean;
+declare function Pekopuzzle$solveFlat(n: bigint | number, maxLevel: bigint | number, flatRegions: readonly (bigint | number)[]): Pekopuzzle_ApiSolveResult;
+declare function Pekopuzzle$classifyMoveFlat(n: bigint | number, flatRegions: readonly (bigint | number)[], prevFlatState: readonly (bigint | number)[], r: bigint | number, c: bigint | number, mark: bigint | number): bigint;
+declare function Pekopuzzle$findHintBatchFlat(n: bigint | number, maxLevel: bigint | number, flatRegions: readonly (bigint | number)[], flatState: readonly (bigint | number)[]): Pekopuzzle_ApiHintBatch | null;
+declare function Pekopuzzle$findHintFlat(n: bigint | number, maxLevel: bigint | number, flatRegions: readonly (bigint | number)[], flatState: readonly (bigint | number)[]): Pekopuzzle_ApiAction | null;
+declare function Pekopuzzle$mayRequireHallFlat(n: bigint | number, level: bigint | number, flatRegions: readonly (bigint | number)[]): boolean;
+export declare const Pekopuzzle: {
+    readonly findBasicAutoPlaceFlat: typeof Pekopuzzle$findBasicAutoPlaceFlat;
+    readonly explainMoveFlat: typeof Pekopuzzle$explainMoveFlat;
+    readonly isValidSolutionFlat: typeof Pekopuzzle$isValidSolutionFlat;
+    readonly solveFlat: typeof Pekopuzzle$solveFlat;
+    readonly classifyMoveFlat: typeof Pekopuzzle$classifyMoveFlat;
+    readonly findHintBatchFlat: typeof Pekopuzzle$findHintBatchFlat;
+    readonly findHintFlat: typeof Pekopuzzle$findHintFlat;
+    readonly mayRequireHallFlat: typeof Pekopuzzle$mayRequireHallFlat;
+};
+export {};
+
+[web/src/assistController.ts]
+import { AutoAssistSequencer, type AutoAssistStart } from "./autoAssist.ts";
+export declare const autoAssist: AutoAssistSequencer;
+export declare function startAutoPlaceOnCurrentBoard(): void;
+export declare function updateAutoAssistSummary(): void;
+export declare function isAutoAssistMenuOpen(): boolean;
+export declare function setAutoAssistMenuOpen(open: boolean): void;
+export declare function startAutoAssist(opts: AutoAssistStart): void;
+export declare function flushAutoAssistNow(): void;
+export declare function interruptAutoAssist(): void;
+export declare function cancelAutoAssist(): void;
+export declare function initAssistMenu(): void;
+
+[web/src/autoAssist.ts]
+import { type Pekopuzzle_ApiGroupKind } from "./_lean/Pekopuzzle/Api.ts";
+export interface AssistCoord {
+    r: number;
+    c: number;
+}
+export interface AssistGroup {
+    kind: Exclude<Pekopuzzle_ApiGroupKind, "box2">;
+    idx: number;
+}
+export interface AutoPlaceStep extends AssistCoord {
+    group: AssistGroup;
+}
+export interface AutoExcludeWave {
+    delayMs: number;
+    cells: AssistCoord[];
+}
+export declare function findBasicAutoPlaceStep(flatRegions: readonly number[], stateGrid: readonly (readonly number[])[], solutionCols: readonly number[]): AutoPlaceStep | null;
+export declare function groupCellsOf(regionGrid: readonly (readonly number[])[], group: AssistGroup): AssistCoord[];
+export declare const ASSIST_TIMING: {
+    manualPopMs: number;
+    crossLeadMs: number;
+    cueMs: number;
+    relayMinMs: number;
+    relayMaxMs: number;
+    placeMs: number;
+    waveTailMs: number;
+};
+export type AssistTiming = typeof ASSIST_TIMING;
+export declare function relayDurationMs(prev: AssistCoord, step: AssistCoord, timing?: AssistTiming): number;
+export declare function relayControlPoint(prev: AssistCoord, step: AssistCoord, index: number): {
+    x: number;
+    y: number;
+};
+export interface AutoAssistHost {
+    autoExclude(): boolean;
+    autoPlace(): boolean;
+    canContinue(): boolean;
+    findStep(): AutoPlaceStep | null;
+    collectWaves(r: number, c: number): AutoExcludeWave[];
+    applyWaves(waves: AutoExcludeWave[], elapsedMs: number, animate: boolean): void;
+    cueStep(step: AutoPlaceStep, index: number, prev: AssistCoord | null, now: number, leadMs: number): void;
+    updateCue(now: number): void;
+    landStep(step: AutoPlaceStep, index: number, animate: boolean): boolean;
+    isCleared(): boolean;
+    finish(result: {
+        placed: number;
+        cleared: boolean;
+        animated: boolean;
+    }): void;
+}
+export interface AutoAssistStart {
+    waveFrom?: AssistCoord | null;
+    chain: boolean;
+    holdMs: number;
+    prev?: AssistCoord | null;
+}
+export declare class AutoAssistSequencer {
+    private readonly host;
+    private readonly timing;
+    private run;
+    private flushing;
+    constructor(host: AutoAssistHost, timing?: AssistTiming);
+    get active(): boolean;
+    get isAutoPlacing(): boolean;
+    start(opts: AutoAssistStart, now: number): boolean;
+    tick(now: number): boolean;
+    flush(): void;
+    interrupt(): void;
+    cancel(): void;
+    private land;
+    private waveEnd;
+    private finishRun;
+}
+
+[web/src/backup.ts]
+import type { ColorTheme } from "./generator.ts";
+import type { Lang } from "./i18n.ts";
+import { type PlayerProgress } from "./progress.ts";
+export declare const BACKUP_FILE_NAME = "pekopuzzle-backup.json";
+export declare const MAX_BACKUP_BYTES: number;
+export interface BackupSettings {
+    currentLang: Lang;
+    colorTheme: ColorTheme;
+    patternMode: boolean;
+    autoExcludeOnPlace: boolean;
+    autoPlaceOnBasic: boolean;
+    hintLimit: number;
+}
+export interface Backup {
+    progress: PlayerProgress;
+    settings: BackupSettings;
+}
+export declare function encodeBackup(stored: Record<string, string | null> | null, currentProgress: PlayerProgress, currentSettings: BackupSettings): string;
+export declare function parseBackup(text: string, storedKeys: readonly string[]): Backup;
+
+[web/src/boardStatus.ts]
+import { type ClearStyle } from "./generator.ts";
+export declare function boardHasMarks(): boolean;
+export declare function countPlaced(): number;
+export declare function checkCleared(): boolean;
+export declare function computeClearStyle(): ClearStyle;
+export declare function formatSolveTime(ms: number): string;
+export declare function resetPuzzleTimer(): void;
+export declare function ensurePuzzleTimerStarted(): void;
+export declare function pausePuzzleTimer(): void;
+export declare function resumePuzzleTimer(): void;
+export declare function getElapsedSolveMs(): number;
+export declare function hasUnsavedProgress(): boolean;
+
+[web/src/boardView.ts]
+import { type ColorTheme } from "./generator.ts";
+import { type Lang } from "./i18n.ts";
+export declare function createRegionBordersSvg(regionGrid: number[][], colorTheme: ColorTheme): SVGSVGElement;
+type CellMark = "empty" | "placed" | "x" | "revealed";
+declare const flashes: {
+    wave: string;
+    sweep: string;
+    gold: string;
+    reveal: string;
+};
+export declare function renderCellMark(cell: HTMLElement, mark: CellMark, lang: Lang, effect?: "pop" | "chain" | keyof typeof flashes): void;
+export {};
+
+[web/src/chainEffects.ts]
+import { type AssistCoord, type AutoPlaceStep } from "./autoAssist.ts";
+export declare function cueAutoPlaceStep(step: AutoPlaceStep, index: number, prev: AssistCoord | null, now: number, leadMs: number): void;
+export declare function updateChainSpark(now: number): void;
+export declare function removeChainSpark(fade?: boolean): void;
+export declare function appendChainBurst(r: number, c: number, index: number): void;
+export declare function clearChainVisuals(): void;
+export declare function prefersReducedMotion(): boolean;
+export declare function initChainEffects(): void;
+
+[web/src/clearSequence.ts]
+export declare function clearClearFx(): void;
+export declare function cancelClearSweep(): void;
+export declare function finishClearSweepNow(): void;
+export declare function triggerPuzzleClear(): void;
+
+[web/src/debugApi.ts]
+import type { ClearStyle, ColorTheme, Difficulty, VerifiedPuzzle } from "./generator.ts";
+import type { Lang } from "./i18n.ts";
+declare global {
+    interface Window {
+        __pekopuzzle: {
+            getPuzzle: () => VerifiedPuzzle | null;
+            getState: () => {
+                difficulty: Difficulty;
+                lives: number;
+                gameOver: boolean;
+                isCleared: boolean;
+                isSweepingClear: boolean;
+                elapsedMs: number;
+                placedCount: number;
+                clearStyle: ClearStyle | null;
+                hasHint: boolean;
+                hasExplanation: boolean;
+                canExplainLast: boolean;
+                totalPoints: number;
+                rankTitle: string;
+                isLoading: boolean;
+                colorTheme: ColorTheme;
+                patternMode: boolean;
+                autoExclude: boolean;
+                autoPlace: boolean;
+                isAutoAssisting: boolean;
+                language: Lang;
+            };
+            startNewPuzzle: (diff?: Difficulty) => Promise<void>;
+            getShareUrl: () => string | null;
+            shareCurrentPuzzle: (fromClearOverlay?: boolean) => Promise<void>;
+            requestHint: () => Promise<void>;
+            requestExplainLastMove: () => Promise<void>;
+            applyActiveHint: () => void;
+            toggleExcludeAt: (r: number, c: number) => void;
+            togglePekoraAt: (r: number, c: number) => void;
+            setColorTheme: (theme: ColorTheme) => void;
+            setPatternMode: (on: boolean) => void;
+            setAutoExclude: (on: boolean) => void;
+            setAutoPlace: (on: boolean) => void;
+            setLanguage: (lang: Lang) => void;
+        };
+    }
+}
+
+[web/src/dom.ts]
+export declare const boardCardEl: HTMLElement;
+export declare const boardEl: HTMLDivElement;
+export declare const statusEl: HTMLDivElement;
+export declare const countDisplayEl: HTMLSpanElement;
+export declare const livesListEl: HTMLSpanElement;
+export declare const clearOverlayEl: HTMLDivElement;
+export declare const clearStampBadgeEl: HTMLDivElement;
+export declare const clearStyleChipEl: HTMLDivElement;
+export declare const clearTimeValueEl: HTMLSpanElement;
+export declare const clearActionsEl: HTMLDivElement;
+export declare const clearShareBtnEl: HTMLButtonElement;
+export declare const clearShareIconEl: SVGSVGElement;
+export declare const clearShareBtnLabelEl: HTMLSpanElement;
+export declare const clearNextBtnEl: HTMLButtonElement;
+export declare const sharedChipEl: HTMLDivElement;
+export declare const toastEl: HTMLDivElement;
+export declare const hintCardEl: HTMLDivElement;
+export declare const hintLimitEl: HTMLSelectElement;
+export declare const hintTextEl: HTMLParagraphElement;
+export declare const hintPillEl: HTMLSpanElement;
+export declare const hintLegendEl: HTMLSpanElement;
+export declare const hintChainListEl: HTMLOListElement;
+export declare const hintApplyBtnEl: HTMLButtonElement;
+export declare const hintBtnEl: HTMLButtonElement;
+export declare const explainLastBtnEl: HTMLButtonElement;
+export declare const undoBtnEl: HTMLButtonElement;
+export declare const redoBtnEl: HTMLButtonElement;
+export declare const scorePillBtnEl: HTMLButtonElement;
+export declare const scoreDisplayEl: HTMLSpanElement;
+export declare const floatLayerEl: HTMLDivElement;
+export declare const clearFxLayerEl: HTMLDivElement;
+export declare const autoExcludeToggleEl: HTMLInputElement;
+export declare const autoPlaceToggleEl: HTMLInputElement;
+export declare const autoAssistEl: HTMLDivElement;
+export declare const autoAssistBtnEl: HTMLButtonElement;
+export declare const autoAssistMenuEl: HTMLDivElement;
+export declare const autoAssistSummaryEl: HTMLSpanElement;
+export declare const chainLayerEl: SVGSVGElement;
+export declare const loadingOverlayEl: HTMLDivElement;
+export declare const tutorialModal: HTMLDivElement;
+export declare const menuModal: HTMLDivElement;
+export declare const proofModal: HTMLDivElement;
+export declare const aboutModal: HTMLDivElement;
+export declare const statsModal: HTMLDivElement;
+export declare const confirmModal: HTMLDivElement;
+export declare const logicGuideModal: HTMLDivElement;
+
+[web/src/dragPath.ts]
+export interface GridCell {
+    r: number;
+    c: number;
+}
+export declare function cellsAlongDrag(from: GridCell, to: GridCell): Generator<GridCell>;
+
+[web/src/game.ts]
+import { type Difficulty } from "./generator.ts";
+import { type HelpPanel } from "./state.ts";
+export declare function pushUndoSnapshot(): void;
+export declare function navigateHistory(direction: "undo" | "redo"): void;
+export declare function startNewPuzzle(diff?: Difficulty): Promise<void>;
+export declare function loadInitialPuzzle(): Promise<void>;
+export declare function awardMovePoints(prevState: number[][], r: number, c: number, mark: 1 | 2): void;
+export declare function retryCurrentPuzzle(): void;
+export declare function togglePekoraAt(r: number, c: number): void;
+export declare function toggleExcludeAt(r: number, c: number): void;
+export declare function invalidateBoardHelp(): void;
+export declare function closeHelp(): void;
+export declare function toggleHelp(kind: HelpPanel["kind"]): void;
+export declare function requestHint(): Promise<void>;
+export declare function requestExplainLastMove(): Promise<void>;
+export declare function applyActiveHint(): void;
+
+[web/src/generator.ts]
+import { type Pekopuzzle_ApiAction } from "./_lean/Pekopuzzle/Api.ts";
+import { type Lang } from "./i18n.ts";
+export declare const SIZE = 9;
+export declare const UNKNOWN = 0;
+export declare const PLACED = 1;
+export declare const EXCLUDED = 2;
+export type Difficulty = "peko" | "easy" | "normal" | "hard" | "pekora";
+export interface RegionMeta {
+    id: number;
+    code: string;
+    name: string;
+    color: string;
+}
+export type ColorTheme = "pastel" | "cud";
+export declare const PASTEL_REGIONS: readonly RegionMeta[];
+export declare const CUD_REGIONS: readonly RegionMeta[];
+export declare const COLOR_THEMES: Record<ColorTheme, {
+    regions: readonly RegionMeta[];
+}>;
+export declare function getActiveColorTheme(): ColorTheme;
+export declare function setActiveColorTheme(theme: ColorTheme): void;
+export declare function getRegionMeta(idx: number, theme?: ColorTheme): RegionMeta | undefined;
+export declare const DIFFICULTY_CONFIG: Record<Difficulty, {
+    minLevel: number;
+    maxLevel: number;
+}>;
+export interface VerifiedPuzzle {
+    regionGrid: number[][];
+    flatRegions: number[];
+    solutionCols: number[];
+    maxLevelUsed: number;
+    trace: Pekopuzzle_ApiAction[];
+    difficulty: Difficulty;
+}
+type Cell = [number, number];
+export type HumanHint = {
+    targets: [Cell, ...Cell[]];
+    premiseCells: Cell[];
+    scopeCells: Cell[];
+} & ({
+    kind: "mistakeX";
+    action?: never;
+} | {
+    kind: "deduction";
+    action: Pekopuzzle_ApiAction;
+});
+export interface LastPlayerMove {
+    r: number;
+    c: number;
+    mark: 1 | 2;
+    prevState: number[][];
+}
+export interface ExplanationStepHighlight {
+    action: Pekopuzzle_ApiAction;
+    target: [number, number];
+    premiseCells: [number, number][];
+    scopeCells: [number, number][];
+}
+export interface MoveExplanation {
+    kind: "mistakeX" | "direct" | "chain" | "undetermined";
+    move: LastPlayerMove;
+    level: number | null;
+    steps: ExplanationStepHighlight[];
+}
+export declare function findHumanHint(regionGrid: number[][], flatRegions: number[], playerStateGrid: number[][], solutionCols: number[], maxLevel?: number): HumanHint | null;
+export declare function explainPlayerMove(regionGrid: number[][], flatRegions: number[], solutionCols: number[], move: LastPlayerMove): MoveExplanation;
+export declare function isRegionConnected(grid: number[][], reg: number): boolean;
+export declare function findUpToTwoSolutions(regionGrid: number[][]): number[][];
+export interface MoveAward {
+    level: number;
+    points: number;
+    label: string;
+}
+export interface RankInfo {
+    title: string;
+    nextPoints: number | null;
+}
+export declare function getRankInfo(totalPoints: number, lang?: Lang): RankInfo;
+export declare function awardFromLevel(lv: number, mark: 1 | 2, lang?: Lang): MoveAward;
+export declare const UNMARKED_CLEAR_CELL_POINTS = 10;
+export declare const SPECIAL_CLEAR_BONUS_POINTS = 200;
+export type ClearStyle = "normal" | "pekora-only" | "x-only";
+export declare function computeClearBonus(difficulty: Difficulty, livesRemaining: number, hintsUsed: number, lang?: Lang, clearStyle?: ClearStyle): {
+    total: number;
+    parts: string[];
+};
+export declare function generateVerifiedPuzzle(difficulty?: Difficulty): VerifiedPuzzle;
+export declare function difficultyFromMaxLevel(maxLevelUsed: number): Difficulty;
+export declare function loadSharedPuzzle(code: string): VerifiedPuzzle | null;
+export {};
+
+[web/src/hints.ts]
+import { type ColorTheme, type HumanHint, type MoveExplanation } from "./generator.ts";
+import { type Lang } from "./i18n.ts";
+import type { Pekopuzzle_ApiAction } from "./_lean/Pekopuzzle/Api.ts";
+export interface HintView {
+    tag: string;
+    level: number | null;
+    message: string;
+    applyLabel: string;
+    legend: string;
+}
+export interface MoveExplanationView {
+    tag: string;
+    level: number | null;
+    legend: string;
+    message: string;
+    steps: {
+        level: number;
+        message: string;
+    }[];
+    canRemoveMistake: boolean;
+    removeLabel: string;
+}
+export declare function describeMoveExplanation(exp: MoveExplanation, regionGrid: number[][], lang?: Lang, colorTheme?: ColorTheme): MoveExplanationView;
+export declare function describeHint(hint: HumanHint, regionGrid: number[][], lang?: Lang, colorTheme?: ColorTheme): HintView;
+export declare function describeAction(act: Pekopuzzle_ApiAction, regionGrid: number[][], here?: string, lang?: Lang, targetCount?: number, colorTheme?: ColorTheme): HintView;
+
+[web/src/i18n.ts]
+import type { ClearStyle } from "./generator.ts";
+export type Lang = "ja" | "en";
+export type RelationKind = "diag" | "ortho" | "row" | "col" | "region";
+export interface HintStrings {
+    highlightedCell: (coord: string) => string;
+    highlightedCells: (count: number) => string;
+    regionGroup: (name: string | undefined, idx: number) => string;
+    box2Group: (tl: string, br: string) => string;
+    joinList: (items: string[]) => string;
+    legendExclude: string;
+    legendPlace: string;
+    mistake: (here: string) => {
+        tag: string;
+        message: string;
+        applyLabel: string;
+    };
+    relation: (kind: RelationKind, regionName?: string) => string;
+    forced: (group: string | undefined, target: string) => {
+        tag: string;
+        message: string;
+        applyLabel: string;
+    };
+    conflict: (fromCoord: string, rel: string, target: string, count: number) => {
+        tag: string;
+        message: string;
+        applyLabel: string;
+    };
+    lockedLine: (g1: string | undefined, g2: string | undefined, target: string, count: number) => {
+        tag: string;
+        message: string;
+        applyLabel: string;
+    };
+    touching: (group: string | undefined, target: string, count: number) => {
+        tag: string;
+        message: string;
+        applyLabel: string;
+    };
+    commonConflict: (group: string | undefined, target: string, count: number) => {
+        tag: string;
+        message: string;
+        applyLabel: string;
+    };
+    hallGroup: (s1: string, s2: string, groupCount: number, target: string, targetCount: number) => {
+        tag: string;
+        message: string;
+        applyLabel: string;
+    };
+    mixedHall: (s1: string, s2: string, groupCount: number, target: string, targetCount: number) => {
+        tag: string;
+        message: string;
+        applyLabel: string;
+    };
+}
+export declare const LANG_STORAGE_NAME = "lean-pekopuzzle-lang-v1";
+export declare function detectInitialLang(): Lang;
+export declare function getCoordHeaders(lang: Lang): {
+    cols: readonly string[];
+    rows: readonly string[];
+};
+export declare function formatCoordForLang(r: number, c: number, n: number, lang: Lang): string;
+export declare function formatColLabel(c: number, n: number, lang: Lang): string;
+export declare function formatRowLabel(r: number, lang: Lang): string;
+export interface ExplainStrings {
+    markPlace: string;
+    markExclude: string;
+    legendExclude: string;
+    legendPlace: string;
+    legendChain: string;
+    directTag: (ruleTag: string) => string;
+    directMessage: (coord: string, mark: string, detail: string) => string;
+    chainTag: string;
+    chainMessage: (coord: string, mark: string, stepCount: number) => string;
+    mistake: (coord: string) => {
+        tag: string;
+        message: string;
+        removeLabel: string;
+    };
+    undetermined: (coord: string, mark: string) => {
+        tag: string;
+        message: string;
+    };
+}
+export interface UiStrings {
+    pageTitle: string;
+    headerTitle: string;
+    retryTitle: string;
+    undoTitle: string;
+    redoTitle: string;
+    helpTitle: string;
+    menuTitle: string;
+    remainingAria: string;
+    statusLabelPrefix: string;
+    remainingCount: (n: number) => string;
+    livesAria: string;
+    scoreTitle: string;
+    scoreAria: string;
+    diffAria: string;
+    boardAria: string;
+    cellLabel: (coord: string, region: number, mark: "empty" | "placed" | "x" | "revealed") => string;
+    clearShareBtn: string;
+    clearShareCopiedBtn: string;
+    sharePuzzleBtn: string;
+    shareCopiedToast: string;
+    shareCopyFailedToast: string;
+    shareInvalidToast: string;
+    shareText: (diffLabel: string, level: number) => string;
+    shareClearedText: (diffLabel: string, level: number, timeStr: string, clearStyle?: ClearStyle) => string;
+    statusSharedPuzzle: (diffLabel: string, level: number) => string;
+    loadingBoard: string;
+    loadingDiff: (label: string) => string;
+    rulesAria: string;
+    ruleColor: string;
+    ruleLine: string;
+    ruleNoTouch: string;
+    hintBtn: string;
+    hintLimit: string;
+    hintSearching: string;
+    hintUnavailable: (maxLevel: number) => string;
+    explainLastBtn: string;
+    explainLastTitle: string;
+    explainSearching: string;
+    newPuzzleBtn: string;
+    hintCloseBtn: string;
+    statusPlaying: string;
+    autoAssistTitle: string;
+    autoAssistButtonTitle: string;
+    autoAssistOff: string;
+    autoAssistExcludeOnly: string;
+    autoAssistPlaceOnly: string;
+    autoAssistBoth: string;
+    autoExcludeLabel: string;
+    autoExcludeDesc: string;
+    autoPlaceLabel: string;
+    autoPlaceDesc: string;
+    autoPlaceFirstLabel: string;
+    autoPlaceChainLabel: (chain: number) => string;
+    statusSweeping: string;
+    statusCleared: string;
+    statusClearedPekoraOnly: string;
+    statusClearedXOnly: string;
+    clearStyleChip: {
+        pekoraOnly: string;
+        xOnly: string;
+    };
+    statusGameOver: string;
+    nextPuzzleBtn: string;
+    retryBtn: string;
+    footerAbout: string;
+    footerBlog: string;
+    footerSites: string;
+    footerGithub: string;
+    aboutGithubLabel: string;
+    aboutSitesLabel: string;
+    aboutPortfolioLabel: string;
+    aboutAuthorLinksAria: string;
+    portfolioUrl: string;
+    menuGithubLabel: string;
+    hallProofLinkLabel: string;
+    proofGithubLabel: string;
+    blogUrl: string;
+    footerLangToggle: string;
+    tutorialTitle: string;
+    tutorialItems: {
+        mark: string;
+        cls: string;
+        html: string;
+    }[];
+    tutorialNote: string;
+    tutorialStartBtn: string;
+    menuLangLabel: string;
+    menuThemeLabel: (themeLabel: string) => string;
+    menuPatternLabel: (on: boolean) => string;
+    menuProofBtn: string;
+    menuAboutBtn: string;
+    closeBtn: string;
+    aboutTitle: string;
+    aboutP1: string;
+    aboutP2Html: string;
+    aboutP3: string;
+    statsCleared: string;
+    statsStreak: string;
+    statsBestStreak: string;
+    statsNextRank: (remain: number) => string;
+    statsMaxRank: string;
+    statsLevelsTitle: string;
+    statsLvLabels: [string, string, string, string, string];
+    statsLvCount: (n: number) => string;
+    openLogicGuideBtn: string;
+    statsNote: string;
+    exportBtn: string;
+    importBtn: string;
+    importDone: string;
+    importInvalid: string;
+    importFailed: string;
+    confirmImportTitle: string;
+    confirmImportText: (currentPoints: number, importedPoints: number) => string;
+    confirmImportOk: string;
+    confirmImportCancel: string;
+    saveWarning: string;
+    guideTitle: string;
+    guideIntro: string;
+    guideSections: {
+        badge: string;
+        pts: string;
+        descHtml: string;
+    }[];
+    hallTitle: string;
+    hallTextHtml: string;
+    guideBackBtn: string;
+    guideBackTutorialBtn: string;
+    confirmDefaultText: string;
+    confirmSwitchTitle: (label: string) => string;
+    confirmSwitchOk: string;
+    confirmNewTitle: string;
+    confirmNewOk: string;
+    confirmRetryTitle: string;
+    confirmRetryText: string;
+    confirmRetryOk: string;
+    confirmCancelBtn: string;
+    proofTitle: string;
+    proofSummary: (diffLabel: string, steps: number) => string;
+    clearBonusLine: (total: number, parts: string[]) => string;
+    remainingCellsPart: (pts: number) => string;
+    themeLabels: {
+        pastel: string;
+        cud: string;
+    };
+    difficultyLabels: {
+        peko: string;
+        easy: string;
+        normal: string;
+        hard: string;
+        pekora: string;
+    };
+    regionNames: {
+        pastel: readonly string[];
+        cud: readonly string[];
+    };
+    rankTitles: readonly string[];
+    moveLabels: {
+        exclude: {
+            2: string;
+            3: string;
+            4: string;
+            5: string;
+        };
+        place: {
+            1: string;
+            2: string;
+            3: string;
+            4: string;
+            5: string;
+        };
+    };
+    clearBonus: {
+        base: (pts: number) => string;
+        noMiss: string;
+        noHint: string;
+        pekoraOnly: (pts: number) => string;
+        xOnly: (pts: number) => string;
+    };
+    hints: HintStrings;
+    explain: ExplainStrings;
+}
+export declare const UI_STRINGS: Record<Lang, UiStrings>;
+
+[web/src/icons.ts]
+import type { ClearStyle } from "./generator.ts";
+export declare const PEKORA_ICON_URLS: readonly [string, string];
+export declare function createPekoraSvg(className?: string, variant?: "normal" | "clear"): HTMLSpanElement;
+export declare function createCarrotSvg(className?: string): HTMLSpanElement;
+export declare function createClearStampSvg(style?: ClearStyle): string;
+
+[web/src/language.ts]
+import { type Lang } from "./i18n.ts";
+export declare function applyLanguageUI(): void;
+export declare function setLanguage(lang: Lang): void;
+
+[web/src/logicClient.ts]
+import type { HumanHint, LastPlayerMove, MoveExplanation, VerifiedPuzzle } from "./generator.ts";
+export declare const SHARED_VERIFY_TIMEOUT_MS = 10000;
+export declare class LogicWorkerClient {
+    private worker;
+    private nextId;
+    private inFlight;
+    private sharedTimer;
+    private priorityQueue;
+    private classifyQueue;
+    private explanationCache;
+    private hintBoard;
+    private hintCache;
+    constructor();
+    private createWorker;
+    private request;
+    classifyMove(flatRegions: number[], prevState: number[][], r: number, c: number, mark: 1 | 2): Promise<number>;
+    explainMove(regionGrid: number[][], flatRegions: number[], solutionCols: number[], move: LastPlayerMove): Promise<MoveExplanation>;
+    clearHelpCache(): void;
+    findHint(regionGrid: number[][], flatRegions: number[], playerStateGrid: number[][], solutionCols: number[], maxLevel?: number): Promise<HumanHint | null>;
+    loadShared(code: string): Promise<VerifiedPuzzle | null>;
+    clearPendingClassifications(): void;
+    private pump;
+    private clearSharedTimer;
+    private onSharedTimeout;
+    private onResponse;
+    private flushSync;
+}
+
+[web/src/logicDispatch.ts]
+import { type HumanHint, type LastPlayerMove, type MoveExplanation, type VerifiedPuzzle } from "./generator.ts";
+export type LogicWorkerRequest = {
+    id: number;
+    kind: "classify";
+    flatRegions: number[];
+    prevFlat: number[];
+    r: number;
+    c: number;
+    mark: 1 | 2;
+} | {
+    id: number;
+    kind: "explain";
+    regionGrid: number[][];
+    flatRegions: number[];
+    solutionCols: number[];
+    move: LastPlayerMove;
+} | {
+    id: number;
+    kind: "hint";
+    regionGrid: number[][];
+    flatRegions: number[];
+    playerStateGrid: number[][];
+    solutionCols: number[];
+    maxLevel: number;
+} | {
+    id: number;
+    kind: "loadShared";
+    code: string;
+};
+export type LogicWorkerResponse = {
+    id: number;
+    kind: "classify";
+    level: number;
+} | {
+    id: number;
+    kind: "explain";
+    explanation: MoveExplanation;
+} | {
+    id: number;
+    kind: "hint";
+    hint: HumanHint | null;
+} | {
+    id: number;
+    kind: "loadShared";
+    puzzle: VerifiedPuzzle | null;
+};
+export declare function dispatchLogicRequest(req: LogicWorkerRequest): LogicWorkerResponse;
+
+[web/src/logicWorker.ts]
+export type { LogicWorkerRequest, LogicWorkerResponse } from "./logicDispatch.ts";
+export interface LogicWorkerErrorResponse {
+    id: number;
+    kind: "error";
+    error: string;
+}
+
+[web/src/main.ts]
+import "./styles.css";
+import "./debugApi.ts";
+
+[web/src/modals.ts]
+import type { Difficulty } from "./generator.ts";
+export declare function openConfirm(dialog: {
+    title: string;
+    text: string;
+    ok: string;
+    cancel: string;
+    action: () => void;
+}): void;
+export declare function requestNewPuzzleWithConfirm(diff?: Difficulty): void;
+export declare function requestRetryWithConfirm(): void;
+export declare function openProofModal(): void;
+export declare function initModals(): void;
+
+[web/src/moveHistory.ts]
+export declare const DEFAULT_HISTORY_LIMIT = 500;
+export declare class MoveHistory<T> {
+    private past;
+    private future;
+    private readonly limit;
+    constructor(limit?: number);
+    get canUndo(): boolean;
+    get canRedo(): boolean;
+    record(snapshot: T): void;
+    undo(current: T): T | undefined;
+    redo(current: T): T | undefined;
+    reset(): void;
+}
+
+[web/src/pointer.ts]
+export declare function clearPendingTap(): void;
+export declare function commitPendingTap(): void;
+export declare function reserveDoubleTap(r: number, c: number, pressedAt: number): boolean;
+export declare function onCellKey(e: KeyboardEvent, r: number, c: number): void;
+export declare function resetPointer(): void;
+export declare function initPointer(): void;
+export declare function initShortcuts(): void;
+
+[web/src/preferences.ts]
+import type { ColorTheme } from "./generator.ts";
+export declare const PATTERN_MODE_KEY = "lean-pekopuzzle-pattern-v1";
+export declare const COLOR_THEME_KEY = "lean-pekopuzzle-theme-v1";
+export declare const AUTO_EXCLUDE_KEY = "pekopuzzle.autoExclude.v1";
+export declare const AUTO_PLACE_KEY = "pekopuzzle.autoPlace.v1";
+export declare const HINT_LIMIT_KEY = "pekopuzzle.hintLimit.v1";
+export declare function loadColorTheme(): ColorTheme;
+export declare function loadPatternMode(): boolean;
+export declare function loadHintLimit(): number;
+export declare function loadAutoExclude(): boolean;
+export declare function loadAutoPlace(): boolean;
+
+[web/src/progress.ts]
+export declare const PROGRESS_KEY = "pekopuzzle_progress_v1";
+export declare const BACKUP_KEY = "pekopuzzle_progress_v1.original";
+export interface PlayerProgress {
+    totalPoints: number;
+    clearedCount: number;
+    streak: number;
+    bestStreak: number;
+    levelCounts: number[];
+}
+type ProgressChange = {
+    kind: "move";
+    points: number;
+    level: number;
+    count: number;
+} | {
+    kind: "clear";
+    points: number;
+    count: number;
+} | {
+    kind: "loss";
+};
+export declare function parseProgress(value: unknown): PlayerProgress;
+export declare function lowersProgress(from: PlayerProgress, to: PlayerProgress): boolean;
+export declare class ProgressStore {
+    value: PlayerProgress;
+    unsaved: boolean;
+    private saved;
+    private hasRecord;
+    private pending;
+    private saving;
+    private storage;
+    constructor(storage: () => Pick<Storage, "getItem" | "setItem">);
+    private read;
+    refresh(): void;
+    record(change: ProgressChange): void;
+    private commit;
+    replace(progress: PlayerProgress): Promise<boolean>;
+    flush(): Promise<void>;
+}
+export {};
+
+[web/src/progressUi.ts]
+export declare function updateSaveWarning(): void;
+export declare function saveProgress(): void;
+export declare function renderImportStatus(): void;
+export declare function updateScorePill(bump?: boolean, overridePoints?: number): void;
+export declare function showFloatingPoints(r: number, c: number, points: number, label: string, level: number, mini?: boolean): void;
+export declare function openStatsModal(): void;
+export declare function initProgressUi(): void;
+
+[web/src/puzzlePool.ts]
+import { type Difficulty, type VerifiedPuzzle } from "./generator.ts";
+export declare const RESERVE: Record<Difficulty, string[]>;
+export declare const MAX_WAIT_MS: Record<Difficulty, number>;
+export declare const PREFETCH_DEPTH: Record<Difficulty, number>;
+export declare class PuzzlePool {
+    private worker;
+    private cache;
+    private waiters;
+    private active;
+    private reserveIndex;
+    private nextId;
+    private currentPriority;
+    private errorRespawns;
+    constructor();
+    private createWorker;
+    private restartWorker;
+    private handleWorkerFailure;
+    private reserve;
+    hasCached(diff: Difficulty): boolean;
+    take(diff: Difficulty): Promise<VerifiedPuzzle>;
+    warmAll(priority?: Difficulty): void;
+    private onWorkerResult;
+    private flushWaitersSync;
+    private pickNextDifficulty;
+    private scheduleNext;
+}
+
+[web/src/puzzleWorker.ts]
+import { type Difficulty, type VerifiedPuzzle } from "./generator.ts";
+export interface PuzzleWorkerRequest {
+    id: number;
+    difficulty: Difficulty;
+}
+export type PuzzleWorkerResponse = {
+    id: number;
+    difficulty: Difficulty;
+    puzzle: VerifiedPuzzle;
+} | {
+    id: number;
+    difficulty: Difficulty;
+    error: string;
+};
+
+[web/src/render.ts]
+export declare function initStaticIcons(): void;
+export declare function render(): void;
+
+[web/src/settings.ts]
+import { type ColorTheme } from "./generator.ts";
+export declare function saveSetting(key: string, value: string): void;
+export declare function setColorTheme(theme: ColorTheme): void;
+export declare function setPatternMode(on: boolean): void;
+export declare function setAutoExclude(on: boolean): void;
+export declare function setAutoPlace(on: boolean, applyToBoard?: boolean): void;
+
+[web/src/share.ts]
+import type { VerifiedPuzzle } from "./generator.ts";
+export declare function getBoardShareUrl(p: VerifiedPuzzle): string;
+export declare function clearBoardUrlParam(): void;
+export declare function showToast(msg: string): void;
+export declare function resetClearShareButton(): void;
+export declare function shareCurrentPuzzle(fromClearOverlay?: boolean): Promise<void>;
+
+[web/src/shareCode.ts]
+export declare function encodeBoardCode(flatRegions: readonly number[]): string;
+export declare function decodeBoardCode(raw: string): number[] | null;
+
+[web/src/state.ts]
+import type { ClearStyle, ColorTheme, Difficulty, HumanHint, LastPlayerMove, MoveExplanation, VerifiedPuzzle } from "./generator.ts";
+import { type Lang } from "./i18n.ts";
+import { LogicWorkerClient } from "./logicClient.ts";
+import { MoveHistory } from "./moveHistory.ts";
+import { ProgressStore } from "./progress.ts";
+import { PuzzlePool } from "./puzzlePool.ts";
+export declare const MAX_LIVES = 3;
+export declare const puzzlePool: PuzzlePool;
+export declare const logicClient: LogicWorkerClient;
+export type HelpPanel = {
+    kind: "hint";
+    hint: HumanHint | null;
+    pending: boolean;
+    counted: boolean;
+} | {
+    kind: "explain";
+    explanation: MoveExplanation | null;
+};
+export declare const moveHistory: MoveHistory<{
+    grid: number[][];
+    lastMove: LastPlayerMove | null;
+}>;
+export declare const scores: ProgressStore;
+export declare function ui(): import("./i18n.ts").UiStrings;
+export declare function difficultyLabel(diff: Difficulty): string;
+export declare function themeLabel(theme: ColorTheme): string;
+interface UiState {
+    currentDifficulty: Difficulty;
+    puzzle: VerifiedPuzzle | null;
+    cellEls: HTMLDivElement[][];
+    isLoadingPuzzle: boolean;
+    isSharedArrival: boolean;
+    logicGuideReturnTarget: "stats" | "tutorial";
+    pendingConfirmAction: (() => void) | null;
+    stateGrid: number[][];
+    wrongFlashGrid: boolean[][];
+    lives: number;
+    gameOver: boolean;
+    isCleared: boolean;
+    isSweepingClear: boolean;
+    sweepStartedAt: number;
+    clearedAt: number;
+    colorTheme: ColorTheme;
+    patternMode: boolean;
+    autoExcludeOnPlace: boolean;
+    autoPlaceOnBasic: boolean;
+    currentLang: Lang;
+    lastMistakeCell: {
+        r: number;
+        c: number;
+    } | null;
+    lastMove: LastPlayerMove | null;
+    hintLimit: number;
+    helpPanel: HelpPanel | null;
+    activeExplainStepIdx: number;
+    popCellKey: string | null;
+    settingError: boolean;
+    scoredCells: Set<string>;
+    puzzlePointsEarned: number;
+    hintsUsedInPuzzle: number;
+    lastClearSummary: {
+        total: number;
+        sweepPoints: number;
+        difficulty: Difficulty;
+        lives: number;
+        hintsUsed: number;
+        elapsedMs: number;
+        clearStyle: ClearStyle;
+    } | null;
+    activePointer: {
+        id: number;
+        x: number;
+        y: number;
+        r: number;
+        c: number;
+        moved: boolean;
+        doubleTap: boolean;
+    } | null;
+    isDraggingMark: boolean;
+    pendingTap: {
+        r: number;
+        c: number;
+        releasedAt: number;
+        timer: ReturnType<typeof setTimeout>;
+    } | null;
+}
+export declare const state: UiState;
+export {};
+
+[web/src/staticText.ts]
+import type { UiStrings } from "./i18n.ts";
+type Text = (s: UiStrings) => string;
+export declare const STATIC_TEXT: Record<string, Text>;
+export declare const STATIC_HTML: Record<string, Text>;
+export declare const STATIC_ATTRIBUTES: readonly (readonly [id: string, attribute: string, text: Text])[];
+export {};

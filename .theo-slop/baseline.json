@@ -1,0 +1,118 @@
+{
+  "base": "8f705fc39802b7951a48d46dcd00c4df2acb8eca",
+  "environment": "Codex Cloud Linux, Node v24.22.3",
+  "command": "node --test --test-concurrency=2 web/*.test.ts",
+  "runs": [
+    {
+      "wall_ns": 21279009846,
+      "exit": 0,
+      "tests": 94,
+      "pass": 94,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "wall_ns": 25120156838,
+      "exit": 0,
+      "tests": 94,
+      "pass": 94,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "wall_ns": 23147880361,
+      "exit": 0,
+      "tests": 94,
+      "pass": 94,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "wall_ns": 20440883967,
+      "exit": 0,
+      "tests": 94,
+      "pass": 94,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "wall_ns": 22113958025,
+      "exit": 0,
+      "tests": 94,
+      "pass": 94,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "wall_ns": 20081807613,
+      "exit": 0,
+      "tests": 94,
+      "pass": 94,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "wall_ns": 21025775058,
+      "exit": 0,
+      "tests": 94,
+      "pass": 94,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "wall_ns": 21952416705,
+      "exit": 0,
+      "tests": 94,
+      "pass": 94,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "wall_ns": 20788425381,
+      "exit": 0,
+      "tests": 94,
+      "pass": 94,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "wall_ns": 17340420152,
+      "exit": 0,
+      "tests": 94,
+      "pass": 94,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    }
+  ],
+  "median_wall_ns": 21152392452.0,
+  "make_check": {
+    "exit": 2,
+    "reason": "lean absent, required 4.35.0. No Lake, Nix or native verifier."
+  },
+  "browser": {
+    "command": "CHROMIUM_PATH=/usr/bin/chromium node web/e2e/smoke.ts",
+    "exit": 0,
+    "passed": 11
+  },
+  "load": "Some runs overlap web builds, Chromium checks or the counter benchmark. Wall time includes process startup."
+}
