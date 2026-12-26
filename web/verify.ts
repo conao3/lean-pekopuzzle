@@ -71,6 +71,15 @@ function safeBoardCode(flatRegions: readonly number[]): string {
   return `raw:[${flatRegions.join(",")}]`;
 }
 
+for (const help of ["--help", "-h"]) {
+  for (const args of [[help, "--bad"], ["--bad", help]]) {
+    const result = spawnSync(leanBin, args, { encoding: "utf8" });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Unknown arguments/);
+    assert.equal(result.stdout, "");
+  }
+}
+
 function runNativeVerifier(inputLines: readonly string[], allowErrorExit = false) {
   const proc = spawnSync(leanBin, [], {
     input: inputLines.join("\n") + "\n",

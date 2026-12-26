@@ -67,12 +67,12 @@ private def solveLine (line : String) : Bool × String :=
   | some _ => (false, "{\"error\":\"invalid input\"}")
 
 def main (args : List String) : IO UInt32 := do
-  if args.contains "--help" || args.contains "-h" then
-    IO.println usageText
-    return 0
-  if !args.isEmpty then
+  if args.any (fun arg => arg != "--help" && arg != "-h") then
     IO.eprintln s!"Unknown arguments: {String.intercalate " " args}\n{usageText}"
     return 1
+  if !args.isEmpty then
+    IO.println usageText
+    return 0
   let stdin ← IO.getStdin
   let content ← stdin.readToEnd
   let mut hasError := false

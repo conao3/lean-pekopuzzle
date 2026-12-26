@@ -152,7 +152,6 @@ await check("clear, score, share, next puzzle", {}, async (page) => {
   assert.match(url, /\?b=[\w-]{44}$/);
   const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), PROGRESS_KEY);
   assert.equal(saved.clearedCount, 1);
-  await page.waitForTimeout(2300);
   await page.click("#clearNextBtn");
   await page.waitForFunction(() => !window.__pekopuzzle.getState().isCleared && !window.__pekopuzzle.getState().isLoading);
 });
@@ -277,8 +276,11 @@ await check("import restores, confirms lower scores and rejects invalid files", 
   const points = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).totalPoints, PROGRESS_KEY);
   const status = (text: string) =>
     page.waitForFunction((t) => document.getElementById("importStatus")!.textContent === t, text);
-  await page.evaluate(() => window.__pekopuzzle.toggleExcludeAt(0, 0));
-  await page.waitForTimeout(300);
+  // Excluding a solution cell skips asynchronous scoring during the import.
+  const [col] = await solution(page);
+  await page.evaluate((c) => window.__pekopuzzle.toggleExcludeAt(0, c), col);
+  assert.equal(await cell(page, 0, col).getAttribute("data-mark"), "x");
+  assert.equal((await state(page)).isAutoAssisting, false);
   const before = await marks(page);
   await page.click("#scorePillBtn");
   await page.setInputFiles("#importFile", { ...backupFile(500), buffer: Buffer.from("{}") });

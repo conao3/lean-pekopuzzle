@@ -527,6 +527,34 @@ export function findUpToTwoSolutions(regionGrid: number[][]): number[][] {
   return solutions;
 }
 
+// Repair only receives complete 9x9 grids with region IDs 0 through 8.
+function findRepairSolutions(grid: number[][]): number[][] {
+  const positions = Array<number>(SIZE);
+  const solutions: number[][] = [];
+
+  function dfs(row: number, columns: number, regions: number, adjacent: number): void {
+    if (row === SIZE) {
+      solutions.push(positions.slice());
+      return;
+    }
+    let available = ((1 << SIZE) - 1) & ~(columns | adjacent);
+    while (available) {
+      // Visit columns in ascending order to preserve the choice of alternate solution.
+      const bit = available & -available;
+      available ^= bit;
+      const col = 31 - Math.clz32(bit);
+      const region = 1 << grid[row][col];
+      if (regions & region) continue;
+      positions[row] = col;
+      dfs(row + 1, columns | bit, regions | region, (bit << 1) | (bit >> 1));
+      if (solutions.length === 2) return;
+    }
+  }
+
+  dfs(0, 0, 0, 0);
+  return solutions;
+}
+
 function repairTowardUnique(regionGrid: number[][], solCols: number[]): boolean {
   const n = regionGrid.length;
   const dirs: readonly [number, number][] = [
@@ -537,7 +565,7 @@ function repairTowardUnique(regionGrid: number[][], solCols: number[]): boolean 
   ];
 
   for (let step = 0; step < 28; step++) {
-    const sols = findUpToTwoSolutions(regionGrid);
+    const sols = findRepairSolutions(regionGrid);
     if (sols.length === 1) return true;
     if (sols.length === 0) return false;
 
@@ -596,7 +624,7 @@ function repairTowardUnique(regionGrid: number[][], solCols: number[]): boolean 
     if (!changed) break;
   }
 
-  return findUpToTwoSolutions(regionGrid).length === 1;
+  return findRepairSolutions(regionGrid).length === 1;
 }
 
 export interface MoveAward {

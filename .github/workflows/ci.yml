@@ -47,4 +47,4 @@ jobs:
         run: nix develop -c make assay
 
       - name: Run the browser smoke check
-        run: nix develop -c make e2e
+        run: nix develop -c node web/e2e/smoke.ts

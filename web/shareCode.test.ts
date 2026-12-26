@@ -12,28 +12,6 @@ import { RESERVE } from "./src/puzzlePool.ts";
 import { decodeBoardCode, encodeBoardCode } from "./src/shareCode.ts";
 
 const CELL_COUNT = SIZE * SIZE;
-const BYTE_LENGTH = 33;
-const MAX_VALUE = 9n ** BigInt(CELL_COUNT);
-const B64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-
-function encodeRawBigInt(value: bigint): string {
-  const bytes = new Uint8Array(BYTE_LENGTH);
-  let acc = value;
-  for (let i = BYTE_LENGTH - 1; i >= 0; i--) {
-    bytes[i] = Number(acc & 0xffn);
-    acc >>= 8n;
-  }
-  let out = "";
-  for (let i = 0; i < BYTE_LENGTH; i += 3) {
-    const n = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2];
-    out +=
-      B64URL[(n >> 18) & 63] +
-      B64URL[(n >> 12) & 63] +
-      B64URL[(n >> 6) & 63] +
-      B64URL[n & 63];
-  }
-  return out;
-}
 
 test("round-trips all 15 reserve boards and trims surrounding whitespace on decode", () => {
   for (const diff of Object.keys(DIFFICULTY_CONFIG) as Difficulty[]) {
@@ -56,10 +34,10 @@ test("accepts minimum and maximum valid base-9 integers containing all 9 regions
   assert.deepEqual(decodeBoardCode(encodeBoardCode(highestValid)), highestValid);
 
   // MAX_VALUE - 1n consists solely of digit 8 (missing regions 0..7) and must be rejected.
-  assert.equal(decodeBoardCode(encodeRawBigInt(MAX_VALUE - 1n)), null);
+  assert.equal(decodeBoardCode("AbK293oni00J1v2BgqeYfLpcwclBldBdwHhsAGX423yI"), null);
   // Exact boundary acc === MAX_VALUE (9n ** 81n) and above must be rejected immediately.
-  assert.equal(decodeBoardCode(encodeRawBigInt(MAX_VALUE)), null);
-  assert.equal(decodeBoardCode(encodeRawBigInt(MAX_VALUE + 1n)), null);
+  assert.equal(decodeBoardCode("AbK293oni00J1v2BgqeYfLpcwclBldBdwHhsAGX423yJ"), null);
+  assert.equal(decodeBoardCode("AbK293oni00J1v2BgqeYfLpcwclBldBdwHhsAGX423yK"), null);
   assert.equal(decodeBoardCode("_".repeat(44)), null);
 });
 
