@@ -5,7 +5,7 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     flake-parts.url = "github:hercules-ci/flake-parts";
     treefmt-nix.url = "github:numtide/treefmt-nix";
-    leanfran.url = "github:conao3/lean-leanfran/v0.23.0";
+    leanfran.url = "github:conao3/lean-leanfran/v0.31.0";
     leanfran.inputs.nixpkgs.follows = "nixpkgs";
     leankeel.url = "github:conao3/rust-leankeel";
     leankeel.inputs.nixpkgs.follows = "nixpkgs";
@@ -68,7 +68,7 @@
               name = "pekopuzzle-web";
               src = ./web;
               nodejs = pkgs.nodejs_24;
-              npmDepsHash = "sha256-jhKJJeH3LHDv4mcAyq/KcVbRCTZZPSDHmkRmQx4bwMQ=";
+              npmDepsHash = "sha256-X3TmFQxfaNzcZRYC+JXZ2ShuenDf9yXxEjLBi9CO/nI=";
               installPhase = ''
                 runHook preInstall
                 cp -r dist $out
