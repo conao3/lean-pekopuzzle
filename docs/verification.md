@@ -4,7 +4,7 @@
 
 The six rules in `leankeel.toml` reject proof holes, custom and nonstandard axioms, unsafe declarations, external declarations and `implementedBy` overrides.
 
-The deduction and uniqueness theorems apply to arbitrary board sizes and region partitions. A separate 4x4 counterexample demonstrates why a cell must be distinct from its neighbors. `Audit.lean` verifies that all 17 audited theorems depend only on subsets of the standard Lean axioms `[propext, Classical.choice, Quot.sound]` (seven theorems use only `[propext, Quot.sound]`), with neither `sorryAx` nor `Lean.ofReduceBool`.
+The deduction and uniqueness theorems apply to arbitrary board sizes and region partitions. A separate 4x4 counterexample demonstrates why a cell must be distinct from its neighbors. `Audit.lean` verifies that all 17 audited theorems depend only on subsets of the standard Lean axioms `[propext, Classical.choice, Quot.sound]` (two theorems use only `[propext, Quot.sound]`), with neither `sorryAx` nor `Lean.ofReduceBool`.
 
 | Theorem | File | Statement |
 |---|---|---|
@@ -40,7 +40,7 @@ Both generated boards and shared links must pass `solveFlat`, which requires `0 
 
 - **Lean 4 kernel and standard axioms**: Subsets of `[propext, Classical.choice, Quot.sound]` (pinned in `audit.expected`).
 - **Lean native C backend and `VerifyCli.lean`**: Compiles `pekopuzzle-verify`, used as the reference executable in differential testing (`web/verify.ts`).
-- **`leanfran` transpiler and runtime (`leanfran@0.23.0`)**: Trusted for IR-to-TypeScript translation and runtime execution, checked for freshness by `make check-generate` and cross-checked in `web/verify.ts`.
+- **`leanfran` transpiler and runtime (`leanfran@0.31.0`)**: Trusted for IR-to-TypeScript translation and runtime execution, checked for freshness by `make check-generate` and cross-checked in `web/verify.ts`.
 - **`leankeel` static source verifier**: Enforces the six deny rules in `leankeel.toml` across `Pekopuzzle.lean`, `Pekopuzzle/`, `VerifyCli.lean`, and `Audit.lean`.
 - **Handwritten TypeScript glue and browser JS engine**: `web/src/generator.ts`, `web/src/shareCode.ts`, worker coordination, and UI interpretation of `solved`. `web/public/_headers` sets a strict `Content-Security-Policy`.
 

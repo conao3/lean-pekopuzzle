@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://pekopuzzle.conao3.com"><img src="https://img.shields.io/badge/demo-pekopuzzle.conao3.com-3f8fe0" alt="Live Demo"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/lean-pekopuzzle" alt="License: Apache-2.0"></a>
-  <a href="lean-toolchain"><img src="https://img.shields.io/badge/Lean-v4.35.0-blue" alt="Lean v4.35.0"></a>
+  <a href="lean-toolchain"><img src="https://img.shields.io/badge/Lean-v4.37.1-blue" alt="Lean v4.37.1"></a>
   <a href="https://github.com/conao3/lean-pekopuzzle/stargazers"><img src="https://img.shields.io/github/stars/conao3/lean-pekopuzzle?style=flat" alt="GitHub stars"></a>
 </p>
 
@@ -78,7 +78,7 @@ See [docs/verification.md](docs/verification.md) for the full 17-theorem table, 
 
 ## Development
 
-Requires [Nix](https://nixos.org/) with flakes enabled (`flake.nix` provides Lean 4.35.0, `leanfran` 0.23.0, `leankeel`, and Node.js 24):
+Requires [Nix](https://nixos.org/) with flakes enabled (`flake.nix` provides Lean 4.37.1, `leanfran` 0.31.0, `leankeel`, and Node.js 24):
 
 ```bash
 nix develop -c npm --prefix web ci --no-audit --no-fund
